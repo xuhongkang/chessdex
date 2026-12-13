@@ -144,6 +144,9 @@ def lathe_pixels(
                 if ch == "*":
                     px[(cx, y)] = "#FFFFFF"
                     continue
+                if ch == "@":
+                    px[(cx, y)] = OUTLINE
+                    continue
                 ramp = ramps.get(ch, ramps["#"])
                 if w <= 2:
                     tone = 1 if cx == a else 3

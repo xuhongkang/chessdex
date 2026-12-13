@@ -160,21 +160,21 @@ jobs:
           # across updates; without it each release is ad-hoc signed.
           if [ -n "$MACOS_SIGNING_P12_BASE64" ]; then
             tool/macos_signing.sh ci-import
-            tool/macos_signing.sh sign build/macos/Build/Products/Release/chessx.app
+            tool/macos_signing.sh sign build/macos/Build/Products/Release/ChessDex.app
           else
             echo "::warning::No MACOS_SIGNING_P12_BASE64 secret; the app is ad-hoc signed and asks for the keychain again after every update."
           fi
           tool/package_macos_dmg.sh \
-            build/macos/Build/Products/Release/chessx.app \
-            "ChessX-$VERSION-macos.dmg" \
-            ChessX
+            build/macos/Build/Products/Release/ChessDex.app \
+            "ChessDex-$VERSION-macos.dmg" \
+            ChessDex
 
       - name: Build Windows
         if: matrix.target == 'windows'
         shell: pwsh
         run: |
           flutter build windows --release --build-name "$env:VERSION" --build-number "$env:BUILD_NUMBER"
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "ChessX-$env:VERSION-windows-x64.zip"
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "ChessDex-$env:VERSION-windows-x64.zip"
 
       - name: Build Linux
         if: matrix.target == 'linux'
@@ -183,7 +183,7 @@ jobs:
           echo "Runtime packages behind the web view:"
           ldd build/linux/x64/release/bundle/lib/libflutter_inappwebview_linux_plugin.so \
             | awk '/wpe|WPE/ {print $3}' | xargs -r -n1 readlink -f | xargs -r dpkg -S 2>/dev/null || true
-          tar -czf "ChessX-$VERSION-linux-x64.tar.gz" -C build/linux/x64/release bundle
+          tar -czf "ChessDex-$VERSION-linux-x64.tar.gz" -C build/linux/x64/release bundle
 
       - name: Android signing key
         if: matrix.target == 'android'
@@ -210,16 +210,16 @@ jobs:
         run: |
           flutter build apk --release --split-per-abi --target-platform android-arm64 \
             --build-name "$VERSION" --build-number "$BUILD_NUMBER"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "ChessX-$VERSION-android-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "ChessDex-$VERSION-android-arm64.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: chessx-${{ matrix.target }}
+          name: chessdex-${{ matrix.target }}
           path: |
-            ChessX-*.dmg
-            ChessX-*.zip
-            ChessX-*.tar.gz
-            ChessX-*.apk
+            ChessDex-*.dmg
+            ChessDex-*.zip
+            ChessDex-*.tar.gz
+            ChessDex-*.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -246,30 +246,30 @@ jobs:
 
           | Platform | File |
           |---|---|
-          | macOS (Apple Silicon + Intel) | \`ChessX-$VERSION-macos.dmg\` |
-          | Windows (x64) | \`ChessX-$VERSION-windows-x64.zip\` |
-          | Linux (x64) | \`ChessX-$VERSION-linux-x64.tar.gz\` |
-          | Android (arm64) | \`ChessX-$VERSION-android-arm64.apk\` |
+          | macOS (Apple Silicon + Intel) | \`ChessDex-$VERSION-macos.dmg\` |
+          | Windows (x64) | \`ChessDex-$VERSION-windows-x64.zip\` |
+          | Linux (x64) | \`ChessDex-$VERSION-linux-x64.tar.gz\` |
+          | Android (arm64) | \`ChessDex-$VERSION-android-arm64.apk\` |
 
           These builds are not code-signed by Apple or Microsoft:
-          - **macOS:** open the DMG and drag **ChessX** onto **Applications**. The first
+          - **macOS:** open the DMG and drag **ChessDex** onto **Applications**. The first
             launch will warn that the app is from an unidentified developer — right-click
-            the app → **Open** (or run \`xattr -dr com.apple.quarantine /Applications/ChessX.app\`).
+            the app → **Open** (or run \`xattr -dr com.apple.quarantine /Applications/ChessDex.app\`).
             Removing that Gatekeeper prompt for everyone requires an Apple Developer
             Program membership, a Developer ID certificate, and notarization.
-          - **Windows:** unzip and run \`chessx.exe\`; if SmartScreen appears, choose
+          - **Windows:** unzip and run \`chessdex.exe\`; if SmartScreen appears, choose
             **More info → Run anyway**.
           - **Linux** (beta; Debian 13+, Fedora 42+, Arch): install WPE WebKit first
             (\`sudo apt install libwpewebkit-2.0-1 libwpebackend-fdo-1.0-1\`,
             \`sudo dnf install wpewebkit\` or \`sudo pacman -S wpewebkit\`), then extract and
-            run \`bundle/chessx\`. Ubuntu 24.04 no longer packages WPE WebKit.
+            run \`bundle/chessdex\`. Ubuntu 24.04 no longer packages WPE WebKit.
           - **Android:** allow installs from your browser or file manager, then open the APK.
 
           The chess engine (Stockfish) is installed from inside the app on first use.
           EOF
           gh release create "v$VERSION" dist/* \
             --target "$GITHUB_SHA" \
-            --title "ChessX $VERSION" \
+            --title "ChessDex $VERSION" \
             --notes-file notes.md \
             --generate-notes
 

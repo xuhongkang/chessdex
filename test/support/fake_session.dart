@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/objectives/objectives_store.dart';
-import 'package:chessx/openings/opening_repository.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
+import 'package:chessdex/engine/live_analysis.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/objectives/objectives_store.dart';
+import 'package:chessdex/openings/opening_repository.dart';
 
 /// In-memory store: no path_provider in unit tests.
 class MemObjectivesStore extends ObjectivesStore {
@@ -38,6 +40,17 @@ class ScriptedAdapter implements ChessPlatformAdapter {
   Future<void> resign() async => resigns++;
 
   @override
+  List<TimeControlOption> timeControls() => const [
+    TimeControlOption(
+      id: 'unlimited',
+      label: 'Unlimited',
+      minutes: 0,
+      increment: 0,
+      category: 'unlimited',
+    ),
+  ];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
@@ -54,6 +67,7 @@ class SessionHarness {
   static Future<SessionHarness> start({
     bool book = false,
     ChessPlatform platform = ChessPlatform.practice,
+    LiveAnalysis? live,
   }) async {
     final adapter = ScriptedAdapter(platform: platform);
     final openings = OpeningRepository();
@@ -62,6 +76,7 @@ class SessionHarness {
       adapter: adapter,
       openings: openings,
       objectivesStore: MemObjectivesStore(),
+      live: live,
     );
     await session.startListening();
     final h = SessionHarness._(session, adapter);

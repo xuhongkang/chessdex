@@ -1,8 +1,8 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/keywords/keyword_definition.dart';
-import 'package:chessx/keywords/keyword_registry.dart';
+import 'package:chessdex/keywords/keyword_definition.dart';
+import 'package:chessdex/keywords/keyword_registry.dart';
 
 void main() {
   test('resolves aliases and stems', () {

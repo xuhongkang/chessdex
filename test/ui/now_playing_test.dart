@@ -2,9 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_scaffold.dart';
-import 'package:chessx/ui/feedback/music_system.dart';
-import 'package:chessx/ui/theme/app_theme.dart';
+import 'package:chessdex/ui/arcade/px_scaffold.dart';
+import 'package:chessdex/ui/feedback/music_system.dart';
+import 'package:chessdex/ui/theme/app_theme.dart';
 
 void main() {
   tearDown(() => MusicSystem.instance.nowPlaying.value = null);

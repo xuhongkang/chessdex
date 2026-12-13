@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
 
 /// Globally positioned, tightly wrapped gloss card.
 ///

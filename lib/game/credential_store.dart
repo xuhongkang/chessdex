@@ -1,5 +1,5 @@
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/game/secret_store.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/game/secret_store.dart';
 
 class StoredCredentials {
   const StoredCredentials({required this.username, required this.password});

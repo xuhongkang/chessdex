@@ -1,6 +1,6 @@
 # Stockfish (optional local cache)
 
-ChessX does **not** ship Stockfish inside the app binary on desktop — it’s too large (~75MB per OS).
+ChessDex does **not** ship Stockfish inside the app binary on desktop — it’s too large (~75MB per OS).
 
 When you open **Practice** for the first time, the app asks to download the official Stockfish release into Application Support (a one-time install).
 

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>ChessX</string>
+	<string>ChessDex</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
@@ -20,7 +20,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>chessx</string>
+	<string>ChessDex</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -75,10 +75,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>ChessX shared game</string>
+			<string>ChessDex shared game</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>chessx</string>
+				<string>chessdex</string>
 			</array>
 		</dict>
 	</array>

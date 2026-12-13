@@ -5,32 +5,32 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/board/piece_tracker.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/history/famous_dialogue.dart';
-import 'package:chessx/history/famous_games.dart';
-import 'package:chessx/history/game_history.dart';
-import 'package:chessx/history/game_record.dart';
-import 'package:chessx/practice/practice_opponents.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_controls.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_loader.dart';
-import 'package:chessx/ui/arcade/px_panel.dart';
-import 'package:chessx/ui/arcade/px_scaffold.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/feedback/game_feedback_watcher.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/coach_panel.dart';
-import 'package:chessx/ui/widgets/mini_board.dart';
-import 'package:chessx/ui/settings/app_settings.dart';
-import 'package:chessx/ui/widgets/move_marks.dart';
-import 'package:chessx/ui/widgets/opponent_widgets.dart';
-import 'package:chessx/ui/widgets/settings_dialog.dart';
+import 'package:chessdex/board/piece_tracker.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/history/famous_dialogue.dart';
+import 'package:chessdex/history/famous_games.dart';
+import 'package:chessdex/history/game_history.dart';
+import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/practice/practice_opponents.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_controls.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_panel.dart';
+import 'package:chessdex/ui/arcade/px_scaffold.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/coach_panel.dart';
+import 'package:chessdex/ui/widgets/mini_board.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
+import 'package:chessdex/ui/widgets/move_marks.dart';
+import 'package:chessdex/ui/widgets/opponent_widgets.dart';
+import 'package:chessdex/ui/widgets/settings_dialog.dart';
 
 enum PlaybackShelf {
   mine('Mine'),
@@ -180,7 +180,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     if (game == null) {
       setState(
         () => _linkError =
-            "That doesn't look like a ChessX link or PGN. Check that the "
+            "That doesn't look like a ChessDex link or PGN. Check that the "
             'whole link was copied.',
       );
       return;
@@ -368,7 +368,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     }
     if (games.isEmpty) {
       return Text(
-        'Games you finish in ChessX land here, along with games people '
+        'Games you finish in ChessDex land here, along with games people '
         'share with you. Only games played in this app are kept.',
         style: _dim,
       );
@@ -423,7 +423,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     return ListView(
       children: [
         Text(
-          'Paste a ChessX link someone sent you (or any PGN) to watch the '
+          'Paste a ChessDex link someone sent you (or any PGN) to watch the '
           'game. It is saved to your games.',
           style: _dim,
         ),
@@ -431,7 +431,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         PxTextField(
           key: const ValueKey('link-field'),
           controller: _linkField,
-          label: 'chessx://replay/…',
+          label: 'chessdex://replay/…',
           textInputAction: TextInputAction.go,
           onSubmitted: _openLink,
         ),
@@ -684,7 +684,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             PxButton(
               key: const ValueKey('share-link'),
               title: 'Copy share link',
-              subtitle: 'Anyone with ChessX can open it',
+              subtitle: 'Anyone with ChessDex can open it',
               primary: true,
               accent: PixelPalette.cyan,
               trailing: const PxIcon(
@@ -694,7 +694,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               ),
               onPressed: () => _copy(
                 game.shareLink(),
-                'Link copied. Send it to anyone with ChessX.',
+                'Link copied. Send it to anyone with ChessDex.',
               ),
             ),
             const SizedBox(height: 8),

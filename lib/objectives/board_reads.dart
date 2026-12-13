@@ -1,6 +1,6 @@
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/tactics/move_insight.dart';
+import 'package:chessdex/tactics/move_insight.dart';
 
 /// A side of the board the plans talk about.
 enum Wing {
@@ -353,6 +353,71 @@ class BoardReads {
       b.undo_move();
     }
     return out;
+  }
+
+  /// Checking moves [byMine]'s queen has (from, to).
+  List<(String, String)> queenChecks({required bool byMine}) => [
+    for (final c in checks(byMine: byMine))
+      if (isType(c.$1, ch.Chess.QUEEN, mine: byMine)) c,
+  ];
+
+  /// Moves [byMine] has that fork two of the other side's pieces: the
+  /// forker lands where it can't be won by exchange, and each target is the
+  /// king, worth more than the forker, or undefended. Pawns don't count as
+  /// targets.
+  List<({String from, String to, List<String> targets})> forks({
+    required bool byMine,
+  }) {
+    final side = byMine ? white : !white;
+    final parts = chess.fen.split(' ');
+    parts[1] = side ? 'w' : 'b';
+    parts[3] = '-';
+    final b = ch.Chess();
+    if (!b.load(parts.join(' '), check_validity: false)) return const [];
+    final out = <({String from, String to, List<String> targets})>[];
+    for (final m in b.generate_moves()) {
+      b.make_move(m);
+      final after = BoardScan(b.fen);
+      final to = m.toAlgebraic;
+      final forker = after.at(to);
+      if (forker != null && after.see(to, !side) <= 0) {
+        final worth = BoardScan.value(forker);
+        final targets = [
+          for (final t in after.attacksFrom(to))
+            if (after.at(t) case final p?
+                when after.isWhite(p) != side &&
+                    p.toLowerCase() != 'p' &&
+                    (p.toLowerCase() == 'k' ||
+                        BoardScan.value(p) > worth ||
+                        after.attackers(t, !side).isEmpty))
+              t,
+        ];
+        if (targets.length >= 2) {
+          out.add((from: m.fromAlgebraic, to: to, targets: targets));
+        }
+      }
+      b.undo_move();
+    }
+    return out;
+  }
+
+  /// Pieces of [mine] that are the only guard of two or more of [mine]'s
+  /// attacked pieces (or pawns): a defender with two jobs.
+  Map<String, List<String>> overloaded({required bool mine}) {
+    final jobs = <String, List<String>>{};
+    for (final sq in squares) {
+      final p = chess.get(sq);
+      if (p == null || p.color != colorOf(mine) || p.type == ch.Chess.KING) {
+        continue;
+      }
+      if (hitters(sq, byMine: !mine).isEmpty) continue;
+      final guards = hitters(sq, byMine: mine);
+      if (guards.length == 1) (jobs[guards.first] ??= []).add(sq);
+    }
+    return {
+      for (final e in jobs.entries)
+        if (e.value.length >= 2) e.key: e.value,
+    };
   }
 
   /// Rooks, bishops and queens of [byMine] lined up on [target] with at

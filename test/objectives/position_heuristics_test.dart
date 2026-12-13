@@ -1,8 +1,8 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/objectives/models.dart';
-import 'package:chessx/objectives/position_heuristics.dart';
+import 'package:chessdex/objectives/models.dart';
+import 'package:chessdex/objectives/position_heuristics.dart';
 
 void main() {
   test('starting position is semi-open / undeveloped', () {

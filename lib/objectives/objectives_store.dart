@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:chessx/objectives/objective_defs.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
 
 /// One quick-check answer, kept so reads can be compared across games.
 class ReadRecord {
@@ -100,6 +100,6 @@ class ObjectivesStore {
 
   Future<File> _file() async {
     final dir = await getApplicationSupportDirectory();
-    return File(p.join(dir.path, 'chessx', _fileName));
+    return File(p.join(dir.path, 'chessdex', _fileName));
   }
 }

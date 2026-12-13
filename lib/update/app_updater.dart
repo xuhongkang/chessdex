@@ -14,14 +14,14 @@ class AppUpdater {
   AppUpdater({
     http.Client? client,
     this.owner = 'xuhongkang',
-    this.repo = 'chessx',
+    this.repo = 'ChessDex',
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
   final String owner;
   final String repo;
 
-  static const _ua = 'ChessX-Updater/1.0';
+  static const _ua = 'ChessDex-Updater/1.0';
 
   /// True when [remote] is strictly newer than [local] (semver major.minor.patch).
   @visibleForTesting
@@ -59,18 +59,18 @@ class AppUpdater {
   /// What the user should do after the downloaded file opens.
   static String installHint() {
     if (Platform.isMacOS) {
-      return 'Drag ChessX into Applications (replace the old one), then reopen.';
+      return 'Drag ChessDex into Applications (replace the old one), then reopen.';
     }
     if (Platform.isWindows) {
-      return 'Extract the zip and replace your ChessX folder, then reopen.';
+      return 'Extract the zip and replace your ChessDex folder, then reopen.';
     }
     if (Platform.isLinux) {
-      return 'Extract the archive over your ChessX folder, then reopen.';
+      return 'Extract the archive over your ChessDex folder, then reopen.';
     }
     if (Platform.isAndroid) {
-      return 'Allow the install if asked, then open the new ChessX.';
+      return 'Allow the install if asked, then open the new ChessDex.';
     }
-    return 'Install the update, then reopen ChessX.';
+    return 'Install the update, then reopen ChessDex.';
   }
 
   Future<AppUpdate?> check() async {

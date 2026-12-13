@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesize ChessX's chiptune UI/game sounds (stdlib only).
+"""Synthesize ChessDex's chiptune UI/game sounds (stdlib only).
 
 Usage: python3 tool/gen_sfx.py
 

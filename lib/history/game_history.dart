@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:chessx/history/game_record.dart';
+import 'package:chessdex/history/game_record.dart';
 
 /// Games played in this app, plus games others shared with you. Never
 /// fetched from Lichess or Chess.com accounts.

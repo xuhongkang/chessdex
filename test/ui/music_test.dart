@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/ui/feedback/feedback_settings.dart';
-import 'package:chessx/ui/feedback/music_system.dart';
+import 'package:chessdex/ui/feedback/feedback_settings.dart';
+import 'package:chessdex/ui/feedback/music_system.dart';
 
 void main() {
   test('each kind of screen has its own loop', () {

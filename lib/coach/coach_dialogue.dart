@@ -1,8 +1,8 @@
-import 'package:chessx/coach/agnes_client.dart';
-import 'package:chessx/coach/agnes_key_store.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_reader.dart';
-import 'package:chessx/game/game_phase.dart';
+import 'package:chessdex/coach/agnes_client.dart';
+import 'package:chessdex/coach/agnes_key_store.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_reader.dart';
+import 'package:chessdex/game/game_phase.dart';
 
 /// What the coach may talk about right now. [points] are ranked and already
 /// checked against the board; the director picks one the coach hasn't said.

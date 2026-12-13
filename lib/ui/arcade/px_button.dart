@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_pressable.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_pressable.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
 
 /// Chunky arcade key. Hover/focus shows a blinking cursor; press sinks the
 /// face into its hard shadow. Sound is built in.
@@ -24,6 +24,7 @@ class PxButton extends StatelessWidget {
     this.autofocus = false,
     this.focusOnHover = false,
     this.expand = true,
+    this.keepCase = false,
   });
 
   final String title;
@@ -45,6 +46,9 @@ class PxButton extends StatelessWidget {
 
   /// Fill the available width (menus). False sizes to content (dialogs).
   final bool expand;
+
+  /// Show [title] as written (chess notation is case sensitive).
+  final bool keepCase;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +105,7 @@ class PxButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      title.toUpperCase(),
+                      keepCase ? title : title.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: dense
@@ -223,9 +227,13 @@ class PxChip extends StatelessWidget {
     this.width,
     this.focusOnHover = false,
     this.numeric = false,
+    this.autofocus = false,
+    this.focusNode,
   });
 
   final String label;
+  final bool autofocus;
+  final FocusNode? focusNode;
 
   /// Label is mostly digits (time controls): use the 8px-grid face.
   final bool numeric;
@@ -242,6 +250,8 @@ class PxChip extends StatelessWidget {
     return PxPressable(
       onPressed: onPressed,
       focusOnHover: focusOnHover,
+      autofocus: autofocus,
+      focusNode: focusNode,
       builder: (context, s) {
         final ink = selected ? PixelPalette.ink : AppColors.textPrimary;
         return SizedBox(

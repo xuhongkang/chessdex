@@ -1,14 +1,14 @@
-# ChessX
+# ChessDex
 
 **A study companion for online chess: play your games on Lichess and Chess.com, and learn theory while you do.**
 
-ChessX is a cross-platform app (macOS, Windows, Linux, Android, iOS) that puts a pixel-art
+ChessDex is a cross-platform app (macOS, Windows, Linux, Android, iOS) that puts a pixel-art
 board, an opening book, coaches and training objectives around the games you already play
 online. It is an educational tool built to support those platforms: the sites stay where the
-games happen, and ChessX adds structure, memory and a bit of personality around them. It
+games happen, and ChessDex adds structure, memory and a bit of personality around them. It
 teaches ideas, not moves — the choices on the board are always yours.
 
-Site: [xuhongkang.github.io/chessx](https://xuhongkang.github.io/chessx/)
+Site: [xuhongkang.github.io/ChessDex](https://xuhongkang.github.io/ChessDex/)
 
 ## Why it exists
 
@@ -25,7 +25,7 @@ Around the same time, online chess took off for the first time, long before the 
 it kept me connected to the game through every move since. I've enjoyed clubs at every stage
 of school, and I've kept improving online as a casual player ever since.
 
-ChessX comes from two problems I keep running into.
+ChessDex comes from two problems I keep running into.
 
 **Getting from beginner to club player takes a long time, and the fun is fragile.** A friend
 and I once swapped hobbies: he taught me Hearthstone, I taught him chess, and we both reached a
@@ -46,11 +46,11 @@ down. Real improvement means the unglamorous work: systematic opening study, a t
 and an opponent who tests the same ideas consistently. Online play gives endless games, but
 not consistent opponents with a consistent repertoire, and not a plan you can stick to.
 
-So ChessX is about bringing **theory into online chess**: structured objectives, an opening
+So ChessDex is about bringing **theory into online chess**: structured objectives, an opening
 book that knows your games, practice opponents with real repertoires, and coaches that add a
 human element — sometimes superficial, but more than nothing. Lichess is excellent and free,
 but its game review is light; Chess.com's deepest review sits behind a subscription. Both are
-ahead of the curve, and this is just how the landscape looks. Hopefully ChessX fills in a few
+ahead of the curve, and this is just how the landscape looks. Hopefully ChessDex fills in a few
 gaps and is useful to people.
 
 ## What it does
@@ -78,17 +78,17 @@ gaps and is useful to people.
 
 | Platform | Practice | Online (Lichess, Chess.com) | Download |
 |---|:---:|:---:|---|
-| macOS (Apple Silicon + Intel) | ✅ | ✅ | `ChessX-<version>-macos.dmg` |
-| Windows 10/11 (x64) | ✅ | ✅ (WebView2) | `ChessX-<version>-windows-x64.zip` |
-| Linux (x64) — beta | ✅ | ✅ (WPE WebKit) | `ChessX-<version>-linux-x64.tar.gz` |
-| Android (arm64) | ✅ | ✅ | `ChessX-<version>-android-arm64.apk` |
+| macOS (Apple Silicon + Intel) | ✅ | ✅ | `ChessDex-<version>-macos.dmg` |
+| Windows 10/11 (x64) | ✅ | ✅ (WebView2) | `ChessDex-<version>-windows-x64.zip` |
+| Linux (x64) — beta | ✅ | ✅ (WPE WebKit) | `ChessDex-<version>-linux-x64.tar.gz` |
+| Android (arm64) | ✅ | ✅ | `ChessDex-<version>-android-arm64.apk` |
 | iOS | ✅ | ✅ | build from source |
 
-Grab the latest build from [Releases](https://github.com/xuhongkang/chessx/releases).
+Grab the latest build from [Releases](https://github.com/xuhongkang/ChessDex/releases).
 
-- **macOS:** open the DMG and drag **ChessX** into **Applications**. Releases are not
+- **macOS:** open the DMG and drag **ChessDex** into **Applications**. Releases are not
   notarized yet, so the first launch needs right-click → **Open** (or
-  `xattr -dr com.apple.quarantine /Applications/ChessX.app`).
+  `xattr -dr com.apple.quarantine /Applications/ChessDex.app`).
 - **Windows** needs the WebView2 runtime (preinstalled on Windows 11 and current Windows 10).
 - **Linux** renders the site with WPE WebKit. The release targets Debian 13+, Fedora 42+ and
   Arch; install WPE WebKit first:
@@ -199,7 +199,7 @@ flutter test --tags visual test/visual   # renders screens to build/screens/
 
 ## License
 
-ChessX is free software under the [GNU General Public License v3.0](LICENSE).
+ChessDex is free software under the [GNU General Public License v3.0](LICENSE).
 
 It builds on other open work: [Stockfish](https://stockfishchess.org/) (GPL-3.0), the
 [Lichess opening names](https://github.com/lichess-org/chess-openings) (CC0), music from

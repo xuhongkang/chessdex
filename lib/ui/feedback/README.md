@@ -2,7 +2,7 @@
 
 ## Problem
 
-ChessX has many transient UI and game states (keyword hover, quest open,
+ChessDex has many transient UI and game states (keyword hover, quest open,
 moves, captures, results). If every widget plays raw audio assets, we get:
 
 - Inconsistent loudness
@@ -52,7 +52,7 @@ database), crossfading on route changes. A screen with one song loops it;
 the board has several and plays them in random order, never repeating the
 song that just ended. It follows `FeedbackSettings.musicEnabled` /
 `musicVolume` and has its own toggle (`PxMusicButton`, key N), separate from
-the sound-effects mute (key M). Hovering the toggle scrolls the current
+the sound-effects mute (key V). Hovering the toggle scrolls the current
 song's name (`MusicSystem.nowPlaying`). Songs are CC0; sources in
 `assets/music/SOURCES.md`. Each song's `gain` evens out loudness so none of
 them sits over the sound effects.

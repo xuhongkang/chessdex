@@ -16,13 +16,13 @@
 #   tool/macos_signing.sh sign APP       sign an already-built .app with it
 set -euo pipefail
 
-NAME="ChessX Self-Signed"
+NAME="ChessDex Self-Signed"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-HOME_DIR="${CHESSX_SIGNING_DIR:-$HOME/.chessx-signing}"
-P12="$HOME_DIR/chessx-signing.p12"
+HOME_DIR="${CHESSDEX_SIGNING_DIR:-$HOME/.chessdex-signing}"
+P12="$HOME_DIR/chessdex-signing.p12"
 PASS_FILE="$HOME_DIR/p12-password"
 LOCAL_XCCONFIG="$ROOT/macos/Runner/Configs/Signing.local.xcconfig"
-CI_KEYCHAIN="${RUNNER_TEMP:-/tmp}/chessx-signing.keychain-db"
+CI_KEYCHAIN="${RUNNER_TEMP:-/tmp}/chessdex-signing.keychain-db"
 
 have_identity() {
   security find-identity -v -p codesigning "$@" 2>/dev/null | grep -q "\"$NAME\""

@@ -1,9 +1,9 @@
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/board/board_arrow.dart';
-import 'package:chessx/board/board_lines.dart';
-import 'package:chessx/keywords/keyword_definition.dart';
-import 'package:chessx/objectives/position_heuristics.dart';
+import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/board/board_lines.dart';
+import 'package:chessdex/keywords/keyword_definition.dart';
+import 'package:chessdex/objectives/position_heuristics.dart';
 
 /// Canonical keyword catalog (Hearthstone-style inline terms).
 ///

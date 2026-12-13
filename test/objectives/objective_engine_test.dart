@@ -1,11 +1,12 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/objectives/board_reads.dart';
-import 'package:chessx/objectives/objective_engine.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/objectives/position_heuristics.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/objectives/board_reads.dart';
+import 'package:chessdex/objectives/check_prompts.dart';
+import 'package:chessdex/objectives/objective_engine.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/objectives/position_heuristics.dart';
 
 /// French Advance: d4/d5 and e5/e6 locked, no open files.
 const french =
@@ -359,22 +360,109 @@ void main() {
         TaskStatus.ok,
       );
       expect(
-        task(Objective.pieceSafety, 'nothing', x, TaskId.lineWatch).status,
+        task(Objective.pieceSafety, 'nothing', x, TaskId.forkWatch).status,
+        TaskStatus.ok,
+      );
+      final later = ctx(start, phase: GamePhase.middlegame, plies: 2);
+      expect(
+        task(Objective.pieceSafety, 'nothing', later, TaskId.lineWatch).status,
         TaskStatus.ok,
       );
       expect(readBoard(Objective.pieceSafety, x).answer, 'nothing');
+    });
+
+    test('the opening watches queen checks; the middlegame swaps them out', () {
+      const f3 =
+          'rnbqkbnr/pppp1ppp/8/4p3/4P3/5P2/PPPP2PP/RNBQKBNR w KQkq - 0 3';
+      final x = ctx(f3, phase: GamePhase.opening, plies: 3);
+      final queen = task(
+        Objective.pieceSafety,
+        'nothing',
+        x,
+        TaskId.queenChecks,
+      );
+      expect(queen.status, TaskStatus.alert);
+      expect(queen.text, contains('h4'));
+      final mid = tasksFor(
+        Objective.pieceSafety,
+        'nothing',
+        ctx(f3, phase: GamePhase.middlegame, plies: 3),
+        {},
+      ).map((t) => t.id);
+      expect(mid, isNot(contains(TaskId.queenChecks)));
+    });
+
+    test('a knight fork on the king and rook is found', () {
+      const fen = '4k3/8/8/8/1n6/8/8/R3K3 w - - 0 1';
+      final x = ctx(fen, phase: GamePhase.endgame, plies: 40);
+      final forks = x.r.forks(byMine: false);
+      expect(forks.map((f) => f.to), contains('c2'));
+      expect(
+        forks.firstWhere((f) => f.to == 'c2').targets,
+        containsAll(['a1', 'e1']),
+      );
+      expect(
+        task(Objective.pieceSafety, 'fork', x, TaskId.forkWatch).status,
+        TaskStatus.alert,
+      );
+    });
+
+    test('a defender guarding two attacked pawns alone is overloaded', () {
+      const fen = '3qk2r/8/8/8/3P3P/5N2/8/6K1 w - - 0 1';
+      final x = ctx(fen, phase: GamePhase.middlegame, plies: 30);
+      expect(x.r.overloaded(mine: true)['f3'], containsAll(['d4', 'h4']));
+      final t = task(
+        Objective.pieceSafety,
+        'overload',
+        x,
+        TaskId.relieveDefender,
+      );
+      expect(t.done, isFalse);
+      expect(t.squares, containsAll(['f3', 'd4', 'h4']));
+    });
+
+    test('questions follow the stage and never ask the same thing twice', () {
+      final opening = promptIds(
+        Objective.pieceSafety,
+        ctx(start, phase: GamePhase.opening, plies: 2),
+        answered: true,
+      );
+      expect(opening, containsAll(['queenCheck', 'fork', 'weakSquare']));
+      expect(opening, isNot(contains('overload')));
+      final middle = promptIds(
+        Objective.pieceSafety,
+        ctx(french, phase: GamePhase.middlegame, plies: 20),
+        answered: true,
+      );
+      expect(middle, containsAll(['overload', 'hanging', 'direction']));
+      expect(middle, isNot(contains('queenCheck')));
+
+      final x = ctx(french, phase: GamePhase.middlegame, plies: 20);
+      expect(promptIds(Objective.maneuvering, x, answered: false), [
+        'structure',
+      ]);
+      expect(
+        promptIds(Objective.maneuvering, x, answered: true, basis: 'closed'),
+        contains('closedStill'),
+      );
+      expect(
+        promptIds(Objective.maneuvering, x, answered: true, basis: 'open'),
+        contains('openStill'),
+      );
+      for (final id in [...opening, ...middle]) {
+        expect(
+          buildPrompt(Objective.pieceSafety, id, x),
+          isNotNull,
+          reason: id,
+        );
+      }
     });
 
     test('their checks are counted; 2.f3 allows Qh4+', () {
       const f3 =
           'rnbqkbnr/pppp1ppp/8/4p3/4P3/5P2/PPPP2PP/RNBQKBNR w KQkq - 0 3';
       final x = ctx(f3, phase: GamePhase.opening, plies: 3);
-      final checks = task(
-        Objective.pieceSafety,
-        'king',
-        x,
-        TaskId.coverChecks,
-      );
+      final checks = task(Objective.pieceSafety, 'king', x, TaskId.coverChecks);
       expect(checks.status, TaskStatus.alert);
       expect(checks.text, contains('1 check'));
       expect(checks.arrows.single.to, 'h4');

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/tactics/accuracy.dart';
-import 'package:chessx/tactics/position_grade.dart';
+import 'package:chessdex/tactics/accuracy.dart';
+import 'package:chessdex/tactics/position_grade.dart';
 
 void main() {
   test('a pawn counts for more in a level game than a won one', () {

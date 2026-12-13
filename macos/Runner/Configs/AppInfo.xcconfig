@@ -5,13 +5,13 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = chessx
+PRODUCT_NAME = ChessDex
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.chessx.chessx
+PRODUCT_BUNDLE_IDENTIFIER = com.chessdex.chessdex
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.chessx. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 com.chessdex. All rights reserved.
 
 // Ad-hoc signing by default. `tool/macos_signing.sh setup` writes
 // Signing.local.xcconfig to sign with a stable self-signed identity instead,

@@ -1,7 +1,7 @@
-import 'package:chessx/engine/stockfish_analyst.dart';
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/objectives/position_heuristics.dart';
-import 'package:chessx/tactics/move_insight.dart';
+import 'package:chessdex/engine/stockfish_analyst.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/objectives/position_heuristics.dart';
+import 'package:chessdex/tactics/move_insight.dart';
 
 /// Something true about the position the coach may talk about. Every point
 /// is checked by code (attack maps, exchanges, an engine search); the LLM

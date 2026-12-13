@@ -2,13 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_dialogue.dart';
-import 'package:chessx/coach/coach_director.dart';
-import 'package:chessx/coach/coach_reader.dart';
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/tactics/position_grade.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_dialogue.dart';
+import 'package:chessdex/coach/coach_director.dart';
+import 'package:chessdex/coach/coach_reader.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/tactics/position_grade.dart';
 
 /// Answers every request; remembers what it was asked about.
 class _FakeDialogue implements CoachDialogue {

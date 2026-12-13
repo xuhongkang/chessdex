@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/update/app_updater.dart';
+import 'package:chessdex/update/app_updater.dart';
 
 void main() {
   test('isNewer compares dotted versions', () {

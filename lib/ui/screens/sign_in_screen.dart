@@ -2,19 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_controls.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_panel.dart';
-import 'package:chessx/ui/arcade/px_pressable.dart';
-import 'package:chessx/ui/arcade/px_scaffold.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_controls.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_panel.dart';
+import 'package:chessdex/ui/arcade/px_pressable.dart';
+import 'package:chessdex/ui/arcade/px_scaffold.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -193,9 +193,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ),
                         const SizedBox(height: 20),
                         PxButton(
-                          title: signingIn ? 'Signing in…' : 'Continue',
+                          title: signingIn ? 'Signing in' : 'Continue',
                           primary: true,
                           enabled: !signingIn,
+                          autofocus: _userCtrl.text.isNotEmpty,
                           onPressed: _submit,
                         ),
                         const SizedBox(height: 12),
@@ -208,8 +209,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                               ? (status ??
                                     'Waiting for $platformName. If a security '
                                         'check appears, finish it in the panel — '
-                                        'ChessX stays here until you are signed in.')
-                              : 'ChessX waits until $platformName confirms the '
+                                        'ChessDex stays here until you are signed in.')
+                              : 'ChessDex waits until $platformName confirms the '
                                     'session before opening the lobby.',
                           textAlign: TextAlign.center,
                           style: AppType.bodySecondary(size: AppType.minBody),

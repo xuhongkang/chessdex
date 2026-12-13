@@ -3,16 +3,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/coach/agnes_client.dart';
-import 'package:chessx/coach/agnes_key_store.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_dialogue.dart';
-import 'package:chessx/coach/coach_director.dart';
-import 'package:chessx/practice/practice_opponents.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/tactics/position_grade.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/game_feedback_watcher.dart';
+import 'package:chessdex/coach/agnes_client.dart';
+import 'package:chessdex/coach/agnes_key_store.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_dialogue.dart';
+import 'package:chessdex/coach/coach_director.dart';
+import 'package:chessdex/practice/practice_opponents.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/tactics/position_grade.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
 
 class OpponentLine {
   const OpponentLine(this.cue, this.text, this.ply, {this.ai = false});
@@ -75,6 +75,7 @@ class OpponentDirector extends ChangeNotifier {
     _aheadArmed = true;
     _behindArmed = true;
     _castled = false;
+    _lastThinkPly = -99;
     _generation++;
     _uses.clear();
     _spoken.clear();
@@ -152,6 +153,17 @@ class OpponentDirector extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// They've been thinking a while on their own move. Kept off the game's
+  /// line budget, but spaced out and never repeated.
+  void thinking(int ply) {
+    if (opponent == null || _ended) return;
+    if ((_uses[CoachCue.thinking] ?? 0) >= 4) return;
+    if (ply - _lastThinkPly < 6) return;
+    if (_say(CoachCue.thinking, ply, force: true)) _lastThinkPly = ply;
+  }
+
+  int _lastThinkPly = -99;
+
   static int _priority(CoachCue c) => switch (c) {
     CoachCue.brilliant || CoachCue.blunder => 8,
     CoachCue.theirBlunder || CoachCue.tactic => 6,
@@ -180,6 +192,9 @@ class OpponentDirector extends ChangeNotifier {
     CoachCue.ahead => 'Your opponent has pulled clearly ahead of you.',
     CoachCue.behind => 'You have pulled clearly ahead of your opponent.',
     CoachCue.idle => 'A quiet moment in the game. Make small talk.',
+    CoachCue.thinking =>
+      'You are taking a long think over your own move. Say something '
+          'while you think, without hinting at the move.',
     CoachCue.win => 'You just lost the game to your opponent.',
     CoachCue.loss => 'You just won the game against your opponent.',
     CoachCue.draw => 'The game just ended in a draw.',

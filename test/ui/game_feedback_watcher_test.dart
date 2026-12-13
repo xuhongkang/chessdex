@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/game_feedback_watcher.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
 
 import '../support/fake_session.dart';
 

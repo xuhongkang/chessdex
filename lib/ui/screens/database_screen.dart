@@ -3,39 +3,39 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
 
-import 'package:chessx/board/board_arrow.dart';
-import 'package:chessx/board/board_lines.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/history/famous_games.dart';
-import 'package:chessx/keywords/keyword_definition.dart';
-import 'package:chessx/keywords/keyword_registry.dart';
-import 'package:chessx/objectives/models.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/objectives/objectives_controller.dart';
-import 'package:chessx/openings/book_stars.dart';
-import 'package:chessx/openings/opening_repository.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/tactics/position_grade.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_controls.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_panel.dart';
-import 'package:chessx/ui/arcade/px_pressable.dart';
-import 'package:chessx/ui/arcade/px_scaffold.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/coach_panel.dart';
-import 'package:chessx/ui/widgets/material_strip.dart';
-import 'package:chessx/ui/widgets/mini_board.dart';
-import 'package:chessx/ui/widgets/move_marks.dart';
-import 'package:chessx/ui/widgets/opening_cards_panel.dart';
-import 'package:chessx/ui/widgets/settings_dialog.dart';
-import 'package:chessx/ui/widgets/tag_chip.dart';
+import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/board/board_lines.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/history/famous_games.dart';
+import 'package:chessdex/keywords/keyword_definition.dart';
+import 'package:chessdex/keywords/keyword_registry.dart';
+import 'package:chessdex/objectives/models.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/objectives/objectives_controller.dart';
+import 'package:chessdex/openings/book_stars.dart';
+import 'package:chessdex/openings/opening_repository.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/tactics/position_grade.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_controls.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_panel.dart';
+import 'package:chessdex/ui/arcade/px_pressable.dart';
+import 'package:chessdex/ui/arcade/px_scaffold.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/coach_panel.dart';
+import 'package:chessdex/ui/widgets/material_strip.dart';
+import 'package:chessdex/ui/widgets/mini_board.dart';
+import 'package:chessdex/ui/widgets/move_marks.dart';
+import 'package:chessdex/ui/widgets/opening_cards_panel.dart';
+import 'package:chessdex/ui/widgets/settings_dialog.dart';
+import 'package:chessdex/ui/widgets/tag_chip.dart';
 
 enum DbSection {
   openings('Openings'),
@@ -487,15 +487,21 @@ class _NextMoveRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final side = plan?.forSide(whiteToMove);
-    return PxPressable(
+    final edge = card.isMistake
+        ? AppColors.danger
+        : card.isPunish
+        ? AppColors.accent
+        : card.isTrap
+        ? AppColors.accentHot
+        : null;
+    final trapName = card.trap?.name ?? '';
+    final row = PxPressable(
       key: ValueKey('db-move-${card.uci}'),
       onPressed: onPressed,
       focusOnHover: true,
       builder: (context, s) => PxBox(
         fill: s.active ? AppColors.surfaceElevated : AppColors.surface,
-        edge: card.isTrap
-            ? AppColors.accentHot
-            : (s.active ? AppColors.accent : AppColors.border),
+        edge: edge ?? (s.active ? AppColors.accent : AppColors.border),
         pressed: s.pressed,
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
         child: Row(
@@ -504,7 +510,12 @@ class _NextMoveRow extends StatelessWidget {
               width: 64,
               child: Text(
                 card.moveSan,
-                style: AppType.display(size: 14, color: AppColors.accent),
+                style: AppType.display(
+                  size: 14,
+                  color: card.isMistake
+                      ? AppColors.textPrimary
+                      : AppColors.accent,
+                ),
               ),
             ),
             Expanded(
@@ -512,9 +523,11 @@ class _NextMoveRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    card.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    card.isPunish && trapName.isNotEmpty
+                        ? 'Springs $trapName'
+                        : card.isMistake && trapName.isNotEmpty
+                        ? 'Falls into $trapName'
+                        : card.name,
                     style: _body,
                   ),
                   const SizedBox(height: 2),
@@ -522,17 +535,20 @@ class _NextMoveRow extends StatelessWidget {
                     spacing: 4,
                     runSpacing: 4,
                     children: [
-                      _Tag(card.eco, AppColors.textSecondary),
+                      if (card.eco.isNotEmpty)
+                        _Tag(card.eco, AppColors.textSecondary),
                       if (side != null)
                         _Tag(side.label.toUpperCase(), planColor(side)),
                       for (final t in card.tags.take(2))
                         _Tag(_tagLabel(t), _tagColor(t)),
-                      if (card.trap != null)
+                      if (card.isPunish)
+                        const _Tag('CAUGHT YA', AppColors.accent)
+                      else if (card.trap != null)
                         _Tag(
                           card.trap!.severity == TrapSeverity.avoid
                               ? 'TRAP'
                               : 'WARN',
-                          AppColors.accentHot,
+                          edge ?? AppColors.accentHot,
                         ),
                     ],
                   ),
@@ -545,6 +561,8 @@ class _NextMoveRow extends StatelessWidget {
         ),
       ),
     );
+    final why = card.trap?.rationale ?? '';
+    return why.isEmpty ? row : Tooltip(message: why, child: row);
   }
 }
 

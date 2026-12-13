@@ -209,12 +209,16 @@ class BranchDef {
     required this.title,
     required this.theory,
     required this.tasks,
+    this.opening = const [],
   });
 
   final String id;
   final String title;
   final String theory;
   final List<TaskId> tasks;
+
+  /// Tasks while the game is still in the opening (empty: same as [tasks]).
+  final List<TaskId> opening;
 }
 
 class ObjectiveDef {
@@ -304,7 +308,16 @@ enum TaskId {
   oppositeBishops,
   knightRim,
   centralKnight,
-  rookSeventh;
+  rookSeventh,
+  queenChecks,
+  forkWatch,
+  guardWeakSquare,
+  relieveDefender,
+  freeIqp,
+  tradeDown,
+  minorityAttack,
+  greekGift,
+  fianchettoLever;
 
   TaskKind get kind => switch (this) {
     TaskId.keepShield ||
@@ -319,7 +332,9 @@ enum TaskId {
     TaskId.lineWatch ||
     TaskId.killCounterplay ||
     TaskId.keepPawns ||
-    TaskId.knightRim => TaskKind.watch,
+    TaskId.knightRim ||
+    TaskId.queenChecks ||
+    TaskId.forkWatch => TaskKind.watch,
     _ => TaskKind.goal,
   };
 
@@ -388,6 +403,15 @@ enum TaskId {
     TaskId.knightRim => 'No knights on the rim',
     TaskId.centralKnight => 'Centralize a knight',
     TaskId.rookSeventh => 'Put a rook on the 7th rank',
+    TaskId.queenChecks => 'Know their queen checks',
+    TaskId.forkWatch => 'No fork squares for them',
+    TaskId.guardWeakSquare => 'Guard your weak square',
+    TaskId.relieveDefender => 'Relieve your overloaded defender',
+    TaskId.freeIqp => 'Prepare the isolated pawn\'s break',
+    TaskId.tradeDown => 'Trade pieces against the weak pawns',
+    TaskId.minorityAttack => 'Run the minority attack',
+    TaskId.greekGift => 'Build the Greek gift setup',
+    TaskId.fianchettoLever => 'Pry open their fianchetto',
   };
 
   /// Why it matters.
@@ -502,6 +526,21 @@ enum TaskId {
       'A central knight reaches either wing in two moves and guards both.',
     TaskId.rookSeventh =>
       'A rook on the 7th hits the pawns at home and boxes their king in.',
+    TaskId.queenChecks =>
+      'An early queen check often forks the king and a loose piece.',
+    TaskId.forkWatch =>
+      'A fork needs two targets: keep pieces guarded and off shared squares.',
+    TaskId.guardWeakSquare => 'f2 and f7 are guarded only by the king at the start: the classic target.',
+    TaskId.relieveDefender =>
+      'A defender with two jobs can do neither: one capture breaks both.',
+    TaskId.freeIqp => 'The isolated pawn is strongest moving: its advance opens lines for your active pieces.',
+    TaskId.tradeDown =>
+      'Every trade takes away the activity that compensates for weak pawns.',
+    TaskId.minorityAttack =>
+      'Two pawns against three: the b-pawn push leaves them a weak c-pawn.',
+    TaskId.greekGift => 'A bishop on h7, a knight to g5 and the queen to h5 is the classic sacrifice against a castled king.',
+    TaskId.fianchettoLever =>
+      'The h-pawn hits g6 and opens the h-file toward a fianchettoed king.',
   };
 
   /// When it arms (Database).
@@ -598,6 +637,21 @@ enum TaskId {
     TaskId.knightRim => 'You have a knight.',
     TaskId.centralKnight => 'You have a knight and none stands centrally.',
     TaskId.rookSeventh => 'After the opening, while you have a rook.',
+    TaskId.queenChecks => 'Their queen is on the board.',
+    TaskId.forkWatch => 'Always on once you read a fork.',
+    TaskId.guardWeakSquare =>
+      'Your f-pawn is home and their pieces hit it as often as you guard it.',
+    TaskId.relieveDefender =>
+      'One of your pieces is the only guard of two attacked pieces.',
+    TaskId.freeIqp => 'You own an isolated d-pawn (the pawn structure read).',
+    TaskId.tradeDown =>
+      'They have isolated or hanging pawns (the pawn structure read).',
+    TaskId.minorityAttack =>
+      'Carlsbad structure with the half-open c-file on your side.',
+    TaskId.greekGift =>
+      'Their king is castled short with the h-pawn home and no knight on f6.',
+    TaskId.fianchettoLever =>
+      'Their king sits behind a g6 fianchetto and yours is off the kingside.',
   };
 
   /// When it completes (for watches: when it raises the alert).
@@ -691,6 +745,19 @@ enum TaskId {
     TaskId.centralKnight =>
       'A knight of yours on the c- to f-file, on your 4th to 6th rank.',
     TaskId.rookSeventh => 'A rook of yours stands on their second rank.',
+    TaskId.queenChecks => 'When their queen has a check available.',
+    TaskId.forkWatch => 'When they have a move that forks two of your pieces.',
+    TaskId.guardWeakSquare =>
+      'You guard it more often than they hit it (or the pawn has moved on).',
+    TaskId.relieveDefender =>
+      'No piece of yours guards two attacked pieces alone.',
+    TaskId.freeIqp => 'Your d-pawn reaches the 5th rank or is traded.',
+    TaskId.tradeDown => 'A pair of pieces comes off.',
+    TaskId.minorityAttack =>
+      'Your b-pawn reaches the 5th rank or their c-pawn is gone.',
+    TaskId.greekGift => 'A bishop hits h7 and a knight can jump to g5.',
+    TaskId.fianchettoLever =>
+      'Your h-pawn reaches the 5th rank or their g6 pawn is gone.',
   };
 }
 
@@ -745,16 +812,22 @@ const objectiveDefs = <Objective, ObjectiveDef>{
     objective: Objective.maneuvering,
     wakes: 'Once three minor pieces are out, or the middlegame starts.',
     check: QuickCheckDef(
-      question: 'Open or closed?',
-      options: [CheckOption('open', 'Open'), CheckOption('closed', 'Closed')],
+      question: 'How open is the center?',
+      options: [
+        CheckOption('open', 'Open'),
+        CheckOption('semi', 'Semi'),
+        CheckOption('closed', 'Closed'),
+      ],
       everyPlies: 8,
       asks:
-          'Every four moves or so, and sooner when the pawn center changes '
-          '(a lock or a central trade).',
+          'Once when the structure forms. After that the questions build on '
+          'your read (or the board\'s, when they differ): is it still '
+          'locked, knight or bishop, where your chain points, who owns the '
+          'open file, whether your bishop is good.',
       boardReads:
           'Locked center pawns and open files: locked with at most one '
           'open file is closed, two open files (or an open d/e-file) is '
-          'open, anything else is in between.',
+          'open, anything else is semi-open.',
     ),
     branches: [
       BranchDef(
@@ -771,6 +844,21 @@ const objectiveDefs = <Objective, ObjectiveDef>{
           TaskId.longDiagonal,
           TaskId.rookOpenFile,
           TaskId.centralKnight,
+          TaskId.worstPiece,
+        ],
+      ),
+      BranchDef(
+        id: 'semi',
+        title: 'Semi-open · files & breaks',
+        theory:
+            'Some lines are open, some are not. Rooks go to the half-open '
+            'file, knights to central posts, and a pawn break decides which '
+            'way the position tips.',
+        tasks: [
+          TaskId.rookOpenFile,
+          TaskId.prepareBreak,
+          TaskId.centralKnight,
+          TaskId.fixBadBishop,
           TaskId.worstPiece,
         ],
       ),
@@ -863,6 +951,8 @@ const objectiveDefs = <Objective, ObjectiveDef>{
             'hit the weak spot, and keep the queenside quiet.',
         tasks: [
           TaskId.massAttack,
+          TaskId.greekGift,
+          TaskId.fianchettoLever,
           TaskId.pawnStorm,
           TaskId.openRoute,
           TaskId.rookRoute,
@@ -1058,10 +1148,16 @@ const objectiveDefs = <Objective, ObjectiveDef>{
         CheckOption('nothing', 'Nothing'),
       ],
       everyPlies: 6,
-      asks: 'Every three moves or so, the habit before you move.',
+      asks:
+          'Every three moves or so, the habit before you move. The question '
+          'follows the game: queen checks, forks and f2/f7 in the opening; '
+          'overloaded defenders, hanging pieces and where their attack is '
+          'heading in the middlegame; checks and loose pieces in the endgame.',
       boardReads:
           'Your pieces they win by exchange, then checks they have or two '
-          'pieces pressing your king; otherwise nothing.',
+          'pieces pressing your king; otherwise nothing. Each follow-up '
+          'question has its own count (queen checks, forking moves, '
+          'attackers on f2/f7, defenders with two jobs).',
     ),
     branches: [
       BranchDef(
@@ -1070,7 +1166,12 @@ const objectiveDefs = <Objective, ObjectiveDef>{
         theory:
             'Something can be taken. Move it, guard it, or trade it off; '
             'then check that the move does not loosen something else.',
-        tasks: [TaskId.saveLoose, TaskId.noLoosePieces, TaskId.lineWatch],
+        tasks: [
+          TaskId.saveLoose,
+          TaskId.noLoosePieces,
+          TaskId.forkWatch,
+          TaskId.lineWatch,
+        ],
       ),
       BranchDef(
         id: 'king',
@@ -1084,6 +1185,12 @@ const objectiveDefs = <Objective, ObjectiveDef>{
           TaskId.makeLuft,
           TaskId.noLoosePieces,
         ],
+        opening: [
+          TaskId.queenChecks,
+          TaskId.coverChecks,
+          TaskId.guardWeakSquare,
+          TaskId.noLoosePieces,
+        ],
       ),
       BranchDef(
         id: 'nothing',
@@ -1091,7 +1198,52 @@ const objectiveDefs = <Objective, ObjectiveDef>{
         theory:
             'No threat today is when the next one is prepared. Keep every '
             'piece defended and nothing valuable on an open line.',
-        tasks: [TaskId.noLoosePieces, TaskId.lineWatch, TaskId.coverChecks],
+        tasks: [
+          TaskId.noLoosePieces,
+          TaskId.lineWatch,
+          TaskId.forkWatch,
+          TaskId.coverChecks,
+        ],
+        opening: [
+          TaskId.queenChecks,
+          TaskId.forkWatch,
+          TaskId.guardWeakSquare,
+          TaskId.noLoosePieces,
+        ],
+      ),
+      BranchDef(
+        id: 'fork',
+        title: 'Fork alert',
+        theory:
+            'A fork needs two targets on squares one piece can hit at once. '
+            'Move one target, guard the landing square, or give the forker '
+            'nowhere safe to land.',
+        tasks: [TaskId.forkWatch, TaskId.saveLoose, TaskId.noLoosePieces],
+      ),
+      BranchDef(
+        id: 'weak',
+        title: 'Guard the weak square',
+        theory:
+            'In the opening f2 and f7 are guarded only by the king. Match '
+            'every attacker with a defender, castle, or block the line.',
+        tasks: [
+          TaskId.guardWeakSquare,
+          TaskId.queenChecks,
+          TaskId.noLoosePieces,
+        ],
+      ),
+      BranchDef(
+        id: 'overload',
+        title: 'Overloaded defender',
+        theory:
+            'One piece guarding two things is a target: one capture and the '
+            'other falls. Add a second guard or move one of its charges.',
+        tasks: [
+          TaskId.relieveDefender,
+          TaskId.saveLoose,
+          TaskId.noLoosePieces,
+          TaskId.lineWatch,
+        ],
       ),
     ],
   ),
@@ -1169,7 +1321,11 @@ const objectiveDefs = <Objective, ObjectiveDef>{
         CheckOption('worse', 'Theirs'),
       ],
       everyPlies: 12,
-      asks: 'Every six moves or so, and sooner after a pawn trade.',
+      asks:
+          'Every six moves or so, and sooner after a pawn trade. When a '
+          'named structure forms (isolated or hanging pawns, Carlsbad, '
+          'Maroczy bind, a locked chain) it asks you to name it instead, '
+          'and the structure\'s plan becomes the tasks.',
       boardReads:
           'Pawn islands plus isolated, doubled and backward pawns for each '
           'side; two or more apart is a real difference.',
@@ -1208,6 +1364,103 @@ const objectiveDefs = <Objective, ObjectiveDef>{
           TaskId.worstPiece,
           TaskId.keepStructure,
         ],
+      ),
+      BranchDef(
+        id: 'iqp',
+        title: 'Isolated pawn · play for activity',
+        theory:
+            'Your d-pawn has no neighbours, but it gives your pieces the '
+            'e5 and c5 squares and open lines. Keep pieces on, post a '
+            'knight on the outpost beside it, and push it when your pieces '
+            'are ready: in the endgame it is only a weakness.',
+        tasks: [
+          TaskId.occupyOutpost,
+          TaskId.freeIqp,
+          TaskId.avoidTrades,
+          TaskId.defendWeakPawn,
+        ],
+      ),
+      BranchDef(
+        id: 'vsIqp',
+        title: 'Against the isolated pawn · blockade & trade',
+        theory:
+            'Nimzowitsch: first restrain, then blockade, then destroy. Put '
+            'a piece (ideally a knight) on the square in front of it, trade '
+            'pieces to take away its activity, then win it in the endgame.',
+        tasks: [TaskId.blockadePawn, TaskId.tradeDown, TaskId.winWeakPawn],
+      ),
+      BranchDef(
+        id: 'hanging',
+        title: 'Hanging pawns · keep them mobile',
+        theory:
+            'Side by side on the 4th rank they control the center, but if '
+            'one advances the other is left backward. Guard them with '
+            'pieces, keep pieces on, and push only when it wins something.',
+        tasks: [TaskId.defendWeakPawn, TaskId.avoidTrades, TaskId.prepareBreak],
+      ),
+      BranchDef(
+        id: 'vsHanging',
+        title: 'Against hanging pawns · make one advance',
+        theory:
+            'Pressure them with rooks on the c- and d-files until one has '
+            'to advance, then blockade the square in front and hit the '
+            'pawn left behind.',
+        tasks: [
+          TaskId.tradeDown,
+          TaskId.blockadePawn,
+          TaskId.hitBackward,
+          TaskId.winWeakPawn,
+        ],
+      ),
+      BranchDef(
+        id: 'minority',
+        title: 'Carlsbad · minority attack',
+        theory:
+            'Your two queenside pawns attack their three. Push the b-pawn '
+            'to b5 and trade it on c6: they are left with a weak c-pawn on '
+            'a half-open file, and your rooks go after it.',
+        tasks: [
+          TaskId.minorityAttack,
+          TaskId.rookOpenFile,
+          TaskId.hitBackward,
+          TaskId.winWeakPawn,
+        ],
+      ),
+      BranchDef(
+        id: 'vsMinority',
+        title: 'Carlsbad · play on the other wing',
+        theory:
+            'Their minority attack is coming on the queenside. Meet b5 '
+            'with a pawn that keeps your structure healthy, and make your '
+            'own play: the e4 outpost and the kingside.',
+        tasks: [TaskId.stopBreak, TaskId.occupyOutpost, TaskId.keepStructure],
+      ),
+      BranchDef(
+        id: 'maroczy',
+        title: 'Maroczy bind · keep the clamp',
+        theory:
+            'Your c- and e-pawns stop their ...b5 and ...d5 freeing breaks. '
+            'Keep pieces on (the cramped side wants trades), watch those '
+            'two breaks, and use the extra space.',
+        tasks: [TaskId.stopBreak, TaskId.avoidTrades, TaskId.gainSpace],
+      ),
+      BranchDef(
+        id: 'vsMaroczy',
+        title: 'Against the bind · trade and break',
+        theory:
+            'You are cramped: trade pieces, especially the knights that '
+            'eye d5, put a knight on the d4 outpost, and prepare ...b5 or '
+            '...d5 to break the clamp.',
+        tasks: [TaskId.tradeForAir, TaskId.occupyOutpost, TaskId.prepareBreak],
+      ),
+      BranchDef(
+        id: 'chain',
+        title: 'Locked chain · hit the base',
+        theory:
+            'Nimzowitsch: attack a pawn chain at its base, and play on the '
+            'side your own chain points to. Prepare your break, stop '
+            'theirs, and use the space in front of your chain.',
+        tasks: [TaskId.prepareBreak, TaskId.stopBreak, TaskId.gainSpace],
       ),
     ],
   ),

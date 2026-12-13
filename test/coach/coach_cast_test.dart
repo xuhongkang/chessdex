@@ -1,6 +1,6 @@
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/ui/widgets/tag_chip.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/ui/widgets/tag_chip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -9,6 +9,7 @@ void main() {
   test('every coach has several lines for every moment', () {
     for (final c in CoachId.values) {
       for (final cue in CoachCue.values) {
+        if (cue == CoachCue.thinking) continue; // practice opponents only
         final lines = c.lines(cue);
         expect(
           lines.length,

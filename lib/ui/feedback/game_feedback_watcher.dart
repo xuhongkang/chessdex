@@ -1,8 +1,8 @@
-import 'package:chessx/board/piece_tracker.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/widgets/chess_clock.dart';
+import 'package:chessdex/board/piece_tracker.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/widgets/chess_clock.dart';
 
 /// Turns [GameSession] state changes into game sounds (move, capture,
 /// check, results, low time). Read-only: it never touches the session.

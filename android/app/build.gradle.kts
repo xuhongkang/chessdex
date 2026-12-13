@@ -14,7 +14,7 @@ plugins {
 }
 
 android {
-    namespace = "com.chessx.chessx"
+    namespace = "com.chessdex.chessdex"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.chessx.chessx"
+        applicationId = "com.chessdex.chessdex"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

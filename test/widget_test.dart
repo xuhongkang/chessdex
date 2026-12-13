@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
 
 void main() {
   test('ChessPlatform ids are stable', () {

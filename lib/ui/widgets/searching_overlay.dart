@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_pressable.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_motion.dart';
-import 'package:chessx/ui/theme/app_type.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_pressable.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_motion.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
 
 /// Matchmaking screen: a marquee of pieces marching across, blinking
 /// status, and a cancel key.

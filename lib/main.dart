@@ -6,18 +6,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:chessx/app_router.dart';
-import 'package:chessx/coach/agnes_key_store.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/history/famous_dialogue.dart';
-import 'package:chessx/history/game_history.dart';
-import 'package:chessx/history/share_links.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/feedback/music_system.dart';
-import 'package:chessx/openings/book_stars.dart';
-import 'package:chessx/practice/practice_progress.dart';
-import 'package:chessx/ui/settings/app_settings.dart';
-import 'package:chessx/ui/theme/app_theme.dart';
+import 'package:chessdex/app_router.dart';
+import 'package:chessdex/coach/agnes_key_store.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/history/famous_dialogue.dart';
+import 'package:chessdex/history/game_history.dart';
+import 'package:chessdex/history/share_links.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/feedback/music_system.dart';
+import 'package:chessdex/openings/book_stars.dart';
+import 'package:chessdex/practice/practice_progress.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
+import 'package:chessdex/ui/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,7 +39,7 @@ Future<void> main() async {
   FeedbackSystem.instance.preload();
 
   runApp(
-    UncontrolledProviderScope(container: container, child: const ChessXApp()),
+    UncontrolledProviderScope(container: container, child: const ChessDexApp()),
   );
   final router = container.read(appRouterProvider);
   unawaited(listenForShareLinks(router));
@@ -52,14 +52,14 @@ Future<void> main() async {
   cueMusic();
 }
 
-class ChessXApp extends ConsumerWidget {
-  const ChessXApp({super.key});
+class ChessDexApp extends ConsumerWidget {
+  const ChessDexApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
-      title: 'ChessX',
+      title: 'ChessDex',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       routerConfig: router,

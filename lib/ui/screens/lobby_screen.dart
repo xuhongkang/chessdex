@@ -1,33 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/widgets/settings_dialog.dart';
-import 'package:chessx/coach/agnes_key_store.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_loader.dart';
-import 'package:chessx/ui/arcade/px_pressable.dart';
-import 'package:chessx/ui/settings/app_settings.dart';
-import 'package:chessx/ui/widgets/agnes_key_dialog.dart';
-import 'package:chessx/ui/widgets/coach_panel.dart';
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/selectors/selector_pack.dart';
-import 'package:chessx/practice/practice_opponents.dart';
-import 'package:chessx/practice/practice_progress.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/widgets/opponent_widgets.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_panel.dart';
-import 'package:chessx/ui/arcade/px_scaffold.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/searching_overlay.dart';
-import 'package:chessx/ui/widgets/stockfish_install_dialog.dart';
-import 'package:chessx/ui/widgets/tag_chip.dart';
+import 'package:chessdex/ui/widgets/settings_dialog.dart';
+import 'package:chessdex/coach/agnes_key_store.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_pressable.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
+import 'package:chessdex/ui/widgets/agnes_key_dialog.dart';
+import 'package:chessdex/ui/widgets/coach_panel.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
+import 'package:chessdex/practice/practice_opponents.dart';
+import 'package:chessdex/practice/practice_progress.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/widgets/opponent_widgets.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_keys.dart';
+import 'package:chessdex/ui/arcade/px_panel.dart';
+import 'package:chessdex/ui/arcade/px_scaffold.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/searching_overlay.dart';
+import 'package:chessdex/ui/widgets/stockfish_install_dialog.dart';
+import 'package:chessdex/ui/widgets/tag_chip.dart';
 
 /// "Player select": player card, mode tiles, big START.
 class LobbyScreen extends ConsumerStatefulWidget {
@@ -40,6 +43,7 @@ class LobbyScreen extends ConsumerStatefulWidget {
 class _LobbyScreenState extends ConsumerState<LobbyScreen> {
   GameSession? _bound;
   VoidCallback? _listener;
+  SessionPhase? _phase;
   final _sections = _Sections();
 
   @override
@@ -47,6 +51,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
     if (_bound != null && _listener != null) {
       _bound!.removeListener(_listener!);
     }
+    _sections.dispose();
     super.dispose();
   }
 
@@ -56,9 +61,15 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
       _bound!.removeListener(_listener!);
     }
     _bound = session;
+    // Only leave for /game when play() starts a match — not when the
+    // previous game is still marked playing and a card notifies listeners.
+    _phase = session.phase;
     _listener = () {
       if (!mounted) return;
-      if (session.phase == SessionPhase.playing) {
+      final was = _phase;
+      _phase = session.phase;
+      if (session.phase == SessionPhase.playing &&
+          was != SessionPhase.playing) {
         context.go('/game');
       }
     };
@@ -105,7 +116,20 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
           subtitle: selected?.label ?? 'Pick a time control',
           primary: true,
           enabled: selected != null,
+          autofocus: true,
           onPressed: () => _start(session, practice),
+        );
+        final ready = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            start,
+            const SizedBox(height: 8),
+            const PxKeyHints([
+              'WASD / ARROWS CHOOSE',
+              'ENTER PICK',
+              'ESC BACK',
+            ]),
+          ],
         );
         final error = session.errorMessage == null
             ? null
@@ -122,6 +146,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
               );
 
         return PxScaffold(
+          onBack: searching ? () => unawaited(session.cancelSearch()) : null,
           top: PxTopBar(
             title: controller.platform?.displayName ?? 'Lobby',
             onBack: () => context.go('/'),
@@ -170,7 +195,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 16),
-                                  start,
+                                  ready,
                                 ],
                               ),
                             ),
@@ -235,20 +260,31 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
   }
 }
 
-/// Anchors for the lobby sections, so the selection panel can jump to them.
+/// Anchors for the lobby sections, so the selection panel can jump to them,
+/// and the current pick in each, so the keyboard lands on it.
 class _Sections {
   final opponent = GlobalKey(debugLabel: 'opponent');
   final time = GlobalKey(debugLabel: 'time');
   final coach = GlobalKey(debugLabel: 'coach');
+  final opponentPick = FocusNode(debugLabel: 'opponent pick');
+  final timePick = FocusNode(debugLabel: 'time pick');
+  final coachPick = FocusNode(debugLabel: 'coach pick');
 
-  void reveal(GlobalKey key) {
+  void reveal(GlobalKey key, FocusNode pick) {
     final ctx = key.currentContext;
     if (ctx == null) return;
+    pick.requestFocus();
     Scrollable.ensureVisible(
       ctx,
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
     );
+  }
+
+  void dispose() {
+    opponentPick.dispose();
+    timePick.dispose();
+    coachPick.dispose();
   }
 }
 
@@ -271,7 +307,11 @@ class _ModeSelect extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (practice) ...[
-          _OpponentSelect(key: sections.opponent, session: session),
+          _OpponentSelect(
+            key: sections.opponent,
+            session: session,
+            pick: sections.opponentPick,
+          ),
           const SizedBox(height: 28),
         ],
         PxHeader('Time control', key: sections.time),
@@ -280,9 +320,13 @@ class _ModeSelect extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            for (final tc in timeControls)
+            for (final (i, tc) in timeControls.indexed)
               PxChip(
                 label: tc.label,
+                autofocus: selected == null && i == 0,
+                focusNode: (selected == null ? i == 0 : selected.id == tc.id)
+                    ? sections.timePick
+                    : null,
                 numeric: tc.label.contains(RegExp(r'\d')),
                 width: 128,
                 focusOnHover: true,
@@ -292,7 +336,7 @@ class _ModeSelect extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 28),
-        _CoachSelect(key: sections.coach),
+        _CoachSelect(key: sections.coach, pick: sections.coachPick),
       ],
     );
   }
@@ -331,12 +375,13 @@ class _Loadout extends StatelessWidget {
               kind: compact ? 'VS' : 'Opponent',
               title: o.title,
               detail: compact ? null : '${o.tier.label.toUpperCase()} TIER',
-              extra: compact ? null : 'ELO: ${o.rating}',
+              extra: compact ? null : 'ELO ${o.rating}',
               accent: o.tier.accent,
               leading: OpponentPortrait(opponent: o, size: compact ? 28 : 40),
               trailing: compact ? null : PxSprite(o.tier.emblem, size: 28),
               compact: compact,
-              onTap: () => sections.reveal(sections.opponent),
+              onTap: () =>
+                  sections.reveal(sections.opponent, sections.opponentPick),
             ),
           _LoadoutRow(
             key: const ValueKey('loadout-time'),
@@ -348,7 +393,7 @@ class _Loadout extends StatelessWidget {
             accent: AppColors.accent,
             leading: _LoadoutIcon(icon: PxIcons.clock, size: compact ? 28 : 40),
             compact: compact,
-            onTap: () => sections.reveal(sections.time),
+            onTap: () => sections.reveal(sections.time, sections.timePick),
           ),
           _LoadoutRow(
             key: const ValueKey('loadout-coach'),
@@ -360,7 +405,7 @@ class _Loadout extends StatelessWidget {
                 ? _LoadoutIcon(icon: PxIcons.close, size: compact ? 28 : 40)
                 : CoachPortrait(coach: coach, size: compact ? 28 : 40),
             compact: compact,
-            onTap: () => sections.reveal(sections.coach),
+            onTap: () => sections.reveal(sections.coach, sections.coachPick),
           ),
         ];
         if (compact) {
@@ -495,9 +540,10 @@ class _LoadoutRow extends StatelessWidget {
 /// Practice opponents in skill tiers. Each tier mixes all kinds of people;
 /// beating two of them opens the next tier.
 class _OpponentSelect extends StatelessWidget {
-  const _OpponentSelect({super.key, required this.session});
+  const _OpponentSelect({super.key, required this.session, required this.pick});
 
   final GameSession session;
+  final FocusNode pick;
 
   @override
   Widget build(BuildContext context) {
@@ -542,6 +588,7 @@ class _OpponentSelect extends StatelessWidget {
                           opponent: o,
                           width: width,
                           selected: o == picked,
+                          focusNode: o == picked ? pick : null,
                           locked: !open,
                           beaten: progress.hasBeaten(o),
                           onPressed: () => session.selectPracticeOpponent(o),
@@ -724,8 +771,10 @@ class _OpponentTile extends StatelessWidget {
     required this.locked,
     required this.beaten,
     required this.onPressed,
+    this.focusNode,
   });
 
+  final FocusNode? focusNode;
   final PracticeOpponent opponent;
   final double width;
   final bool selected;
@@ -739,6 +788,7 @@ class _OpponentTile extends StatelessWidget {
     final narrow = width < 190;
     final tile = PxPressable(
       key: ValueKey('opponent-${o.name}'),
+      focusNode: focusNode,
       onPressed: locked ? null : onPressed,
       focusOnHover: !locked,
       builder: (context, s) => SizedBox(
@@ -817,7 +867,9 @@ class _OpponentTile extends StatelessWidget {
 }
 
 class _CoachSelect extends StatelessWidget {
-  const _CoachSelect({super.key});
+  const _CoachSelect({super.key, required this.pick});
+
+  final FocusNode pick;
 
   @override
   Widget build(BuildContext context) {
@@ -859,6 +911,7 @@ class _CoachSelect extends StatelessWidget {
               _CoachTile(
                 coach: c,
                 selected: picked == c,
+                focusNode: picked == c ? pick : null,
                 onPressed: () => settings.update(coach: c?.name ?? 'none'),
               ),
               const SizedBox(height: 8),
@@ -877,7 +930,10 @@ class _CoachTile extends StatelessWidget {
     required this.coach,
     required this.selected,
     required this.onPressed,
+    this.focusNode,
   });
+
+  final FocusNode? focusNode;
 
   final CoachId? coach;
   final bool selected;
@@ -903,6 +959,7 @@ class _CoachTile extends StatelessWidget {
       waitDuration: const Duration(milliseconds: 600),
       child: PxPressable(
         key: ValueKey('coach-${c?.name ?? 'none'}'),
+        focusNode: focusNode,
         onPressed: onPressed,
         focusOnHover: true,
         builder: (context, s) => PxBox(
@@ -1039,8 +1096,7 @@ List<String> _ratingLines(PlayerProfile? profile) {
   return const ['RATING UNAVAILABLE'];
 }
 
-/// "ELO: 1240" with the prefix in the heavy pixel face (the body font has
-/// no bold weight).
+/// "ELO 1240": label and value in one face and size, a tight gap between.
 class _Elo extends StatelessWidget {
   const _Elo(this.rating, {super.key, required this.color});
 
@@ -1052,15 +1108,17 @@ class _Elo extends StatelessWidget {
     TextSpan(
       children: [
         TextSpan(
-          text: 'ELO: ',
-          style: AppType.mono(color: AppColors.textPrimary, height: 1.1),
+          text: 'ELO',
+          style: AppType.label(color: AppColors.textPrimary),
         ),
+        const WidgetSpan(child: SizedBox(width: 4)),
         TextSpan(
           text: '$rating',
           style: AppType.label(color: color),
         ),
       ],
     ),
+    textAlign: TextAlign.left,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
   );

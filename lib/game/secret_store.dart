@@ -23,16 +23,7 @@ class SecretStore {
 
   static final SecretStore instance = SecretStore();
 
-  static const _itemKey = 'chessx.secrets';
-
-  /// Separate items from older versions, moved into [_itemKey] once.
-  static const _legacyKeys = [
-    'chessx.lichess.username',
-    'chessx.lichess.password',
-    'chessx.chesscom.username',
-    'chessx.chesscom.password',
-    'chessx.agnes.apiKey',
-  ];
+  static const _itemKey = 'chessdex.secrets';
 
   final FlutterSecureStorage _storage;
   Map<String, String>? _cache;
@@ -77,33 +68,17 @@ class SecretStore {
   Future<Map<String, String>?> _load() async {
     try {
       final raw = await _storage.read(key: _itemKey);
-      if (raw != null) {
-        return (jsonDecode(raw) as Map<String, dynamic>).map(
-          (k, v) => MapEntry(k, v.toString()),
-        );
-      }
-      return await _migrate();
+      return raw == null ? {} : _decode(raw);
     } catch (e) {
       debugPrint('SecretStore.load failed: $e');
       return null;
     }
   }
 
-  Future<Map<String, String>> _migrate() async {
-    final found = <String, String>{};
-    for (final key in _legacyKeys) {
-      final v = await _storage.read(key: key);
-      if (v != null && v.isNotEmpty) {
-        found[key.substring('chessx.'.length)] = v;
-      }
-    }
-    if (found.isEmpty) return found;
-    await _persist(found);
-    for (final key in _legacyKeys) {
-      await _storage.delete(key: key);
-    }
-    return found;
-  }
+  static Map<String, String> _decode(String raw) =>
+      (jsonDecode(raw) as Map<String, dynamic>).map(
+        (k, v) => MapEntry(k, v.toString()),
+      );
 
   Future<void> _persist(Map<String, String> all) async {
     try {

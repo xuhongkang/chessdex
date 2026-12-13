@@ -1,23 +1,24 @@
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/objectives/models.dart';
-import 'package:chessx/openings/book_stars.dart';
-import 'package:chessx/openings/opening_repository.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_pressable.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_motion.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/ui/widgets/objective_cards.dart';
-import 'package:chessx/ui/widgets/tag_chip.dart';
-import 'package:chessx/ui/widgets/interactive_keywords.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/objectives/models.dart';
+import 'package:chessdex/openings/book_stars.dart';
+import 'package:chessdex/openings/opening_repository.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_pressable.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_motion.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/objectives/objectives_controller.dart';
+import 'package:chessdex/ui/widgets/objective_cards.dart';
+import 'package:chessdex/ui/widgets/tag_chip.dart';
+import 'package:chessdex/ui/widgets/interactive_keywords.dart';
 
 Color phaseAccent(GamePhase phase) => switch (phase) {
   GamePhase.opening => AppColors.accentGreen,
@@ -112,90 +113,124 @@ class _MoveCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avoid = card.trap?.severity == TrapSeverity.avoid;
-    final tone = card.isTrap ? AppColors.accentHot : AppColors.accent;
-    return PxPressable(
-          enabled: enabled,
-          onPressed: onTap,
-          builder: (context, s) {
-            final dim = !s.enabled;
-            return Opacity(
-              opacity: dim ? 0.5 : 1,
-              child: PxBox(
-                fill: s.active ? AppColors.surfaceElevated : AppColors.surface,
-                edge: s.active || card.isTrap ? tone : AppColors.border,
-                shadowDepth: Px.drop,
-                pressed: s.pressed,
-                padding: const EdgeInsets.fromLTRB(8, 8, 30, 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      alignment: Alignment.center,
-                      color: dim ? AppColors.surfaceElevated : tone,
-                      child: Text(
-                        index < 9 ? '${index + 1}' : '·',
-                        style: AppType.display(
-                          size: 16,
-                          color: PixelPalette.ink,
-                          height: 1,
+    final tone = card.isMistake
+        ? AppColors.danger
+        : card.isTrap
+        ? AppColors.accentHot
+        : AppColors.accent;
+    final marked = card.isTrap || card.isPunish;
+    final body =
+        PxPressable(
+              enabled: enabled,
+              onPressed: onTap,
+              builder: (context, s) {
+                final dim = !s.enabled;
+                return Opacity(
+                  opacity: dim ? 0.5 : 1,
+                  child: PxBox(
+                    fill: s.active
+                        ? AppColors.surfaceElevated
+                        : AppColors.surface,
+                    edge: s.active || marked ? tone : AppColors.border,
+                    shadowDepth: Px.drop,
+                    pressed: s.pressed,
+                    padding: const EdgeInsets.fromLTRB(8, 8, 30, 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          color: dim ? AppColors.surfaceElevated : tone,
+                          child: Text(
+                            index < 9 ? '${index + 1}' : '·',
+                            style: AppType.display(
+                              size: 16,
+                              color: PixelPalette.ink,
+                              height: 1,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    card.moveSan,
+                                    style: AppType.display(
+                                      size: 16,
+                                      color: card.isMistake
+                                          ? AppColors.textPrimary
+                                          : tone,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  if (card.eco.isNotEmpty)
+                                    TagChip(
+                                      card.eco,
+                                      color: AppColors.accentBlue,
+                                    ),
+                                  if (card.isPunish)
+                                    const TagChip(
+                                      'CAUGHT YA',
+                                      color: AppColors.accent,
+                                    )
+                                  else if (card.isTrap)
+                                    TagChip(
+                                      avoid ? 'TRAP' : 'WARN',
+                                      color: tone,
+                                    ),
+                                  if (plan case final p?)
+                                    TagChip(p.label, color: planColor(p)),
+                                  if (dim) Text('WAIT', style: AppType.label()),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
                               Text(
-                                card.moveSan,
-                                style: AppType.display(
-                                  size: 16,
-                                  color: tone,
-                                  height: 1.2,
+                                _subtitle(card, avoid),
+                                style: AppType.bodySecondary(
+                                  size: AppType.minBody,
                                 ),
                               ),
-                              TagChip(card.eco, color: AppColors.accentBlue),
-                              if (card.isTrap)
-                                TagChip(
-                                  avoid ? 'TRAP' : 'WARN',
-                                  color: AppColors.accentHot,
-                                ),
-                              if (plan case final p?)
-                                TagChip(p.label, color: planColor(p)),
-                              if (dim) Text('WAIT', style: AppType.label()),
                             ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            avoid
-                                ? 'Trap — study, don’t blunder into it'
-                                : card.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.bodySecondary(size: AppType.minBody),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
+            )
+            .animate()
+            .fadeIn(duration: AppMotion.fast, delay: (30 * index).ms)
+            .slideX(
+              begin: 0.05,
+              curve: AppMotion.snappy,
+              duration: AppMotion.normal,
             );
-          },
-        )
-        .animate()
-        .fadeIn(duration: AppMotion.fast, delay: (30 * index).ms)
-        .slideX(
-          begin: 0.05,
-          curve: AppMotion.snappy,
-          duration: AppMotion.normal,
-        );
+    final why = card.trap?.rationale ?? '';
+    if (why.isEmpty) return body;
+    return Tooltip(message: why, child: body);
+  }
+
+  static String _subtitle(OpeningCard card, bool avoid) {
+    final trapName = card.trap?.name ?? '';
+    if (card.isPunish) {
+      return trapName.isEmpty ? 'Punishes the trap' : 'Springs $trapName';
+    }
+    if (card.isMistake) {
+      return trapName.isEmpty
+          ? 'Falls into a trap — study, don’t play it'
+          : 'Falls into $trapName';
+    }
+    if (avoid) return 'Trap — study, don’t blunder into it';
+    return card.name;
   }
 }
 
@@ -275,6 +310,15 @@ class GoalsPanel extends StatefulWidget {
 
 class _GoalsPanelState extends State<GoalsPanel> {
   Set<String>? _chimed;
+  bool _wasActing = false;
+
+  /// A whoosh when task mode starts, so it isn't missed.
+  void _maybeAnnounce(bool acting) {
+    if (acting && !_wasActing) {
+      FeedbackSystem.instance.emit(FeedbackIntent.questOpen);
+    }
+    _wasActing = acting;
+  }
 
   void _maybeChime(Set<String> done) {
     if (identical(done, _chimed)) return;
@@ -295,8 +339,9 @@ class _GoalsPanelState extends State<GoalsPanel> {
         final accent = phaseAccent(phase);
         final white = session.orientationWhite;
         _maybeChime(objs.completedNow);
+        final ordered = objs.ordered;
         final awake = [
-          for (final c in objs.trained)
+          for (final c in ordered)
             if (objs.stateOf(c).awake) c,
         ];
         final plan = <Widget>[
@@ -323,10 +368,12 @@ class _GoalsPanelState extends State<GoalsPanel> {
             ? objs.activeTrap
             : null;
 
-        // Actions mode: pending quick checks take the whole body until
-        // they are answered; the objectives come back after.
-        final actions = widget.showCheck ? objs.dueChecks : const <Objective>[];
+        // Task mode: pending quick checks, then the board's answer to each
+        // read, take the whole body; the objectives come back after.
+        final actions = widget.showCheck ? objs.actions : const <Objective>[];
+        final pending = actions.where((c) => objs.stateOf(c).due).length;
         final acting = actions.isNotEmpty;
+        _maybeAnnounce(acting);
 
         // A hovered book move's plan takes the top slot so it is always in
         // view.
@@ -342,16 +389,22 @@ class _GoalsPanelState extends State<GoalsPanel> {
           ],
         ];
 
-        final header = Padding(
+        Widget header(bool tight) => Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  Text(
-                    'OBJECTIVES',
-                    style: AppType.display(size: 16, color: accent),
+                  Flexible(
+                    flex: 0,
+                    child: Text(
+                      'OBJECTIVES',
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: AppType.display(size: 16, color: accent),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -372,25 +425,42 @@ class _GoalsPanelState extends State<GoalsPanel> {
                             ),
                           ),
                   ),
+                  const SizedBox(width: 8),
+                  _PopUpsToggle(objs: objs),
                 ],
               ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  TagChip(phase.label, color: accent),
-                  if (acting) ...[
-                    TagChip(
-                      actions.length == 1
-                          ? 'ACTION PENDING'
-                          : '${actions.length} ACTIONS PENDING',
-                      key: const ValueKey('actions-mode'),
-                      color: AppColors.accent,
-                    ),
+              if (!tight) ...[
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    TagChip(phase.label, color: accent),
+                    if (acting) ...[
+                      TagChip(
+                            switch (pending) {
+                              0 => 'BOARD\'S ANSWER',
+                              1 => 'ACTION PENDING',
+                              _ => '$pending ACTIONS PENDING',
+                            },
+                            key: const ValueKey('actions-mode'),
+                            color: AppColors.accent,
+                          )
+                          .animate(key: ValueKey('actions-${actions.join()}'))
+                          .scaleXY(
+                            begin: 1.6,
+                            end: 1,
+                            duration: AppMotion.slow,
+                            curve: AppMotion.pop,
+                          )
+                          .then()
+                          .shakeX(hz: 6, amount: 3, duration: 500.ms)
+                          .then()
+                          .shimmer(duration: 700.ms, color: PixelPalette.white),
+                    ],
                   ],
-                ],
-              ),
+                ),
+              ],
             ],
           ),
         );
@@ -402,12 +472,18 @@ class _GoalsPanelState extends State<GoalsPanel> {
                 padding: listPadding,
                 children: [
                   for (final c in actions) ...[
-                    QuickCheckBar(session: session, objective: c),
+                    if (objs.stateOf(c).due)
+                      QuickCheckBar(session: session, objective: c)
+                    else
+                      ReadFeedbackCard(session: session, objective: c),
                     const SizedBox(height: 8),
                   ],
                   ...preview,
                   Text(
-                    'Your objectives come back once these are answered.',
+                    pending > 0
+                        ? 'Your objectives come back once these are answered.'
+                        : 'Your objectives come back after "Got it" or your '
+                              'next move.',
                     style: AppType.bodySecondary(size: AppType.minCaption),
                   ),
                 ],
@@ -454,7 +530,7 @@ class _GoalsPanelState extends State<GoalsPanel> {
                       compact: compact,
                     ),
                   if (compact) ...plan,
-                  for (final c in objs.trained)
+                  for (final c in ordered)
                     if (!awake.contains(c))
                       ObjectiveCard(
                         session: session,
@@ -464,28 +540,45 @@ class _GoalsPanelState extends State<GoalsPanel> {
                 ],
               );
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: AppMotion.slow,
-                switchInCurve: AppMotion.snappy,
-                transitionBuilder: (child, a) => FadeTransition(
-                  opacity: a,
-                  child: SlideTransition(
-                    position: Tween(
-                      begin: const Offset(0, 0.03),
-                      end: Offset.zero,
-                    ).animate(a),
-                    child: child,
+        return LayoutBuilder(
+          builder: (context, box) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header(box.maxHeight < 140)
+                  .animate(target: acting ? 1 : 0)
+                  .custom(
+                    duration: AppMotion.slow,
+                    builder: (context, t, child) => DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: AppColors.accent.withValues(alpha: t),
+                            width: Px.border,
+                          ),
+                        ),
+                      ),
+                      child: child,
+                    ),
                   ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: AppMotion.slow,
+                  switchInCurve: AppMotion.snappy,
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0, 0.03),
+                        end: Offset.zero,
+                      ).animate(a),
+                      child: child,
+                    ),
+                  ),
+                  child: body,
                 ),
-                child: body,
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -533,12 +626,7 @@ class _PlanCard extends StatelessWidget {
               const SizedBox(width: 8),
               if (title != null)
                 Expanded(
-                  child: Text(
-                    title!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.label(color: color),
-                  ),
+                  child: Text(title!, style: AppType.label(color: color)),
                 )
               else
                 const Spacer(),
@@ -553,6 +641,55 @@ class _PlanCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Top-right switch: whether quick checks pop up (task mode) at all.
+class _PopUpsToggle extends StatelessWidget {
+  const _PopUpsToggle({required this.objs});
+
+  final ObjectivesController objs;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = objs.checksEnabled;
+    return PxPressable(
+      key: const ValueKey('popups-toggle'),
+      tooltip: on
+          ? 'Task pop-ups: quick checks appear here as you play. Tap to '
+                'turn them off.'
+          : 'Task pop-ups are off. Tap to turn them back on.',
+      onPressed: () {
+        FeedbackSystem.instance.emit(
+          on ? FeedbackIntent.questClose : FeedbackIntent.questConfirm,
+        );
+        objs.checksEnabled = !on;
+      },
+      builder: (context, s) => PxBox(
+        fill: AppColors.surfaceElevated,
+        edge: on ? AppColors.textPrimary : AppColors.border,
+        shadowDepth: Px.border,
+        pressed: s.pressed,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PxIcon(
+              PxIcons.quest,
+              size: 10,
+              color: on ? AppColors.textPrimary : AppColors.textSecondary,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              on ? 'ON' : 'OFF',
+              style: AppType.label(
+                color: on ? AppColors.textPrimary : AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

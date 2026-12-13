@@ -1,4 +1,4 @@
-import 'package:chessx/automation/selectors/selector_pack.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
 
 enum ChessPlatform { lichess, chesscom, practice }
 

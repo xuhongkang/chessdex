@@ -1,40 +1,42 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/automation/adapters/mock_dom_adapter.dart';
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/selectors/selector_pack.dart';
-import 'package:chessx/board/board_arrow.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_director.dart';
-import 'package:chessx/coach/coach_dialogue.dart';
-import 'package:chessx/coach/coach_reader.dart';
-import 'package:chessx/practice/opponent_director.dart';
-import 'package:chessx/practice/practice_opponents.dart';
-import 'package:chessx/practice/practice_progress.dart';
-import 'package:chessx/engine/stockfish_analyst.dart';
-import 'package:chessx/game/accuracy_watch.dart';
-import 'package:chessx/engine/practice_difficulty.dart';
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/history/game_history.dart';
-import 'package:chessx/history/game_record.dart';
-import 'package:chessx/keywords/keyword_definition.dart';
-import 'package:chessx/keywords/keyword_registry.dart';
-import 'package:chessx/objectives/models.dart';
-import 'package:chessx/objectives/objectives_controller.dart';
-import 'package:chessx/objectives/objectives_store.dart';
-import 'package:chessx/objectives/position_heuristics.dart';
-import 'package:chessx/openings/book_stars.dart';
-import 'package:chessx/openings/opening_repository.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/tactics/position_grade.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/game_feedback_watcher.dart';
-import 'package:chessx/ui/settings/app_settings.dart';
+import 'package:chessdex/automation/adapters/mock_dom_adapter.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
+import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_director.dart';
+import 'package:chessdex/coach/coach_dialogue.dart';
+import 'package:chessdex/coach/coach_reader.dart';
+import 'package:chessdex/practice/opponent_director.dart';
+import 'package:chessdex/practice/practice_opponents.dart';
+import 'package:chessdex/practice/practice_progress.dart';
+import 'package:chessdex/engine/live_analysis.dart';
+import 'package:chessdex/engine/stockfish_analyst.dart';
+import 'package:chessdex/game/accuracy_watch.dart';
+import 'package:chessdex/engine/practice_difficulty.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/history/game_history.dart';
+import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/keywords/keyword_definition.dart';
+import 'package:chessdex/keywords/keyword_registry.dart';
+import 'package:chessdex/objectives/models.dart';
+import 'package:chessdex/objectives/objectives_controller.dart';
+import 'package:chessdex/objectives/objectives_store.dart';
+import 'package:chessdex/objectives/position_heuristics.dart';
+import 'package:chessdex/openings/book_stars.dart';
+import 'package:chessdex/openings/opening_repository.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/tactics/position_grade.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
 
-export 'package:chessx/board/board_arrow.dart';
+export 'package:chessdex/board/board_arrow.dart';
 
 enum SessionPhase { idle, signingIn, lobby, searching, playing, ended, error }
 
@@ -44,11 +46,14 @@ class GameSession extends ChangeNotifier {
     required this.openings,
     required this.objectivesStore,
     PositionAnalyst? analyst,
+    LiveAnalysis? live,
     GameHistory? history,
   }) : objectives = ObjectivesController(store: objectivesStore),
        analyst = analyst ?? PositionAnalyst.platform(),
+       live = live ?? LiveAnalysis.platform(),
        history = history ?? GameHistory.instance {
     objectives.addListener(notifyListeners);
+    this.live?.addListener(_onLive);
     coach
       ..dialogue = AgnesDialogue()
       ..briefer = coachBrief
@@ -99,6 +104,10 @@ class GameSession extends ChangeNotifier {
   /// Full-strength engine reads for the coach (desktop only).
   final PositionAnalyst? analyst;
 
+  /// Deepening search on the current position only; firms up grades and
+  /// the accuracy letter. Null where Stockfish can't run.
+  final LiveAnalysis? live;
+
   /// Where finished games go for playback and sharing.
   final GameHistory history;
 
@@ -146,20 +155,21 @@ class GameSession extends ChangeNotifier {
 
   List<OpeningCard> openingCards = [];
 
+  /// The game has left the opening book (its slot goes to the objectives).
+  bool get outOfBook => uciMoves.isNotEmpty && openingCards.isEmpty;
+
   /// Grade + tactics per ply index, filled in as moves arrive.
   final Map<int, MoveInsight> insights = {};
+
+  /// The engine-free read of each move, which [live] evaluations refine.
+  final Map<int, MoveInsight> _quick = {};
 
   /// Static evaluation of the current position (centipawns, White's side).
   int? positionEval;
   String? _evalFen;
 
   /// The player's running accuracy this game.
-  late final AccuracyWatch accuracy = AccuracyWatch(
-    analyst: PositionAnalyst.platform(),
-    onChange: () {
-      if (!_disposed) notifyListeners();
-    },
-  );
+  late final AccuracyWatch accuracy = AccuracyWatch(live: live);
   bool _disposed = false;
 
   /// Letter grade of the position for the player.
@@ -187,6 +197,7 @@ class GameSession extends ChangeNotifier {
 
   StreamSubscription<MatchEvent>? _sub;
   String? _matchUrl;
+  Timer? _longThink;
 
   GamePhase get gamePhase => detectGamePhase(chess);
 
@@ -242,6 +253,9 @@ class GameSession extends ChangeNotifier {
         chess.reset();
         sanMoves = [];
         uciMoves = [];
+        premove = null;
+        selectedSquare = null;
+        legalTargets = {};
         gameResult = null;
         record = null;
         unlockedTier = null;
@@ -276,6 +290,9 @@ class GameSession extends ChangeNotifier {
       case GameOverEvent(:final result):
         gameResult = result;
         phase = SessionPhase.ended;
+        premove = null;
+        selectedSquare = null;
+        legalTargets = {};
         _observeCoach();
         _saveRecord();
         notifyListeners();
@@ -293,6 +310,13 @@ class GameSession extends ChangeNotifier {
         break;
       case OpponentThinkingEvent(:final thinking):
         opponentThinking = thinking;
+        _longThink?.cancel();
+        if (thinking) {
+          _longThink = Timer(const Duration(milliseconds: 2500), () {
+            if (opponentThinking) opponentVoice.thinking(uciMoves.length);
+          });
+        }
+        _afterTurnChange();
         notifyListeners();
     }
   }
@@ -334,6 +358,7 @@ class GameSession extends ChangeNotifier {
       if (phase == SessionPhase.searching) phase = SessionPhase.playing;
       opponentThinking = false;
       _refreshOpeningsAndObjectives();
+      _afterTurnChange();
       notifyListeners();
       return;
     }
@@ -360,6 +385,7 @@ class GameSession extends ChangeNotifier {
     opponentThinking = false;
     if (phase == SessionPhase.searching) phase = SessionPhase.playing;
     _refreshOpeningsAndObjectives();
+    _afterTurnChange();
     notifyListeners();
   }
 
@@ -505,6 +531,66 @@ class GameSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Leave an active or finished game and sit in the lobby again.
+  /// Practice stops the local engine; online just flips the phase so the
+  /// selection screen can change settings without bouncing back to /game.
+  /// A game is on the board and not decided yet.
+  bool get gameInProgress =>
+      phase == SessionPhase.playing && gameResult == null;
+
+  /// Resigns a game in progress (on the site too, for live games) and goes
+  /// back to the lobby once the result is in.
+  Future<void> resignAndLeave() async {
+    if (gameInProgress) {
+      try {
+        await adapter.resign();
+      } catch (_) {}
+      await _untilDecided(
+        adapter.platform.isPractice
+            ? const Duration(seconds: 2)
+            : const Duration(seconds: 5),
+      );
+    }
+    await returnToLobby();
+  }
+
+  Future<void> _untilDecided(Duration limit) async {
+    if (!gameInProgress) return;
+    final done = Completer<void>();
+    void check() {
+      if (!gameInProgress && !done.isCompleted) done.complete();
+    }
+
+    addListener(check);
+    try {
+      await done.future.timeout(limit);
+    } on TimeoutException {
+      // Leave anyway; a late result still lands in history.
+    } finally {
+      removeListener(check);
+    }
+  }
+
+  Future<void> returnToLobby() async {
+    premove = null;
+    selectedSquare = null;
+    legalTargets = {};
+    if (adapter.platform.isPractice &&
+        (phase == SessionPhase.playing ||
+            phase == SessionPhase.searching ||
+            phase == SessionPhase.ended)) {
+      try {
+        await adapter.cancelSeek();
+      } catch (_) {}
+    }
+    errorMessage = null;
+    opponentThinking = false;
+    if (phase != SessionPhase.lobby) {
+      phase = SessionPhase.lobby;
+      notifyListeners();
+    }
+  }
+
   Set<String> _legalTargetsFor(String square) {
     final moves = chess.moves({'square': square, 'verbose': true});
     final targets = <String>{};
@@ -516,8 +602,101 @@ class GameSession extends ChangeNotifier {
     return targets;
   }
 
+  /// A move queued while the opponent is to move. It lives only in the app
+  /// (never on the site) and is played the moment the turn comes back.
+  ({String from, String to, String? promotion})? premove;
+
+  /// The game is live and waiting on the opponent: moves queue as premoves.
+  bool get canPremove =>
+      phase == SessionPhase.playing && gameResult == null && !isPlayerToMove;
+
+  bool _ownPiece(String square) {
+    final p = chess.get(square);
+    return p != null &&
+        p.color == (orientationWhite ? ch.Color.WHITE : ch.Color.BLACK);
+  }
+
+  /// Where the piece on [square] may go: legal moves on your turn, and on
+  /// theirs every square it could reach once they have moved (pushes as if
+  /// it were your turn, plus every square it attacks, so recaptures count).
+  Set<String> targetsFrom(String square) {
+    if (isPlayerToMove) return _legalTargetsFor(square);
+    if (!canPremove || !_ownPiece(square)) return const {};
+    final parts = chess.fen.split(' ');
+    parts[1] = orientationWhite ? 'w' : 'b';
+    parts[3] = '-';
+    final out = <String>{};
+    final mine = ch.Chess();
+    if (mine.load(parts.join(' '), check_validity: false)) {
+      for (final m in mine.moves({'square': square, 'verbose': true})) {
+        if (m is Map && m['to'] != null) out.add(m['to'].toString());
+      }
+    }
+    out.addAll(BoardScan(chess.fen).attacksFrom(square));
+    return out..remove(square);
+  }
+
+  void cancelPremove() {
+    if (premove == null && selectedSquare == null) return;
+    premove = null;
+    selectedSquare = null;
+    legalTargets = {};
+    notifyListeners();
+  }
+
+  void _queuePremove(String from, String to) {
+    premove = (
+      from: from,
+      to: to,
+      promotion: _isPromotion(from, to) ? 'q' : null,
+    );
+    selectedSquare = null;
+    legalTargets = {};
+    notifyListeners();
+  }
+
+  /// Plays the queued premove once it is your turn (dropped if the
+  /// opponent's move made it illegal), and refreshes a held selection.
+  void _afterTurnChange() {
+    if (!isPlayerToMove) return;
+    final p = premove;
+    if (p != null) {
+      premove = null;
+      scheduleMicrotask(
+        () => _tryPlayMove(p.from, p.to, promotion: p.promotion),
+      );
+      return;
+    }
+    final sel = selectedSquare;
+    if (sel != null) {
+      legalTargets = _ownPiece(sel) ? _legalTargetsFor(sel) : {};
+      if (legalTargets.isEmpty) selectedSquare = null;
+    }
+  }
+
+  void _premoveTap(String square) {
+    final sel = selectedSquare;
+    if (sel != null && sel != square && legalTargets.contains(square)) {
+      _queuePremove(sel, square);
+      return;
+    }
+    premove = null;
+    if (sel == square || !_ownPiece(square)) {
+      selectedSquare = null;
+      legalTargets = {};
+    } else {
+      selectedSquare = square;
+      legalTargets = targetsFrom(square);
+    }
+    notifyListeners();
+  }
+
   void onSquareTap(String square) {
     if (phase != SessionPhase.playing) return;
+    if (canPremove) {
+      _premoveTap(square);
+      return;
+    }
     if (!isPlayerToMove) return;
 
     if (selectedSquare == null) {
@@ -553,6 +732,10 @@ class GameSession extends ChangeNotifier {
   }
 
   Future<void> onDragDrop(String from, String to) async {
+    if (canPremove) {
+      if (targetsFrom(from).contains(to)) _queuePremove(from, to);
+      return;
+    }
     if (phase != SessionPhase.playing || !isPlayerToMove) return;
     await _tryPlayMove(from, to);
   }
@@ -607,6 +790,16 @@ class GameSession extends ChangeNotifier {
     return rank == '8' || rank == '1';
   }
 
+  /// Plays a move the player typed (already resolved to one legal move).
+  Future<void> playUci(String uci) async {
+    if (!isPlayerToMove || uci.length < 4) return;
+    await _tryPlayMove(
+      uci.substring(0, 2),
+      uci.substring(2, 4),
+      promotion: uci.length > 4 ? uci.substring(4) : null,
+    );
+  }
+
   Future<void> playOpeningCard(OpeningCard card) async {
     if (!isPlayerToMove) return;
     if (card.uci.length < 4) return;
@@ -644,6 +837,11 @@ class GameSession extends ChangeNotifier {
   void clearAnnotations() {
     highlights = {};
     arrows = [];
+    if (premove != null) {
+      premove = null;
+      selectedSquare = null;
+      legalTargets = {};
+    }
     notifyListeners();
   }
 
@@ -681,11 +879,14 @@ class GameSession extends ChangeNotifier {
         ? ch.Color.WHITE
         : ch.Color.BLACK;
     _updateInsights();
+    live?.watch(chess.fen);
+    analyst?.cancelPending();
     accuracy.update(
       uciMoves,
       playerWhite: orientationWhite,
       bookPlies: _bookPlies(),
     );
+    _refine();
     openingCards = openings.nextMoves(
       uciMoves,
       starred: BookStars.instance.paths,
@@ -965,10 +1166,47 @@ class GameSession extends ChangeNotifier {
     while (n < uciMoves.length &&
         openings
             .nextMoves(uciMoves.sublist(0, n))
-            .any((c) => c.uci == uciMoves[n])) {
+            .any((c) => c.uci == uciMoves[n] && c.isBook)) {
       n++;
     }
     return n;
+  }
+
+  void _onLive() {
+    if (_disposed) return;
+    final score = accuracy.tracker?.score;
+    accuracy.refresh();
+    if (_refine() || accuracy.tracker?.score != score) notifyListeners();
+  }
+
+  /// Regrades moves whose positions the live search has reached. True when
+  /// a grade changed.
+  bool _refine() {
+    final l = live;
+    if (l == null) return false;
+    final fens = accuracy.fens;
+    var changed = false;
+    for (final MapEntry(key: i, value: quick) in _quick.entries) {
+      if (i + 1 >= fens.length) continue;
+      final before = l.evalOf(fens[i]);
+      final after = l.evalOf(fens[i + 1]);
+      if (before == null || after == null) continue;
+      final next = quick.withEngine(
+        before: before.white,
+        after: after.white,
+        depth: math.min(before.depth, after.depth),
+      );
+      final was = insights[i];
+      if (was != null &&
+          was.grade == next.grade &&
+          was.depth == next.depth &&
+          was.note == next.note) {
+        continue;
+      }
+      insights[i] = next;
+      changed = true;
+    }
+    return changed;
   }
 
   void _updateInsights() {
@@ -976,6 +1214,7 @@ class GameSession extends ChangeNotifier {
     insights.removeWhere(
       (i, v) => i >= uciMoves.length || v.uci != uciMoves[i],
     );
+    _quick.removeWhere((i, _) => !insights.containsKey(i));
     if (uciMoves.isEmpty) return;
     final start = uciMoves.length > 2 ? uciMoves.length - 2 : 0;
     var missing = false;
@@ -991,13 +1230,15 @@ class GameSession extends ChangeNotifier {
       if (i >= start && !insights.containsKey(i)) {
         final book = openings
             .nextMoves(uciMoves.sublist(0, i))
-            .any((c) => c.uci == uci);
-        insights[i] = analyzeMove(
+            .any((c) => c.uci == uci && c.isBook);
+        final quick = analyzeMove(
           replay.fen,
           uci,
           inBook: book,
           previousUci: i > 0 ? uciMoves[i - 1] : null,
         );
+        _quick[i] = quick;
+        insights[i] = live == null ? quick : quick.withDepth(0);
       }
       final ok = replay.move({
         'from': uci.substring(0, 2),
@@ -1011,7 +1252,9 @@ class GameSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    unawaited(accuracy.dispose());
+    _longThink?.cancel();
+    live?.removeListener(_onLive);
+    live?.dispose();
     objectives.removeListener(notifyListeners);
     coach.removeListener(notifyListeners);
     coach.removeListener(_onCoachForRecord);

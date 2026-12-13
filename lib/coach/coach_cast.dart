@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
 
 /// Moments a coach may react to. Lines are rationed per game.
 enum CoachCue {
@@ -19,6 +19,9 @@ enum CoachCue {
   behind,
   objective,
   idle,
+
+  /// A practice opponent taking a long think over their own move.
+  thinking,
   win,
   loss,
   draw,

@@ -1,4 +1,4 @@
-name: chessx
+name: chessdex
 description: Cross-platform chess study client with a pixel board, objectives and an opening book for Lichess and Chess.com.
 publish_to: 'none'
 version: 1.0.0+1

@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/history/famous_dialogue.dart';
-import 'package:chessx/history/famous_games.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/history/famous_dialogue.dart';
+import 'package:chessdex/history/famous_games.dart';
 
 void main() {
   test('every famous game ships lines for every coach', () {

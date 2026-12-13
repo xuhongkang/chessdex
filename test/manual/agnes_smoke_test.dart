@@ -6,13 +6,13 @@ import 'dart:io';
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/coach/agnes_key_store.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_dialogue.dart';
-import 'package:chessx/coach/coach_reader.dart';
-import 'package:chessx/engine/stockfish_analyst.dart';
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/objectives/position_heuristics.dart';
+import 'package:chessdex/coach/agnes_key_store.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_dialogue.dart';
+import 'package:chessdex/coach/coach_reader.dart';
+import 'package:chessdex/engine/stockfish_analyst.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/objectives/position_heuristics.dart';
 
 /// Live board reads (Stockfish) and coach dialogue (Agnes AI). Never runs by
 /// default:

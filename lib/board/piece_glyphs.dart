@@ -1,8 +1,8 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/board/piece_tracker.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
+import 'package:chessdex/board/piece_tracker.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
 
 /// Generated 16x16 pixel piece set (see `tool/sprites/pieces.txt`).
 abstract final class PieceGlyphs {

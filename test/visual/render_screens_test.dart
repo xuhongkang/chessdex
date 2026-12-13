@@ -4,40 +4,42 @@ library;
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/automation/adapters/mock_dom_adapter.dart';
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/bridge/webview_bridge.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/game/credential_store.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/history/famous_games.dart';
-import 'package:chessx/history/game_history.dart';
-import 'package:chessx/history/game_record.dart';
-import 'package:chessx/keywords/keyword_definition.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_loader.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/openings/opening_repository.dart';
-import 'package:chessx/practice/practice_opponents.dart';
-import 'package:chessx/practice/practice_progress.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/screens/database_screen.dart';
-import 'package:chessx/ui/screens/game_screen.dart';
-import 'package:chessx/ui/screens/home_screen.dart';
-import 'package:chessx/ui/screens/lobby_screen.dart';
-import 'package:chessx/ui/screens/playback_screen.dart';
-import 'package:chessx/ui/theme/app_theme.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/tag_chip.dart';
+import 'package:chessdex/automation/adapters/mock_dom_adapter.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/bridge/webview_bridge.dart';
+import 'package:chessdex/board/chess_board.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/game/credential_store.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/history/famous_games.dart';
+import 'package:chessdex/history/game_history.dart';
+import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/keywords/keyword_definition.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/openings/opening_repository.dart';
+import 'package:chessdex/practice/practice_opponents.dart';
+import 'package:chessdex/practice/practice_progress.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/screens/database_screen.dart';
+import 'package:chessdex/ui/screens/game_screen.dart';
+import 'package:chessdex/ui/screens/home_screen.dart';
+import 'package:chessdex/ui/screens/lobby_screen.dart';
+import 'package:chessdex/ui/screens/playback_screen.dart';
+import 'package:chessdex/ui/theme/app_theme.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/tag_chip.dart';
 
 import '../support/fake_session.dart';
 
@@ -261,10 +263,85 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('objectives $name', (tester) async {
+    for (final (name, size) in [
+      (name, size),
+      if (name == 'desktop') ('laptop', const Size(1024, 640)),
+    ]) {
+      testWidgets('typing $name', (tester) async {
+        final h = (await tester.runAsync(SessionHarness.start))!;
+        addTearDown(() => tester.runAsync(h.dispose));
+        await pump(
+          tester,
+          const GameScreen(),
+          size,
+          session: h.session,
+          platform: ChessPlatform.practice,
+        );
+        await tester.runAsync(() => h.play(['d4', 'a6', 'Nf3', 'a5']));
+        for (final k in [
+          LogicalKeyboardKey.keyN,
+          LogicalKeyboardKey.keyD,
+          LogicalKeyboardKey.digit2,
+        ]) {
+          await tester.sendKeyEvent(k);
+        }
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await _capture(tester, 'typing_$name');
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
+
+    testWidgets('lesson $name', (tester) async {
       final h = await midgame(tester);
       final objs = h.session.objectives;
       objs.answerCheck(Objective.maneuvering, 'closed');
+      objs.dismissFeedback(Objective.maneuvering);
+      await tester.runAsync(() => h.play(['Nxd4', 'Qxd4', 'Qe2', 'a6']));
+      for (final c in objs.dueChecks) {
+        objs.snoozeCheck(c);
+      }
+      objs.notifyListeners();
+      expect(h.session.outOfBook, isTrue);
+      await tester.pump(const Duration(milliseconds: 100));
+      if (size.width < 600) {
+        await tester.tap(find.text('LESSON'));
+      }
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _capture(tester, 'lesson_$name');
+
+      if (size.width >= 600) {
+        final sq = objs.boardMarks.keys.first;
+        final board = tester.getRect(find.byType(ChessBoardView));
+        final cell = board.width / 8;
+        final at =
+            board.topLeft +
+            Offset(
+              (sq.codeUnitAt(0) - 97 + 0.5) * cell,
+              (8.5 - int.parse(sq[1])) * cell,
+            );
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: at);
+        await mouse.moveTo(at);
+        await tester.pump(const Duration(milliseconds: 100));
+        await _capture(tester, 'marker_$name');
+        await mouse.removePointer();
+      }
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('objectives $name', (tester) async {
+      final h = await midgame(tester);
+      final objs = h.session.objectives;
+      objs.answerCheck(Objective.maneuvering, 'open');
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _capture(tester, 'readfeedback_$name');
+      objs.dismissFeedback(Objective.maneuvering);
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }

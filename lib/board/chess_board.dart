@@ -1,23 +1,25 @@
 import 'package:chess/chess.dart' as ch;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/settings/app_settings.dart';
-import 'package:chessx/board/board_painters.dart';
-import 'package:chessx/board/piece_tracker.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/keywords/keyword_definition.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_motion.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/move_marks.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
+import 'package:chessdex/board/board_painters.dart';
+import 'package:chessdex/board/objective_marks.dart';
+import 'package:chessdex/board/piece_tracker.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/keywords/keyword_definition.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_motion.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/move_marks.dart';
 
 /// Layered pixel board:
 /// 1. squares + marks (one painter)
@@ -283,15 +285,10 @@ class _ChessBoardViewState extends State<ChessBoardView>
     return p.color == mine;
   }
 
-  bool get _canDrag => !_demo && _session.isPlayerToMove;
+  bool get _canDrag =>
+      !_demo && (_session.isPlayerToMove || _session.canPremove);
 
-  Set<String> _legalFrom(String sq) {
-    final out = <String>{};
-    for (final m in _session.chess.moves({'square': sq, 'verbose': true})) {
-      if (m is Map && m['to'] != null) out.add(m['to'].toString());
-    }
-    return out;
-  }
+  Set<String> _legalFrom(String sq) => _session.targetsFrom(sq);
 
   void _onDown(PointerDownEvent e, BoardGeometry geo) {
     if (_demo) return;
@@ -398,6 +395,15 @@ class _ChessBoardViewState extends State<ChessBoardView>
   void _onHover(PointerHoverEvent e, BoardGeometry geo) {
     final sq = geo.hit(e.localPosition);
     if (sq != _hoverSquare) setState(() => _hoverSquare = sq);
+    _focusMarks(sq);
+  }
+
+  /// Lights up the objectives behind a marked square in the panel; the
+  /// board itself shows nothing extra.
+  void _focusMarks(String? sq) {
+    if (_demo) return;
+    final on = AppSettings.instance.objectiveMarks && _dragFrom == null;
+    _session.objectives.focusSquare(on ? sq : null);
   }
 
   // ---------------------------------------------------------------- build
@@ -411,7 +417,9 @@ class _ChessBoardViewState extends State<ChessBoardView>
         : const <String>{};
     if (demo) return BoardMarks(keyword: keyword);
     final last = s.uciMoves.isEmpty ? null : s.uciMoves.last;
+    final pre = s.premove;
     return BoardMarks(
+      premove: pre == null ? const {} : {pre.from, pre.to},
       lastMove: last == null || last.length < 4
           ? const {}
           : {last.substring(0, 2), last.substring(2, 4)},
@@ -424,6 +432,9 @@ class _ChessBoardViewState extends State<ChessBoardView>
       occupied: {for (final p in _tracker.pieces) p.square},
       highlights: s.highlights,
       keyword: keyword,
+      objective: AppSettings.instance.objectiveMarks
+          ? s.objectives.markLayout
+          : MarkLayout.empty,
       check: _checkSquare(),
       dragOver: dragOver,
     );
@@ -460,7 +471,10 @@ class _ChessBoardViewState extends State<ChessBoardView>
                       ? SystemMouseCursors.click
                       : SystemMouseCursors.basic),
             onHover: (e) => _onHover(e, geo),
-            onExit: (_) => setState(() => _hoverSquare = null),
+            onExit: (_) {
+              setState(() => _hoverSquare = null);
+              _focusMarks(null);
+            },
             child: Listener(
               onPointerDown: (e) => _onDown(e, geo),
               onPointerMove: (e) => _onMove(e, geo),
@@ -575,13 +589,19 @@ class _ChessBoardViewState extends State<ChessBoardView>
       top: top,
       width: size,
       height: size,
-      child: GradeCoin(grade, size: size, note: insight.note)
-          .animate(key: ValueKey('grade-$ply'))
-          .scale(
-            begin: const Offset(0.2, 0.2),
-            duration: AppMotion.normal,
-            curve: Curves.easeOutBack,
-          ),
+      child:
+          GradeCoin(
+                grade,
+                size: size,
+                note: insight.note,
+                unsure: insight.unsure,
+              )
+              .animate(key: ValueKey('grade-$ply-${grade.name}'))
+              .scale(
+                begin: const Offset(0.2, 0.2),
+                duration: AppMotion.normal,
+                curve: Curves.easeOutBack,
+              ),
     );
   }
 

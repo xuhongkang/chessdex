@@ -1,13 +1,14 @@
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/board/board_arrow.dart';
-import 'package:chessx/board/board_lines.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/objectives/board_reads.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/objectives/models.dart';
-import 'package:chessx/objectives/position_heuristics.dart';
+import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/board/board_lines.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/objectives/board_reads.dart';
+import 'package:chessdex/objectives/pawn_structures.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/objectives/models.dart';
+import 'package:chessdex/objectives/position_heuristics.dart';
 
 /// Reads objectives off the live board: whether each is awake, what the board
 /// says about its quick check, and which tasks its branch arms right now.
@@ -320,7 +321,7 @@ BoardRead _readStructure(ObjectiveContext x) {
   final central = open.any((f) => f == 'd' || f == 'e');
   final answer = locked.isNotEmpty && open.length <= 1
       ? 'closed'
-      : (open.length >= 2 || central ? 'open' : null);
+      : (open.length >= 2 || central ? 'open' : 'semi');
   return BoardRead(
     answer,
     'Locked pawns: ${_list([for (final (a, b) in locked) '$a/$b'])} · '
@@ -432,7 +433,12 @@ String branchFor(
         ? 'develop'
         : 'shelter';
   }
-  if (read != null && ids.contains(read)) return read;
+  // A named structure's plan lasts only while the structure does.
+  final stale =
+      c == Objective.pawnStructure &&
+      structureBranches.contains(read) &&
+      readStructure(x.r)?.branch != read;
+  if (read != null && ids.contains(read) && !stale) return read;
   if (board.answer != null && ids.contains(board.answer)) return board.answer!;
   return switch (c) {
     Objective.maneuvering =>
@@ -457,7 +463,11 @@ List<LiveTask> tasksFor(
   String? read,
 }) {
   final out = <LiveTask>[];
-  for (final id in c.def.branch(branch).tasks) {
+  final def = c.def.branch(branch);
+  final ids = x.phase == GamePhase.opening && def.opening.isNotEmpty
+      ? def.opening
+      : def.tasks;
+  for (final id in ids) {
     final t = _task(id, c, branch, x, mem, read);
     if (t != null) out.add(t);
   }
@@ -569,6 +579,15 @@ LiveTask? _task(
     TaskId.knightRim => _knightRim(x),
     TaskId.centralKnight => _centralKnight(x),
     TaskId.rookSeventh => _rookSeventh(x),
+    TaskId.queenChecks => _queenChecks(x),
+    TaskId.forkWatch => _forkWatch(x),
+    TaskId.guardWeakSquare => _guardWeakSquare(x, mem),
+    TaskId.relieveDefender => _relieveDefender(x, mem),
+    TaskId.freeIqp => _freeIqp(x, mem),
+    TaskId.tradeDown => _tradeDown(x, mem),
+    TaskId.minorityAttack => _minority(x),
+    TaskId.greekGift => _greekGift(x),
+    TaskId.fianchettoLever => _fianchettoLever(x),
   };
 }
 
@@ -2058,5 +2077,235 @@ LiveTask? _rookSeventh(ObjectiveContext x) {
         : 'Get a rook to the 7th rank, where their pawns start',
     on != null,
     squares: {...rooks},
+  );
+}
+
+// ---------------------------------------------------------- piece safety
+
+/// The square f2 (white) or f7 (black) of [mine]: guarded only by the king
+/// at the start.
+String weakFSquare({required bool white}) => white ? 'f2' : 'f7';
+
+LiveTask? _queenChecks(ObjectiveContext x) {
+  if (x.r.piecesOf(ch.Chess.QUEEN, mine: false).isEmpty) return null;
+  final checks = x.r.queenChecks(byMine: false);
+  return _watch(
+    TaskId.queenChecks,
+    checks.isEmpty
+        ? 'Their queen has no check'
+        : 'Their queen can check from ${_list([for (final (_, b) in checks.take(3)) b])}',
+    checks.isNotEmpty,
+    squares: {
+      for (final (a, b) in checks) ...[a, b],
+    },
+    arrows: [
+      for (final (a, b) in checks.take(2))
+        BoardArrow(from: a, to: b, color: ArrowTone.threat),
+    ],
+  );
+}
+
+LiveTask _forkWatch(ObjectiveContext x) {
+  final forks = x.r.forks(byMine: false);
+  final f = forks.firstOrNull;
+  return _watch(
+    TaskId.forkWatch,
+    f == null
+        ? 'No fork for them next move'
+        : 'Their ${x.r.nameAt(f.from)} to ${f.to} forks '
+              '${_pieceList(x.r, f.targets.take(2))}',
+    f != null,
+    squares: f == null ? const {} : {f.to, ...f.targets},
+    arrows: [
+      if (f != null)
+        BoardArrow(from: f.from, to: f.to, color: ArrowTone.threat),
+    ],
+  );
+}
+
+LiveTask? _guardWeakSquare(ObjectiveContext x, TaskMemory mem) {
+  final r = x.r;
+  final sq = weakFSquare(white: x.playerIsWhite);
+  if (!r.isType(sq, ch.Chess.PAWN, mine: true)) {
+    return mem['weakSq'] == true
+        ? _goal(TaskId.guardWeakSquare, 'Your f-pawn has moved on', true)
+        : null;
+  }
+  final hits = r.hitters(sq, byMine: false);
+  final guards = r.hitters(sq, byMine: true);
+  if (hits.isEmpty && mem['weakSq'] != true) return null;
+  mem['weakSq'] = true;
+  return _goal(
+    TaskId.guardWeakSquare,
+    hits.length <= guards.length
+        ? '$sq holds: ${guards.length} guards, ${hits.length} hitting it'
+        : 'Guard $sq: ${hits.length} of theirs hit it, ${guards.length} guard it',
+    hits.length <= guards.length,
+    squares: {sq, ...hits},
+    arrows: [
+      for (final h in hits.take(2))
+        BoardArrow(from: h, to: sq, color: ArrowTone.threat),
+    ],
+  );
+}
+
+LiveTask? _relieveDefender(ObjectiveContext x, TaskMemory mem) {
+  final over = x.r.overloaded(mine: true);
+  if (over.isEmpty) {
+    return mem['overload'] == true
+        ? _goal(TaskId.relieveDefender, 'No defender has two jobs now', true)
+        : null;
+  }
+  mem['overload'] = true;
+  final e = over.entries.first;
+  return _goal(
+    TaskId.relieveDefender,
+    'Your ${x.r.nameAt(e.key)} on ${e.key} alone guards '
+    '${_list(e.value.take(2))}: add a guard or move one',
+    false,
+    squares: {e.key, ...e.value},
+  );
+}
+
+// ---------------------------------------------------- structures & motifs
+
+/// [rel] ("g8": file plus rank counted from the player's side) as a board
+/// square.
+String _rel(ObjectiveContext x, String rel) {
+  final rank = int.parse(rel[1]);
+  return '${rel[0]}${x.playerIsWhite ? rank : 9 - rank}';
+}
+
+LiveTask? _freeIqp(ObjectiveContext x, TaskMemory mem) {
+  final r = x.r;
+  final isolated = r.isolated(mine: true);
+  final d = r
+      .piecesOf(ch.Chess.PAWN, mine: true)
+      .where((p) => p[0] == 'd' && isolated.contains(p))
+      .firstOrNull;
+  if (d == null) {
+    return mem['iqp'] == true
+        ? _goal(TaskId.freeIqp, 'Your isolated pawn has moved on', true)
+        : null;
+  }
+  mem['iqp'] = true;
+  final stop = r.stopSquare(d, ofMine: true);
+  if (r.relRank(d, mine: true) >= 5 || stop == null) {
+    return _goal(TaskId.freeIqp, 'Your d-pawn reached $d: lines open', true);
+  }
+  final ours = r.hitters(stop, byMine: true).length;
+  final theirs = r.hitters(stop, byMine: false).length;
+  return _goal(
+    TaskId.freeIqp,
+    'Prepare $d-$stop: back the push with your pieces '
+    '(you hit it $ours times, they $theirs)',
+    false,
+    squares: {d, stop},
+  );
+}
+
+LiveTask _tradeDown(ObjectiveContext x, TaskMemory mem) {
+  final now = x.r.officerCount;
+  final armed = mem['down'] is int ? mem['down'] as int : now;
+  mem['down'] = armed;
+  final weak = x.r.weakPawns(mine: false);
+  final traded = armed - now >= 2;
+  return _goal(
+    TaskId.tradeDown,
+    traded
+        ? 'A trade is in: their weak pawns have fewer friends'
+        : 'Trade a pair of pieces: their weak pawns lose their activity '
+              '(${weak.isEmpty ? 'none weak yet' : weak.join(', ')})',
+    traded,
+    squares: weak.toSet(),
+  );
+}
+
+LiveTask? _minority(ObjectiveContext x) {
+  final r = x.r;
+  final bs = r.piecesOf(ch.Chess.PAWN, mine: true).where((p) => p[0] == 'b');
+  if (bs.isEmpty) return null;
+  final b = bs.reduce(
+    (m, p) => r.relRank(p, mine: true) > r.relRank(m, mine: true) ? p : m,
+  );
+  final c = r
+      .piecesOf(ch.Chess.PAWN, mine: false)
+      .where((p) => p[0] == 'c')
+      .firstOrNull;
+  final target = _rel(x, 'b5');
+  final done = c == null || r.relRank(b, mine: true) >= 5;
+  return _goal(
+    TaskId.minorityAttack,
+    c == null
+        ? 'Their c-pawn is gone: the c-file is yours to use'
+        : done
+        ? 'Your b-pawn reached $b: now hit $c'
+        : 'Minority attack: push the b-pawn to $target to hit $c',
+    done,
+    squares: {b, target, ?c},
+  );
+}
+
+const _knightJumps = [
+  (1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2), //
+];
+
+bool _knightReaches(String from, String to) {
+  final df = to.codeUnitAt(0) - from.codeUnitAt(0);
+  final dr = to.codeUnitAt(1) - from.codeUnitAt(1);
+  return _knightJumps.any((j) => j.$1 == df && j.$2 == dr);
+}
+
+LiveTask? _greekGift(ObjectiveContext x) {
+  final r = x.r;
+  final h7 = _rel(x, 'h7');
+  final g5 = _rel(x, 'g5');
+  if (r.king(mine: false) != _rel(x, 'g8')) return null;
+  if (!r.isType(h7, ch.Chess.PAWN, mine: false)) return null;
+  if (r.isType(_rel(x, 'f6'), ch.Chess.KNIGHT, mine: false)) return null;
+  final bishop = r
+      .hitters(h7, byMine: true)
+      .where((s) => r.isType(s, ch.Chess.BISHOP, mine: true))
+      .firstOrNull;
+  final knight = r
+      .piecesOf(ch.Chess.KNIGHT, mine: true)
+      .where((n) => n == g5 || _knightReaches(n, g5))
+      .firstOrNull;
+  final done = bishop != null && knight != null;
+  return _goal(
+    TaskId.greekGift,
+    done
+        ? 'Greek gift setup: bishop $bishop on $h7, knight $knight in reach '
+              'of $g5'
+        : 'Greek gift setup: aim a bishop at $h7 '
+              '(${bishop == null ? 'not yet' : 'ready'}) and bring a knight '
+              'within reach of $g5 (${knight == null ? 'not yet' : 'ready'})',
+    done,
+    squares: {h7, g5, ?bishop, ?knight},
+  );
+}
+
+LiveTask? _fianchettoLever(ObjectiveContext x) {
+  final r = x.r;
+  final king = r.king(mine: false);
+  final g6 = _rel(x, 'g6');
+  if (king == null || !{_rel(x, 'g8'), _rel(x, 'h8')}.contains(king)) {
+    return null;
+  }
+  if (!r.isType(g6, ch.Chess.PAWN, mine: false)) return null;
+  final mine = r.king(mine: true);
+  if (mine != null && 'fgh'.contains(mine[0])) return null;
+  final hs = r.piecesOf(ch.Chess.PAWN, mine: true).where((p) => p[0] == 'h');
+  if (hs.isEmpty) return null;
+  final h = hs.first;
+  final target = _rel(x, 'h5');
+  final done = r.relRank(h, mine: true) >= 5;
+  return _goal(
+    TaskId.fianchettoLever,
+    done
+        ? 'Your h-pawn on $h hits the fianchetto: open the h-file'
+        : 'Pry open their fianchetto: push the h-pawn to $target to hit $g6',
+    done,
+    squares: {h, target, g6},
   );
 }

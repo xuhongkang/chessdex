@@ -6,37 +6,42 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/board/chess_board.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/keywords/keyword_definition.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_controls.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_panel.dart';
-import 'package:chessx/ui/arcade/px_pressable.dart';
-import 'package:chessx/ui/arcade/px_scaffold.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/feedback/game_feedback_watcher.dart';
-import 'package:chessx/ui/settings/app_settings.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/coach_panel.dart';
-import 'package:chessx/ui/widgets/objective_cards.dart';
-import 'package:chessx/ui/widgets/chess_clock.dart';
-import 'package:chessx/ui/widgets/material_strip.dart';
-import 'package:chessx/ui/widgets/move_ticker.dart';
-import 'package:chessx/ui/widgets/opponent_widgets.dart';
-import 'package:chessx/ui/widgets/opening_cards_panel.dart';
-import 'package:chessx/ui/widgets/post_game_overlay.dart';
-import 'package:chessx/ui/widgets/searching_overlay.dart';
-import 'package:chessx/ui/widgets/settings_dialog.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/board/chess_board.dart';
+import 'package:chessdex/board/notation_input.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/keywords/keyword_definition.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_controls.dart';
+import 'package:chessdex/ui/arcade/px_dialog.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_keys.dart';
+import 'package:chessdex/ui/arcade/px_panel.dart';
+import 'package:chessdex/ui/arcade/px_pressable.dart';
+import 'package:chessdex/ui/arcade/px_scaffold.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/coach_panel.dart';
+import 'package:chessdex/ui/widgets/objective_cards.dart';
+import 'package:chessdex/ui/widgets/objective_lesson.dart';
+import 'package:chessdex/ui/widgets/chess_clock.dart';
+import 'package:chessdex/ui/widgets/material_strip.dart';
+import 'package:chessdex/ui/widgets/move_ticker.dart';
+import 'package:chessdex/ui/widgets/opponent_widgets.dart';
+import 'package:chessdex/ui/widgets/opening_cards_panel.dart';
+import 'package:chessdex/ui/widgets/post_game_overlay.dart';
+import 'package:chessdex/ui/widgets/searching_overlay.dart';
+import 'package:chessdex/ui/widgets/settings_dialog.dart';
 
 /// In-game HUD: board stage plus a sidebar (wide) or tab deck (narrow).
 ///
-/// Keys: Esc deselect / clear marks · 1–9 play book move · M mute.
+/// Keys: type a move in notation · Esc cancel / deselect / clear marks ·
+/// 1–9 play book move · M music · V sound.
 class GameScreen extends ConsumerStatefulWidget {
   const GameScreen({super.key});
 
@@ -53,8 +58,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   Timer? _disarm;
   int _tab = 0;
 
+  /// Notation being typed on the board; null when not typing.
+  String? _typed;
+
+  /// Enter found more than one move: digits now pick between them.
+  bool _asked = false;
+  String? _typedNote;
+
   /// Post-game overlay hidden to look at the final position.
-  bool _reviewing = false;
   final _keys = FocusNode(debugLabel: 'game-keys');
 
   @override
@@ -81,6 +92,55 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     );
   }
 
+  Future<void> _toLobby(GameSession session, {required bool practice}) async {
+    if (session.gameInProgress) {
+      final leave = await showPxDialog<bool>(
+        context: context,
+        builder: (context) => PxDialogFrame(
+          title: 'Leave this game?',
+          accent: AppColors.danger,
+          actions: [
+            PxButton(
+              title: 'Stay',
+              dense: true,
+              expand: false,
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+            PxButton(
+              key: const ValueKey('leave-resign'),
+              title: 'Resign & leave',
+              primary: true,
+              dense: true,
+              expand: false,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+          ],
+          child: Text(
+            practice
+                ? 'Going back to the lobby resigns this practice game. '
+                      'It counts as a loss in your history.'
+                : 'Going back to the lobby resigns this game on the site. '
+                      'Your opponent gets the win.',
+            style: pxDialogBody(),
+          ),
+        ),
+      );
+      if (leave != true || !mounted) return;
+      await session.resignAndLeave();
+    } else {
+      await session.returnToLobby();
+    }
+    if (mounted) context.go('/lobby');
+  }
+
+  /// The finished game, opened in Playback from its first move.
+  Future<void> _toReplay(GameSession session) async {
+    final id = session.record?.id;
+    await session.returnToLobby();
+    if (!mounted) return;
+    context.go(id == null ? '/replay' : '/replay?id=$id');
+  }
+
   /// Two-step confirm for irreversible actions (unless turned off).
   void _confirm(_Confirm what, Future<void> Function() action) {
     if (_armed == what || !AppSettings.instance.confirmActions) {
@@ -96,24 +156,81 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     });
   }
 
+  void _setTyped(String? text, {String? note}) => setState(() {
+    _typed = (text == null || text.isEmpty) ? null : text;
+    _asked = false;
+    _typedNote = note;
+  });
+
+  List<TypedMove> _typedMoves(GameSession session) {
+    final t = _typed;
+    return t == null ? const [] : resolveTyped(session.chess.fen, t);
+  }
+
+  void _playTyped(GameSession session, TypedMove move) {
+    _setTyped(null);
+    unawaited(session.playUci(move.uci));
+  }
+
+  void _submitTyped(GameSession session) {
+    if (!session.isPlayerToMove) {
+      setState(() => _typedNote = 'Wait for your move');
+      return;
+    }
+    final moves = _typedMoves(session);
+    if (moves.length == 1) return _playTyped(session, moves.single);
+    setState(() {
+      _asked = moves.length > 1;
+      _typedNote = moves.isEmpty ? 'No legal move matches $_typed' : null;
+    });
+  }
+
+  KeyEventResult _onTypingKey(GameSession session, KeyEvent e) {
+    final key = e.logicalKey;
+    final typed = _typed!;
+    if (key == LogicalKeyboardKey.escape) {
+      _setTyped(null);
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      _submitTyped(session);
+    } else if (key == LogicalKeyboardKey.backspace) {
+      _setTyped(typed.substring(0, typed.length - 1));
+    } else if (int.tryParse(e.character ?? '') case final n? when _asked) {
+      final moves = _typedMoves(session);
+      if (n >= 1 && n <= moves.length) _playTyped(session, moves[n - 1]);
+    } else if (e.character case final c?
+        when c.length == 1 && c.trim().isNotEmpty && typed.length < 10) {
+      _setTyped(typed + c);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   KeyEventResult _onKey(GameSession session, KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (_typed != null) return _onTypingKey(session, e);
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final key = e.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
       final sel = session.selectedSquare;
-      if (sel != null) {
+      if (session.premove != null) {
+        session.cancelPremove();
+      } else if (sel != null) {
         session.onSquareTap(sel);
       } else {
         session.clearAnnotations();
       }
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyM) {
-      FeedbackSystem.instance.settings.toggleMute();
+    if (key == PxKeys.music) {
+      FeedbackSystem.instance.settings.toggleMusic();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyN) {
-      FeedbackSystem.instance.settings.toggleMusic();
+    if (key == PxKeys.sound) {
+      FeedbackSystem.instance.settings.toggleMute();
       return KeyEventResult.handled;
     }
     final digit = int.tryParse(e.character ?? '');
@@ -122,6 +239,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       if (digit <= cards.length && session.isPlayerToMove) {
         unawaited(session.playOpeningCard(cards[digit - 1]));
       }
+      return KeyEventResult.handled;
+    }
+    final c = e.character;
+    if (c != null &&
+        session.isPlayerToMove &&
+        RegExp(r'^[a-hKQRBNOkqrnoP0]$').hasMatch(c)) {
+      _setTyped(c);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -142,15 +266,17 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       listenable: session,
       builder: (context, _) {
         final over = session.gameResult != null;
-        if (!over) _reviewing = false;
         if (session.phase == SessionPhase.searching) {
+          Future<void> cancel() async {
+            await session.cancelSearch();
+            if (context.mounted) context.go('/lobby');
+          }
+
           return PxScaffold(
+            onBack: () => unawaited(cancel()),
             child: SearchingOverlay(
               timeLabel: session.selectedTimeControl?.label,
-              onCancel: () async {
-                await session.cancelSearch();
-                if (context.mounted) context.go('/lobby');
-              },
+              onCancel: cancel,
             ),
           );
         }
@@ -160,6 +286,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           autofocus: true,
           onKeyEvent: (_, e) => _onKey(session, e),
           child: PxScaffold(
+            keyboard: false,
             showMute: false,
             top: _Hud(
               session: session,
@@ -167,34 +294,46 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               armed: _armed,
               onDraw: () => _confirm(_Confirm.draw, session.adapter.offerDraw),
               onResign: () => _confirm(_Confirm.resign, session.adapter.resign),
-              onLobby: () => context.go('/lobby'),
+              onLobby: () => _toLobby(session, practice: practice),
               onSettings: () => _openSettings(session),
-              onResults: _reviewing
-                  ? () => setState(() => _reviewing = false)
-                  : null,
             ),
             child: Stack(
               children: [
                 LayoutBuilder(
                   builder: (context, c) {
                     final wide = c.maxWidth >= 980 && c.maxHeight >= 560;
+                    final entry = switch (_typed) {
+                      final typed? when !over => _MoveEntry(
+                        typed: typed,
+                        moves: _typedMoves(session),
+                        asked: _asked,
+                        note: _typedNote,
+                        onPick: (m) => _playTyped(session, m),
+                      ),
+                      _ => null,
+                    };
                     return wide
-                        ? _WideLayout(session: session, practice: practice)
+                        ? _WideLayout(
+                            session: session,
+                            practice: practice,
+                            entry: entry,
+                          )
                         : _NarrowLayout(
                             session: session,
                             practice: practice,
                             tab: _tab,
                             onTab: (i) => setState(() => _tab = i),
+                            entry: entry,
                           );
                   },
                 ),
-                if (over && !_reviewing)
+                if (over)
                   Positioned.fill(
                     child: PostGameOverlay(
                       session: session,
                       onPlayAgain: () => unawaited(session.play()),
-                      onReview: () => setState(() => _reviewing = true),
-                      onLobby: () => context.go('/lobby'),
+                      onReplay: () => _toReplay(session),
+                      onLobby: () => _toLobby(session, practice: practice),
                     ),
                   ),
               ],
@@ -202,6 +341,93 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// The move being typed, what it matches, and the choice when it could be
+/// more than one move. Lives beside or under the board, never on it.
+class _MoveEntry extends StatelessWidget {
+  const _MoveEntry({
+    required this.typed,
+    required this.moves,
+    required this.asked,
+    required this.note,
+    required this.onPick,
+  });
+
+  final String typed;
+  final List<TypedMove> moves;
+  final bool asked;
+  final String? note;
+  final ValueChanged<TypedMove> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final (status, color) = switch (moves.length) {
+      _ when note != null => (note!, AppColors.danger),
+      0 => ('Keep typing', AppColors.textSecondary),
+      1 => ('Enter plays ${moves.single.san}', AppColors.accentGreen),
+      _ => (
+        asked ? 'Which one? Press a number' : 'Which one?',
+        AppColors.accent,
+      ),
+    };
+    return PxBox(
+      key: const ValueKey('move-entry'),
+      fill: PixelPalette.ink,
+      edge: AppColors.accent,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('MOVE', style: AppType.label(color: AppColors.accent)),
+                const SizedBox(width: 12),
+                Text(
+                  '${typed}_',
+                  key: const ValueKey('move-entry-text'),
+                  style: AppType.display(size: 16),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              status,
+              key: const ValueKey('move-entry-status'),
+              style: AppType.bodyPrimary(size: AppType.minBody, color: color),
+            ),
+            if (moves.length > 1 && note == null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var i = 0; i < moves.length; i++)
+                    PxButton(
+                      key: ValueKey('move-choice-${moves[i].san}'),
+                      title: '${i + 1}  ${moves[i].san}',
+                      keepCase: true,
+                      dense: true,
+                      expand: false,
+                      onPressed: () => onPick(moves[i]),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              'ENTER PLAY   ESC CANCEL',
+              style: AppType.label(color: AppColors.border),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -216,7 +442,6 @@ class _Hud extends StatelessWidget {
     required this.onResign,
     required this.onLobby,
     required this.onSettings,
-    this.onResults,
   });
 
   final GameSession session;
@@ -226,9 +451,6 @@ class _Hud extends StatelessWidget {
   final VoidCallback onResign;
   final VoidCallback onLobby;
   final VoidCallback onSettings;
-
-  /// Set while reviewing the final board: reopens the results screen.
-  final VoidCallback? onResults;
 
   @override
   Widget build(BuildContext context) {
@@ -240,8 +462,10 @@ class _Hud extends StatelessWidget {
         ? (error, AppColors.danger)
         : session.isPlayerToMove
         ? ('YOUR MOVE', AppColors.accentGreen)
+        : session.premove != null
+        ? ('PREMOVE SET', AppColors.accentBlue)
         : (practice && session.opponentThinking
-              ? ('THINKING...', AppColors.textSecondary)
+              ? ('THINKING', AppColors.textSecondary)
               : ('OPPONENT', AppColors.textSecondary));
     final opp = session.opponentVoice.opponent;
     final mode = practice
@@ -295,26 +519,18 @@ class _Hud extends StatelessWidget {
               ],
             ),
           ),
-          if (onResults != null) ...[
+          if (!practice) ...[
             PxIconButton(
-              icon: PxIcons.star,
-              tooltip: 'Results',
-              label: 'RESULTS',
-              active: true,
-              onPressed: onResults!,
+              icon: PxIcons.handshake,
+              tooltip: 'Offer draw',
+              label: armed == _Confirm.draw ? 'SURE?' : null,
+              active: armed == _Confirm.draw,
+              accent: AppColors.accentBlue,
+              enabled: !over,
+              onPressed: onDraw,
             ),
             const SizedBox(width: 8),
           ],
-          PxIconButton(
-            icon: PxIcons.handshake,
-            tooltip: 'Offer draw',
-            label: armed == _Confirm.draw ? 'SURE?' : null,
-            active: armed == _Confirm.draw,
-            accent: AppColors.accentBlue,
-            enabled: !over,
-            onPressed: onDraw,
-          ),
-          const SizedBox(width: 8),
           PxIconButton(
             icon: PxIcons.flag,
             tooltip: 'Resign',
@@ -422,12 +638,22 @@ class _BoardStage extends StatelessWidget {
 }
 
 class _WideLayout extends StatelessWidget {
-  const _WideLayout({required this.session, required this.practice});
+  const _WideLayout({
+    required this.session,
+    required this.practice,
+    this.entry,
+  });
   final GameSession session;
   final bool practice;
+  final Widget? entry;
 
   static const double _column = 340;
   static const double _twoColumn = 300;
+  static const double _singleColumnMin = 640;
+
+  Widget _bookOrLesson() => session.outOfBook
+      ? _LessonBox(session: session)
+      : _BookBox(session: session);
 
   Widget _ticker() => PxBox(
     fill: PixelPalette.ink,
@@ -455,9 +681,11 @@ class _WideLayout extends StatelessWidget {
           final columnWidth = twoColumns
               ? ((c.maxWidth - board - 16 - gap) / 2).clamp(_twoColumn, 360.0)
               : _column;
+          // A short single column trades chrome height for panel room.
+          final tight = !twoColumns && c.maxHeight < 680;
           final status = [
-            _clock(session, practice, top: true),
-            _OpponentSlot(session: session),
+            _clock(session, practice, top: true, compact: tight),
+            _OpponentSlot(session: session, compact: tight),
             const SizedBox(height: 8),
             MaterialStrip(session: session),
             const SizedBox(height: 8),
@@ -476,6 +704,10 @@ class _WideLayout extends StatelessWidget {
                       ...status,
                       Expanded(child: _ObjectivesBox(session: session)),
                       const SizedBox(height: 8),
+                      if (entry case final entry?) ...[
+                        entry,
+                        const SizedBox(height: 8),
+                      ],
                       _clock(session, practice, top: false),
                     ],
                   ),
@@ -487,31 +719,39 @@ class _WideLayout extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _CoachSlot(session: session, top: true),
-                      Expanded(flex: 3, child: _BookBox(session: session)),
+                      Expanded(flex: 3, child: _bookOrLesson()),
                       const SizedBox(height: 8),
-                      Expanded(flex: 2, child: _ticker()),
+                      Expanded(
+                        flex: session.outOfBook ? 1 : 2,
+                        child: _ticker(),
+                      ),
                     ],
                   ),
                 ),
               ] else
                 SizedBox(
                   width: _column,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ...status,
-                      Expanded(
-                        flex: 3,
-                        child: _ObjectivesBox(session: session),
-                      ),
-                      _CoachSlot(session: session),
-                      const SizedBox(height: 8),
-                      Expanded(flex: 2, child: _BookBox(session: session)),
-                      const SizedBox(height: 8),
-                      SizedBox(height: 96, child: _ticker()),
-                      const SizedBox(height: 8),
-                      _clock(session, practice, top: false),
-                    ],
+                  child: _MinHeight(
+                    min: _singleColumnMin,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...status,
+                        Expanded(
+                          flex: 3,
+                          child: entry == null
+                              ? _ObjectivesBox(session: session)
+                              : SingleChildScrollView(child: entry),
+                        ),
+                        _CoachSlot(session: session, compact: tight),
+                        const SizedBox(height: 8),
+                        Expanded(flex: 2, child: _bookOrLesson()),
+                        const SizedBox(height: 8),
+                        SizedBox(height: tight ? 64 : 96, child: _ticker()),
+                        const SizedBox(height: 8),
+                        _clock(session, practice, top: false, compact: tight),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -520,6 +760,22 @@ class _WideLayout extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Fills the height it is given, scrolling instead when that is under [min].
+class _MinHeight extends StatelessWidget {
+  const _MinHeight({required this.min, required this.child});
+  final double min;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) => c.maxHeight >= min
+        ? child
+        : SingleChildScrollView(
+            child: SizedBox(height: min, child: child),
+          ),
+  );
 }
 
 /// Objectives and book boxes: their lists bring their own inner padding.
@@ -645,18 +901,41 @@ class _BookBox extends StatelessWidget {
   );
 }
 
+class _LessonBox extends StatelessWidget {
+  const _LessonBox({required this.session});
+  final GameSession session;
+
+  @override
+  Widget build(BuildContext context) => PxBox(
+    edge: AppColors.accentGreen,
+    padding: _panelPad,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: PxHeader('Lesson', accent: AppColors.accentGreen),
+        ),
+        Expanded(child: ObjectiveLesson(session: session)),
+      ],
+    ),
+  );
+}
+
 class _NarrowLayout extends StatelessWidget {
   const _NarrowLayout({
     required this.session,
     required this.practice,
     required this.tab,
     required this.onTab,
+    this.entry,
   });
 
   final GameSession session;
   final bool practice;
   final int tab;
   final ValueChanged<int> onTab;
+  final Widget? entry;
 
   @override
   Widget build(BuildContext context) {
@@ -673,37 +952,49 @@ class _NarrowLayout extends StatelessWidget {
           _clock(session, practice, top: false, compact: true),
           const SizedBox(height: 8),
           MaterialStrip(session: session),
-          if (session.objectives.dueCheck case final due?) ...[
+          if (session.objectives.actions.firstOrNull case final c?) ...[
             const SizedBox(height: 8),
-            QuickCheckBar(session: session, objective: due),
+            if (session.objectives.stateOf(c).due)
+              QuickCheckBar(session: session, objective: c)
+            else
+              ReadFeedbackCard(session: session, objective: c, compact: true),
           ] else
             _CoachSlot(session: session, compact: true),
           const SizedBox(height: 8),
-          PxTabs(
-            labels: const ['GOALS', 'BOOK', 'MOVES'],
-            index: tab,
-            onChanged: onTab,
-          ),
-          Expanded(
-            flex: 3,
-            child: PxBox(
-              padding: _panelPad,
-              child: switch (tab) {
-                1 => BookPanel(session: session),
-                2 => MoveTicker(
-                  moves: session.sanMoves,
-                  insights: AppSettings.instance.moveGrades
-                      ? session.insights
-                      : const {},
-                ),
-                _ => GoalsPanel(
-                  session: session,
-                  compact: true,
-                  showCheck: false,
-                ),
-              },
+          if (entry case final entry?)
+            Expanded(flex: 3, child: SingleChildScrollView(child: entry))
+          else ...[
+            PxTabs(
+              labels: [
+                'GOALS',
+                if (session.outOfBook) 'LESSON' else 'BOOK',
+                'MOVES',
+              ],
+              index: tab,
+              onChanged: onTab,
             ),
-          ),
+            Expanded(
+              flex: 3,
+              child: PxBox(
+                padding: _panelPad,
+                child: switch (tab) {
+                  1 when session.outOfBook => ObjectiveLesson(session: session),
+                  1 => BookPanel(session: session),
+                  2 => MoveTicker(
+                    moves: session.sanMoves,
+                    insights: AppSettings.instance.moveGrades
+                        ? session.insights
+                        : const {},
+                  ),
+                  _ => GoalsPanel(
+                    session: session,
+                    compact: true,
+                    showCheck: false,
+                  ),
+                },
+              ),
+            ),
+          ],
         ],
       ),
     );

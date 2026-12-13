@@ -1,8 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_motion.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_motion.dart';
 
 /// Route page that enters through a blocky dissolve: the new screen starts
 /// fully covered by ink tiles that drop out in a fixed scattered order.

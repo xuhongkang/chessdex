@@ -3,15 +3,19 @@ import 'package:uuid/uuid.dart';
 
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/objectives/objective_engine.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/objectives/models.dart';
-import 'package:chessx/objectives/objectives_store.dart';
-import 'package:chessx/objectives/position_heuristics.dart';
-import 'package:chessx/openings/opening_repository.dart';
-import 'package:chessx/tactics/move_insight.dart';
+import 'package:chessdex/board/objective_marks.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/objectives/check_prompts.dart';
+import 'package:chessdex/objectives/objective_engine.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/objectives/models.dart';
+import 'package:chessdex/objectives/objectives_store.dart';
+import 'package:chessdex/objectives/position_heuristics.dart';
+import 'package:chessdex/openings/opening_repository.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+
+typedef MarkedTask = ({Objective objective, LiveTask task});
 
 /// Live state of one objective in the current game.
 class ObjectiveState {
@@ -19,12 +23,41 @@ class ObjectiveState {
 
   final Objective objective;
 
-  /// The player's latest quick-check answer, and when it was given.
+  /// The player's latest quick-check answer (to any prompt), and when.
   String? read;
   int? readPly;
 
   /// What the board said when the player answered.
   BoardRead? boardAtRead;
+
+  /// The latest answer to the objective's own question (the king read for
+  /// fundamentals, the structure read for maneuvering).
+  String? mainRead;
+
+  /// The branch the player's answers steer to (null: the board's).
+  String? steer;
+
+  /// A task the player chose to do first.
+  String? focus;
+
+  /// The prompt waiting for an answer while [due].
+  CheckPrompt? prompt;
+
+  /// Times each prompt was asked this game, and the last one.
+  final Map<String, int> asked = {};
+  String? lastPrompt;
+
+  /// The last answer beside the board's read, with a tip.
+  CheckFeedback? feedback;
+
+  /// [feedback] is still showing in task mode (until dismissed or a move
+  /// or two later).
+  bool feedbackOpen = false;
+
+  /// When a task last arrived or was completed (higher is more recent).
+  int activity = 0;
+
+  String? _mainAtRead;
 
   /// The board's read right now, and the ply its answer last changed.
   BoardRead? board;
@@ -49,6 +82,9 @@ class ObjectiveState {
   /// Armed tasks that did not fit on screen.
   int hidden = 0;
 
+  /// Every armed task, open ones first (the lesson shows them all).
+  List<LiveTask> armed = const [];
+
   /// Tasks completed this game.
   int done = 0;
 
@@ -60,7 +96,7 @@ class ObjectiveState {
   BranchDef get branchDef => objective.def.branch(branch);
 
   /// The branch came from the board, not from a read.
-  bool get boardBranch => read == null && objective != Objective.fundamentals;
+  bool get boardBranch => steer == null && objective != Objective.fundamentals;
 
   /// Plies since the last answer (null before the first one).
   int? sinceRead(int plies) => readPly == null ? null : plies - readPly!;
@@ -85,6 +121,11 @@ class ObjectivesController extends ChangeNotifier {
   /// Re-asks come no sooner than this after an answer, even if the board
   /// changed.
   static const minGap = 4;
+
+  /// Plies the read feedback stays in task mode if not dismissed.
+  static const feedbackPlies = 2;
+
+  int _activityTick = 0;
 
   String gameId = const Uuid().v4();
 
@@ -155,6 +196,88 @@ class ObjectivesController extends ChangeNotifier {
       if (states[c]?.due == true) c,
   ];
 
+  /// What task mode shows: quick checks waiting for an answer, then reads
+  /// whose feedback is still open.
+  List<Objective> get actions => [
+    ...dueChecks,
+    for (final c in trained)
+      if (states[c] case final s? when !s.due && s.feedbackOpen) c,
+  ];
+
+  /// Trained objectives, the one whose tasks moved most recently first
+  /// (a task arriving or being completed); ties keep the coach's order.
+  List<Objective> get ordered {
+    final list = [...trained];
+    int at(Objective c) => states[c]?.activity ?? 0;
+    final index = {for (final (i, c) in trained.indexed) c: i};
+    list.sort((a, b) {
+      final by = at(b).compareTo(at(a));
+      return by != 0 ? by : index[a]! - index[b]!;
+    });
+    return list;
+  }
+
+  /// Squares the awake objectives' unfinished tasks point at, each with the
+  /// tasks behind it (card order). Arrows stay out: markers only.
+  Map<String, List<MarkedTask>> get boardMarks {
+    final marks = <String, List<MarkedTask>>{};
+    for (final c in ordered) {
+      final s = states[c];
+      if (s == null || !s.awake) continue;
+      for (final t in s.tasks) {
+        if (t.status != TaskStatus.open && t.status != TaskStatus.alert) {
+          continue;
+        }
+        for (final sq in t.squares) {
+          (marks[sq] ??= []).add((objective: c, task: t));
+        }
+      }
+    }
+    return marks;
+  }
+
+  /// [boardMarks] as board markers: one glyph per objective, lines for
+  /// tasks that are a file, rank or diagonal.
+  MarkLayout get markLayout => layoutMarks([
+    for (final MapEntry(key: c, value: s) in [
+      for (final c in ordered)
+        if (states[c] case final s? when s.awake) MapEntry(c, s),
+    ])
+      for (final t in s.tasks)
+        if (t.status == TaskStatus.open || t.status == TaskStatus.alert)
+          (glyph: c.index, squares: t.squares),
+  ]);
+
+  /// Task keys behind the marked square under the pointer: their cards and
+  /// tiles light up in the objectives panel.
+  final markFocus = ValueNotifier<Set<String>>(const {});
+
+  @override
+  void dispose() {
+    markFocus.dispose();
+    super.dispose();
+  }
+
+  /// Points [markFocus] at the tasks marking [square] (null clears it).
+  void focusSquare(String? square) {
+    final keys = square == null
+        ? const <String>{}
+        : {
+            for (final b in boardMarks[square] ?? const <MarkedTask>[])
+              b.task.key,
+          };
+    if (setEquals(keys, markFocus.value)) return;
+    markFocus.value = keys;
+  }
+
+  /// Closes a read's feedback in task mode.
+  void dismissFeedback(Objective c) {
+    final s = states[c];
+    if (s == null || !s.feedbackOpen) return;
+    s.feedbackOpen = false;
+    notifyListeners();
+  }
+
   int get tasksDone => states.values.fold(0, (n, s) => n + s.done);
 
   Map<Objective, int> get doneByObjective => {
@@ -189,6 +312,7 @@ class ObjectivesController extends ChangeNotifier {
     gameId = const Uuid().v4();
     settledDelta = 0;
     states = {for (final c in trained) c: ObjectiveState(c)};
+    _activityTick = 0;
     planInfo = null;
     planPreview = null;
     completedNow = {};
@@ -255,8 +379,13 @@ class ObjectivesController extends ChangeNotifier {
     final x = context;
     if (x == null) return;
     completedNow = {};
+    _activityTick++;
     for (final c in trained) {
       final s = stateOf(c);
+      if (s.feedbackOpen &&
+          _plies - (s.feedback?.ply ?? _plies) >= feedbackPlies) {
+        s.feedbackOpen = false;
+      }
       s.awake = objectiveAwake(c, x);
       s.sleep = s.awake ? '' : sleepNote(c, x);
       final board = readBoard(c, x);
@@ -265,17 +394,55 @@ class ObjectivesController extends ChangeNotifier {
       if (!s.awake) {
         s.due = false;
         s.tasks = const [];
+        s.armed = const [];
         s.hidden = 0;
         continue;
       }
-      final branch = branchFor(c, x, s.read, s.board!);
+      final branch = branchFor(c, x, s.steer, s.board!);
       if (branch != s.branch) {
         s.memory.clear();
         s.branch = branch;
+        s.focus = null;
       }
-      _ledger(s, tasksFor(c, branch, x, s.memory, read: s.read));
+      _ledger(s, tasksFor(c, branch, x, s.memory, read: s.mainRead));
+      if (s.due && s.prompt != null) {
+        s.prompt = buildPrompt(c, s.prompt!.id, x, tasks: s.tasks) ?? s.prompt;
+      }
     }
     _schedule(x);
+  }
+
+  /// The next prompt for [s]: never the same one twice in a row, and the
+  /// least asked first. Maneuvering builds on the last structure read: the
+  /// board's when it disagreed with yours.
+  CheckPrompt? _nextPrompt(ObjectiveState s, ObjectiveContext x) {
+    final c = s.objective;
+    final basis = s._mainAtRead != null && s._mainAtRead != s.mainRead
+        ? s._mainAtRead
+        : s.mainRead;
+    final open =
+        s.tasks.where((t) => !t.done && !t.watch).length +
+        s.tasks.where((t) => t.status == TaskStatus.alert).length;
+    final ids = promptIds(
+      c,
+      x,
+      answered: s.lastPrompt != null,
+      basis: basis,
+      openTasks: open,
+    );
+    final ranked = [...ids]
+      ..sort((a, b) {
+        final byCount = (s.asked[a] ?? 0).compareTo(s.asked[b] ?? 0);
+        return byCount != 0 ? byCount : ids.indexOf(a) - ids.indexOf(b);
+      });
+    if (ranked.length > 1 && ranked.first == s.lastPrompt) {
+      ranked.add(ranked.removeAt(0));
+    }
+    for (final id in ranked) {
+      final p = buildPrompt(c, id, x, tasks: s.tasks);
+      if (p != null) return p;
+    }
+    return buildPrompt(c, 'main', x);
   }
 
   /// Tracks completions: a task counts once when it turns done after being
@@ -287,11 +454,12 @@ class ObjectivesController extends ChangeNotifier {
         s._doneAt.putIfAbsent(t.key, () => _plies);
         if (s._seenOpen.contains(t.key) && s._counted.add(t.key)) {
           s.done++;
+          s.activity = _activityTick;
           completedNow = {...completedNow, t.key};
         }
       } else {
         s._doneAt.remove(t.key);
-        s._seenOpen.add(t.key);
+        if (s._seenOpen.add(t.key)) s.activity = _activityTick;
       }
     }
     bool flashing(LiveTask t) =>
@@ -313,9 +481,12 @@ class ObjectivesController extends ChangeNotifier {
     }
     s.tasks = [
       for (final t in all)
-        if (pick.contains(t)) t,
+        if (pick.contains(t) && t.key == s.focus) t,
+      for (final t in all)
+        if (pick.contains(t) && t.key != s.focus) t,
     ];
     s.hidden = (live.length - maxTasks).clamp(0, live.length);
+    s.armed = [...live, ...ok];
   }
 
   /// Opens at most one quick check: the first objective due for a read.
@@ -341,10 +512,13 @@ class ObjectivesController extends ChangeNotifier {
       if (s.snoozedUntil != null && _plies < s.snoozedUntil!) continue;
       final reason = _askReason(s);
       if (reason == null) continue;
+      final prompt = _nextPrompt(s, x);
+      if (prompt == null) continue;
       s
         ..due = true
         ..dueSince = _plies
-        ..dueReason = reason;
+        ..dueReason = reason
+        ..prompt = prompt;
       return;
     }
   }
@@ -358,7 +532,7 @@ class ObjectivesController extends ChangeNotifier {
     if (since >= def.everyPlies) return 'A few moves on: read it again.';
     // A changed board asks early, once the change has held for a move
     // (reads near a threshold would otherwise flip back and forth).
-    final then = s.boardAtRead?.answer;
+    final then = s._mainAtRead;
     final now = s.board?.answer;
     final held = _plies - s._boardSince >= 2;
     if (s.read != null &&
@@ -376,13 +550,41 @@ class ObjectivesController extends ChangeNotifier {
     final s = stateOf(c);
     final x = context;
     _lastAnswerPly = _plies;
+    final asked = s.prompt;
+    final prompt = asked == null
+        ? (x == null ? null : buildPrompt(c, 'main', x))
+        : (x == null
+              ? asked
+              : buildPrompt(c, asked.id, x, tasks: s.tasks) ?? asked);
+    final board = prompt?.board ?? s.board;
     s
       ..read = option
       ..readPly = _plies
       ..askedPly = _plies
       ..due = false
       ..snoozedUntil = null
-      ..boardAtRead = x == null ? s.board : readBoard(c, x);
+      ..prompt = null
+      ..boardAtRead = board
+      .._mainAtRead = s.board?.answer;
+    if (prompt != null) {
+      s.asked[prompt.id] = (s.asked[prompt.id] ?? 0) + 1;
+      s.lastPrompt = prompt.id;
+      if (prompt.main) s.mainRead = option;
+      if (prompt.steer[option] case final branch?) s.steer = branch;
+      if (prompt.focus) s.focus = option;
+      final agrees = board?.agrees(option);
+      s.feedback = CheckFeedback(
+        question: prompt.question,
+        you: prompt.label(option),
+        board: board?.answer == null ? null : prompt.label(board!.answer),
+        agrees: agrees,
+        tip: prompt.tip(option),
+        facts: board?.facts ?? '',
+        squares: board?.squares ?? const {},
+        ply: _plies,
+      );
+      s.feedbackOpen = true;
+    }
     store.addRead(
       ReadRecord(
         game: gameId,
@@ -402,6 +604,7 @@ class ObjectivesController extends ChangeNotifier {
     final s = stateOf(c);
     s
       ..due = false
+      ..prompt = null
       ..snoozedUntil = _plies + minGap;
     final x = context;
     if (x != null) _schedule(x);
@@ -414,11 +617,13 @@ class ObjectivesController extends ChangeNotifier {
     if (x == null || !checkRelevant(c, x)) return;
     for (final s in states.values) {
       s.due = false;
+      s.feedbackOpen = false;
     }
     final s = stateOf(c)
       ..due = true
       ..dueSince = _plies
       ..dueReason = 'You asked to read it again.';
+    s.prompt = _nextPrompt(s, x);
     s.snoozedUntil = null;
     notifyListeners();
   }

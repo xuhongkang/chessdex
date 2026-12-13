@@ -1,14 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:chessx/engine/chess_engine.dart';
-import 'package:chessx/engine/practice_difficulty.dart';
-import 'package:chessx/engine/stockfish_installer.dart';
+import 'package:chessdex/engine/chess_engine.dart';
+import 'package:chessdex/engine/human_move_picker.dart';
+import 'package:chessdex/engine/practice_difficulty.dart';
+import 'package:chessdex/engine/stockfish_installer.dart';
 
 /// Stockfish over UCI stdin/stdout using a binary installed into app support.
 class StockfishEngine implements ChessEngine {
@@ -117,19 +119,17 @@ class StockfishEngine implements ChessEngine {
   }
 
   int? _elo;
+  final _rng = math.Random();
+  int _sinceSlip = HumanStyle.slipGap;
 
+  HumanStyle get _style => HumanStyle.forElo(_elo ?? _difficulty?.elo ?? 1500);
+
+  /// Full strength with several lines scored; [pickHumanMove] plays the
+  /// rating (Stockfish's own limiter blunders in runs in sharp positions).
   Future<void> _applyDifficulty(PracticeDifficulty difficulty) async {
-    if (difficulty.usesUciElo) {
-      final elo = (_elo ?? difficulty.elo).clamp(1320, 3190);
-      await _send('setoption name UCI_LimitStrength value true');
-      await _send('setoption name UCI_Elo value $elo');
-      await _send('setoption name Skill Level value 20');
-    } else {
-      await _send('setoption name UCI_LimitStrength value false');
-      await _send(
-        'setoption name Skill Level value ${difficulty.skillLevel ?? 0}',
-      );
-    }
+    await _send('setoption name UCI_LimitStrength value false');
+    await _send('setoption name Skill Level value 20');
+    await _send('setoption name MultiPV value ${_style.multiPv}');
     await _sendAndWait('isready', (l) => l == 'readyok');
   }
 
@@ -138,6 +138,7 @@ class StockfishEngine implements ChessEngine {
     required String fen,
     required List<String> uciMoves,
     required PracticeDifficulty difficulty,
+    Duration? moveTime,
   }) {
     final done = Completer<String>();
     final epoch = _searchEpoch;
@@ -153,6 +154,7 @@ class StockfishEngine implements ChessEngine {
           fen: fen,
           uciMoves: uciMoves,
           difficulty: difficulty,
+          moveTime: moveTime,
           epoch: epoch,
         );
         if (!done.isCompleted) done.complete(move);
@@ -188,6 +190,7 @@ class StockfishEngine implements ChessEngine {
     required List<String> uciMoves,
     required PracticeDifficulty difficulty,
     required int epoch,
+    Duration? moveTime,
   }) async {
     await _ensureReady();
     if (epoch != _searchEpoch) throw StateError('search cancelled');
@@ -202,23 +205,39 @@ class StockfishEngine implements ChessEngine {
       await _send('position fen $fen');
       if (epoch != _searchEpoch) throw StateError('search cancelled');
 
-      final ms = difficulty.moveTime.inMilliseconds.clamp(100, 8000);
-      final go = (!difficulty.usesUciElo && difficulty.maxNodes != null)
-          ? 'go nodes ${difficulty.maxNodes}'
-          : 'go movetime $ms';
-
-      // Engine-side ceiling: movetime + small grace, never multi-minute.
-      final line = await _sendAndWait(
-        go,
-        (l) => l.startsWith('bestmove '),
-        timeout: Duration(milliseconds: ms + 2500),
+      final ms = (moveTime ?? difficulty.moveTime).inMilliseconds.clamp(
+        100,
+        20000,
       );
+      final style = _style;
+      final lines = MultiPvCollector();
+      final sub = _lines.stream.listen(lines.add);
+      final String line;
+      try {
+        // Engine-side ceiling: movetime + small grace, never multi-minute.
+        line = await _sendAndWait(
+          'go depth ${style.depth} movetime $ms',
+          (l) => l.startsWith('bestmove '),
+          timeout: Duration(milliseconds: ms + 2500),
+        );
+      } finally {
+        await sub.cancel();
+      }
       if (epoch != _searchEpoch) throw StateError('search cancelled');
       final parts = line.split(RegExp(r'\s+'));
       if (parts.length < 2 || parts[1] == '(none)') {
         throw StateError('Stockfish returned no move: $line');
       }
-      return parts[1];
+      final candidates = lines.candidates;
+      if (candidates.isEmpty) return parts[1];
+      final pick = pickHumanMove(
+        candidates,
+        style,
+        _rng,
+        canSlip: _sinceSlip >= HumanStyle.slipGap,
+      );
+      _sinceSlip = pick.slip ? 0 : _sinceSlip + 1;
+      return pick.uci;
     } on TimeoutException catch (e) {
       await _dumpLog('bestMove timeout: $e');
       await _recoverAfterHang();
@@ -334,6 +353,7 @@ class ScriptedEngine implements ChessEngine {
     required String fen,
     required List<String> uciMoves,
     required PracticeDifficulty difficulty,
+    Duration? moveTime,
   }) async {
     return _pick(fen);
   }

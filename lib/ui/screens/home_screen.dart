@@ -1,25 +1,24 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_keys.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
 
-import 'package:chessx/ui/widgets/settings_dialog.dart';
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_scaffold.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_motion.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/stockfish_install_dialog.dart';
-import 'package:chessx/ui/widgets/update_dialog.dart';
+import 'package:chessdex/ui/widgets/settings_dialog.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_scaffold.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_motion.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/stockfish_install_dialog.dart';
+import 'package:chessdex/ui/widgets/update_dialog.dart';
 
 /// Title screen: logo + arcade menu (mouse or arrows + Enter).
 class HomeScreen extends ConsumerStatefulWidget {
@@ -102,66 +101,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     ];
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyM):
-            FeedbackSystem.instance.settings.toggleMute,
-        const SingleActivator(LogicalKeyboardKey.keyN):
-            FeedbackSystem.instance.settings.toggleMusic,
-      },
-      child: PxScaffold(
-        corner: const SettingsButton(),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: FocusTraversalGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _PieceParade(),
-                    const SizedBox(height: 24),
-                    const Center(
-                      child: _Bob(child: PxLogo(text: 'CHESSX', size: 56)),
+    return PxScaffold(
+      corner: const SettingsButton(),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: FocusTraversalGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _PieceParade(),
+                  const SizedBox(height: 24),
+                  const Center(
+                    child: _Bob(
+                      child: PxLogo(text: 'Chess', tail: 'Dex', size: 56),
                     ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: Text(
-                        'PIXEL CHESS ARCADE',
-                        style: AppType.label(color: AppColors.textSecondary),
-                      ),
+                  ),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: Text(
+                      'PIXEL CHESS ARCADE',
+                      style: AppType.label(color: AppColors.textSecondary),
                     ),
-                    const SizedBox(height: 40),
-                    for (var i = 0; i < entries.length; i++) ...[
-                      PxButton(
-                            title: entries[i].title,
-                            subtitle: entries[i].subtitle,
-                            accent: entries[i].accent,
-                            enabled: !_busy,
-                            autofocus: i == 0,
-                            focusOnHover: true,
-                            onPressed: entries[i].onPressed,
-                          )
-                          .animate()
-                          .fadeIn(
-                            delay: (120 + 80 * i).ms,
-                            duration: AppMotion.fast,
-                          )
-                          .slideX(begin: -0.06, curve: AppMotion.snappy),
-                      const SizedBox(height: 12),
-                    ],
-                    const SizedBox(height: 20),
-                    Center(
-                      child: _busy
-                          ? const PxLoader(center: false)
-                          : Text(
-                              'ARROWS SELECT   ENTER START   M SOUND',
-                              style: AppType.label(color: AppColors.border),
-                            ),
-                    ),
+                  ),
+                  const SizedBox(height: 40),
+                  for (var i = 0; i < entries.length; i++) ...[
+                    PxButton(
+                          title: entries[i].title,
+                          subtitle: entries[i].subtitle,
+                          accent: entries[i].accent,
+                          enabled: !_busy,
+                          autofocus: i == 0,
+                          focusOnHover: true,
+                          onPressed: entries[i].onPressed,
+                        )
+                        .animate()
+                        .fadeIn(
+                          delay: (120 + 80 * i).ms,
+                          duration: AppMotion.fast,
+                        )
+                        .slideX(begin: -0.06, curve: AppMotion.snappy),
+                    const SizedBox(height: 12),
                   ],
-                ),
+                  const SizedBox(height: 20),
+                  Center(
+                    child: _busy
+                        ? const PxLoader(center: false)
+                        : const PxKeyHints([
+                            'WASD / ARROWS SELECT',
+                            'ENTER START',
+                            'M MUSIC',
+                            'V SOUND',
+                          ]),
+                  ),
+                ],
               ),
             ),
           ),

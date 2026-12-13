@@ -2,9 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/board/chess_board.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
+import 'package:chessdex/board/chess_board.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
 
 import '../support/fake_session.dart';
 

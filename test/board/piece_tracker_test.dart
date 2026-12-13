@@ -1,7 +1,7 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/board/piece_tracker.dart';
+import 'package:chessdex/board/piece_tracker.dart';
 
 TrackedPiece _at(PieceTracker t, String sq) =>
     t.pieces.firstWhere((p) => p.square == sq);

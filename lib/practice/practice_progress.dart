@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:chessx/practice/practice_opponents.dart';
+import 'package:chessdex/practice/practice_opponents.dart';
 
 /// Which practice opponents the player has beaten, saved on this device.
 /// Tiers unlock in order: [PracticeTier.winsToAdvance] different wins in a
@@ -89,6 +89,6 @@ class PracticeProgress extends ChangeNotifier {
 
   Future<File> _file() async {
     final dir = await getApplicationSupportDirectory();
-    return File(p.join(dir.path, 'chessx', _fileName));
+    return File(p.join(dir.path, 'chessdex', _fileName));
   }
 }

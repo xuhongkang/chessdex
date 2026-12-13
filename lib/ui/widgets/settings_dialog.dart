@@ -1,21 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/coach/agnes_key_store.dart';
-import 'package:chessx/game/app_controller.dart';
+import 'package:chessdex/coach/agnes_key_store.dart';
+import 'package:chessdex/game/app_controller.dart';
 
-import 'package:chessx/objectives/objectives_controller.dart';
-import 'package:chessx/objectives/objectives_store.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_controls.dart';
-import 'package:chessx/ui/arcade/px_dialog.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_panel.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/settings/app_settings.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/agnes_key_dialog.dart';
+import 'package:chessdex/objectives/objectives_controller.dart';
+import 'package:chessdex/objectives/objectives_store.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_controls.dart';
+import 'package:chessdex/ui/arcade/px_dialog.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_panel.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/agnes_key_dialog.dart';
 
 /// Settings over whatever is on screen. Games are live (even practice), so
 /// nothing pauses while this is open.
@@ -182,6 +182,12 @@ class _SettingsBodyState extends State<_SettingsBody> {
               onChanged: (v) => app.update(moveGrades: v),
             ),
             PxToggle(
+              label: 'Objective markers',
+              caption: 'Small blue marks for what your objectives point at; hover one to find its objective',
+              value: app.objectiveMarks,
+              onChanged: (v) => app.update(objectiveMarks: v),
+            ),
+            PxToggle(
               label: 'Accuracy letter',
               caption: 'S+ to F running accuracy by the material bar',
               value: app.positionGrade,
@@ -248,10 +254,13 @@ class _SettingsBodyState extends State<_SettingsBody> {
               ('Click / drag', 'Move a piece'),
               ('Right-click', 'Mark a square'),
               ('Right-drag', 'Draw an arrow'),
-              ('1 - 9', 'Play a book move'),
-              ('Esc', 'Deselect, then clear marks'),
-              ('M', 'Sound on / off'),
-              ('N', 'Music on / off'),
+              ('Type a move', 'Nf3, exd5, O-O, e8=Q or e2e4'),
+              ('Enter', 'Play the typed move'),
+              ('1 - 9', 'Play a book move, or pick between two'),
+              ('Esc', 'Cancel typing, deselect, clear marks'),
+              ('WASD / arrows', 'Move around menus'),
+              ('M', 'Music on / off'),
+              ('V', 'Sound on / off'),
             ])
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),

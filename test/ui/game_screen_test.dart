@@ -1,24 +1,25 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/bridge/webview_bridge.dart';
-import 'package:chessx/board/chess_board.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/game/credential_store.dart';
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/objectives/models.dart';
-import 'package:chessx/openings/opening_repository.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/screens/game_screen.dart';
-import 'package:chessx/ui/widgets/opening_cards_panel.dart';
-import 'package:chessx/ui/theme/app_theme.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/bridge/webview_bridge.dart';
+import 'package:chessdex/board/chess_board.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/game/credential_store.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/objectives/models.dart';
+import 'package:chessdex/openings/opening_repository.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/screens/game_screen.dart';
+import 'package:chessdex/ui/widgets/opening_cards_panel.dart';
+import 'package:chessdex/ui/theme/app_theme.dart';
 
 import '../support/fake_session.dart';
 
@@ -74,6 +75,113 @@ void main() {
     });
   }
 
+  Future<void> type(WidgetTester tester, List<LogicalKeyboardKey> keys) async {
+    for (final k in keys) {
+      await tester.sendKeyEvent(k);
+      await tester.pump();
+    }
+  }
+
+  testWidgets('a move typed in notation plays on Enter', (tester) async {
+    final h = await pumpGame(tester, const Size(1440, 900));
+    await type(tester, [
+      LogicalKeyboardKey.keyN,
+      LogicalKeyboardKey.keyF,
+      LogicalKeyboardKey.digit3,
+    ]);
+    expect(find.byKey(const ValueKey('move-entry')), findsOneWidget);
+    expect(find.text('Enter plays Nf3'), findsOneWidget);
+
+    await type(tester, [LogicalKeyboardKey.enter]);
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    expect(h.adapter.played, ['g1f3']);
+    expect(find.byKey(const ValueKey('move-entry')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('two knights on one square ask which one', (tester) async {
+    final h = await pumpGame(tester, const Size(1440, 900));
+    await tester.runAsync(() => h.play(['d4', 'a6', 'Nf3', 'a5']));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await type(tester, [
+      LogicalKeyboardKey.keyN,
+      LogicalKeyboardKey.keyD,
+      LogicalKeyboardKey.digit2,
+    ]);
+    expect(find.text('Which one?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('move-choice-Nbd2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('move-choice-Nfd2')), findsOneWidget);
+
+    await type(tester, [LogicalKeyboardKey.enter]);
+    expect(find.text('Which one? Press a number'), findsOneWidget);
+    expect(h.adapter.played, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('move-choice-Nfd2')));
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    expect(h.adapter.played, ['f3d2']);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  for (final (name, size) in const [
+    ('desktop', Size(1440, 900)),
+    ('laptop', Size(1024, 640)),
+    ('phone', Size(390, 844)),
+  ]) {
+    testWidgets('the move entry never covers the board on $name', (
+      tester,
+    ) async {
+      final h = await pumpGame(tester, size);
+      await tester.runAsync(() => h.play(['d4', 'a6', 'Nf3', 'a5']));
+      await tester.pump(const Duration(milliseconds: 300));
+      await type(tester, [LogicalKeyboardKey.keyN, LogicalKeyboardKey.keyD]);
+
+      final board = tester.getRect(find.byType(ChessBoardView));
+      final entry = tester.getRect(find.byKey(const ValueKey('move-entry')));
+      expect(board.overlaps(entry), isFalse, reason: '$board vs $entry');
+      expect(board.width, greaterThan(size.width * 0.3));
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  testWidgets('hovering a marked square lights its objective, no bubble', (
+    tester,
+  ) async {
+    final h = await pumpGame(tester, const Size(1440, 900));
+    await tester.runAsync(() => h.play(['d4', 'a6']));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final objs = h.session.objectives;
+    final marks = objs.boardMarks;
+    expect(marks, isNotEmpty);
+    final sq = marks.keys.first;
+    final board = tester.getRect(find.byType(ChessBoardView));
+    final cell = board.width / 8;
+    final file = sq.codeUnitAt(0) - 'a'.codeUnitAt(0);
+    final rank = int.parse(sq[1]);
+    final at = board.topLeft + Offset((file + 0.5) * cell, (8.5 - rank) * cell);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: at);
+    await mouse.moveTo(at);
+    await tester.pump();
+    expect(objs.markFocus.value, {for (final b in marks[sq]!) b.task.key});
+    expect(find.byKey(const ValueKey('objective-label')), findsNothing);
+    final first = marks[sq]!.first;
+    expect(
+      find.byKey(ValueKey('objective-mark-${first.objective.name}')),
+      findsWidgets,
+    );
+
+    await mouse.moveTo(Offset(board.right + 40, board.top + 10));
+    await tester.pump();
+    expect(objs.markFocus.value, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('resign asks for confirmation first', (tester) async {
     final h = await pumpGame(tester, const Size(1440, 900));
 
@@ -116,32 +224,74 @@ void main() {
       find.byKey(const ValueKey('quick-check-maneuvering')),
       findsOneWidget,
     );
-    expect(find.textContaining('Open or closed?'), findsOneWidget);
+    expect(find.textContaining('How open is the center?'), findsOneWidget);
     // Actions mode: the pending check replaces the objective cards.
     expect(find.byKey(const ValueKey('actions-mode')), findsOneWidget);
     expect(find.byKey(const ValueKey('objective-maneuvering')), findsNothing);
     expect(find.text('OBJECTIVES'), findsOneWidget);
 
+    // The answer stays in task mode and plays out in stages: what you said,
+    // what the board says, a tip, then the task it leads to.
     await tester.tap(find.byKey(const ValueKey('quick-maneuvering-open')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('quick-check-maneuvering')), findsNothing);
-    expect(find.byKey(const ValueKey('actions-mode')), findsNothing);
-    expect(find.text('Open · bishops & lines'), findsOneWidget);
-    expect(find.textContaining('BOARD READS CLOSED'), findsOneWidget);
-    expect(find.byKey(const ValueKey('task-fixBadBishop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('actions-mode')), findsOneWidget);
+    expect(find.byKey(const ValueKey('objective-maneuvering')), findsNothing);
+    expect(find.text('YOU SAID OPEN'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('BOARD SAYS CLOSED'), findsOneWidget);
+    expect(find.byKey(const ValueKey('feedback-tip-maneuvering')), findsOne);
+    expect(find.byKey(const ValueKey('feedback-next-maneuvering')), findsOne);
+    final s = h.session.objectives.stateOf(Objective.maneuvering);
+    expect(s.tasks.map((t) => t.id), contains(TaskId.fixBadBishop));
 
-    // Reading it again flips the branch and its tasks.
+    await tester.tap(find.byKey(const ValueKey('feedback-ok-maneuvering')));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('actions-mode')), findsNothing);
+    expect(
+      find.textContaining('Open · bishops & lines', findRichText: true),
+      findsOneWidget,
+    );
+
+    // The follow-up builds on the board's read, not the same question, and
+    // answering it flips the branch and its tasks.
     await tester.tap(
       find.byKey(const ValueKey('objective-reread-maneuvering')),
     );
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Is the center still locked?'), findsOne);
+    expect(find.textContaining('How open is the center?'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('quick-maneuvering-closed')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Closed · knights & space'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
     expect(find.textContaining('BOARD AGREES'), findsOneWidget);
-    expect(find.byKey(const ValueKey('task-occupyOutpost')), findsOneWidget);
+    expect(s.branch, 'closed');
+    expect(s.tasks.map((t) => t.id), contains(TaskId.occupyOutpost));
     expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the board\'s answer closes itself after a while', (
+    tester,
+  ) async {
+    final h = await pumpGame(tester, const Size(1440, 900));
+    middlegame(h, const [Objective.maneuvering]);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('quick-maneuvering-open')));
+    await tester.pump(const Duration(seconds: 3));
+    expect(
+      find.byKey(const ValueKey('objective-verdict-maneuvering')),
+      findsOne,
+    );
+    expect(find.byKey(const ValueKey('feedback-timer-maneuvering')), findsOne);
+
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      find.byKey(const ValueKey('objective-verdict-maneuvering')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('objective-maneuvering')), findsOne);
+    expect(h.session.objectives.actions, isEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -170,7 +320,9 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('game over shows results; review hides them', (tester) async {
+  testWidgets('game over shows results with a way to replay the game', (
+    tester,
+  ) async {
     final h = await pumpGame(tester, const Size(1440, 900));
     await tester.runAsync(
       () => h.emit(const GameOverEvent(result: 'You won by resignation')),
@@ -179,16 +331,9 @@ void main() {
 
     expect(find.text('VICTORY'), findsOneWidget);
     expect(find.text('PLAY AGAIN'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('REVIEW BOARD'));
-    await tester.pump();
-    await tester.tap(find.text('REVIEW BOARD'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('VICTORY'), findsNothing);
-
-    await tester.tap(find.byTooltip('Results'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('VICTORY'), findsOneWidget);
+    expect(find.byKey(const ValueKey('post-game-replay')), findsOneWidget);
+    expect(find.text('REVIEW BOARD'), findsNothing);
+    expect(find.byTooltip('Results'), findsNothing);
     await tester.pump(const Duration(seconds: 2));
   });
 
@@ -256,6 +401,54 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 5));
   });
+
+  for (final (name, size) in [
+    ('desktop', const Size(1440, 900)),
+    ('phone', const Size(390, 844)),
+  ]) {
+    testWidgets('out of the book, its slot becomes a lesson on $name', (
+      tester,
+    ) async {
+      final h = await pumpGame(tester, size, book: true);
+      await tester.runAsync(() => h.play(['e4', 'e5']));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(h.session.outOfBook, isFalse);
+      expect(find.text('LESSON'), findsNothing);
+
+      await tester.runAsync(() => h.play(['h4', 'h5']));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(h.session.outOfBook, isTrue);
+      expect(find.text('BOOK MOVES'), findsNothing);
+      expect(find.text('BOOK'), findsNothing);
+      expect(find.text('LESSON'), findsOneWidget);
+      if (name == 'phone') {
+        await tester.tap(find.text('LESSON'));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      final lead = h.session.objectives.ordered.firstWhere(
+        (c) => h.session.objectives.stateOf(c).awake,
+      );
+      expect(find.byKey(const ValueKey('objective-lesson')), findsOneWidget);
+      final branch = h.session.objectives.stateOf(lead).branchDef;
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('lesson-branch'))).data,
+        branch.title,
+      );
+      await tester.scrollUntilVisible(
+        find.text(branch.theory),
+        60,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('objective-lesson')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text(branch.theory), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 
   testWidgets('the accuracy letter sounds its rises and drops', (tester) async {
     final heard = <FeedbackIntent>[];

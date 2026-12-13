@@ -1,10 +1,10 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/feedback_settings.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/feedback_settings.dart';
 
-/// Central sensory bus for ChessX UI.
+/// Central sensory bus for ChessDex UI.
 ///
 /// Call sites emit [FeedbackIntent]s; this layer owns which chiptune asset
 /// plays, how loud, throttling for high-frequency intents, and mute.

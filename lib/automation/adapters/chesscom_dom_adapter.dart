@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/automation/adapters/dom_adapter_base.dart';
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/bridge/webview_bridge.dart';
-import 'package:chessx/automation/selectors/selector_pack.dart';
+import 'package:chessdex/automation/adapters/dom_adapter_base.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/bridge/webview_bridge.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
 
 class ChessComDomAdapter extends DomAdapterBase {
   ChessComDomAdapter({required super.bridge, required super.pack});
@@ -35,7 +35,7 @@ class ChessComDomAdapter extends DomAdapterBase {
         '/pub/player/${profile.username.toLowerCase()}/stats',
       );
       final req = await client.getUrl(uri);
-      req.headers.set(HttpHeaders.userAgentHeader, 'ChessX/1.0');
+      req.headers.set(HttpHeaders.userAgentHeader, 'ChessDex/1.0');
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();
       client.close();
@@ -78,7 +78,7 @@ class ChessComDomAdapter extends DomAdapterBase {
         return;
       }
       final result = await bridge.evalAsync(
-        'return window.chessx ? await window.chessx.ccSeek(${jsonEncode(tc.id)}) : null;',
+        'return window.chessdex ? await window.chessdex.ccSeek(${jsonEncode(tc.id)}) : null;',
       );
       if (result is Map && result['ok'] == true) {
         emit(const SearchingEvent());

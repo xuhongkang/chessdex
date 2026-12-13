@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/selectors/selector_pack.dart';
-import 'package:chessx/engine/chess_engine.dart';
-import 'package:chessx/engine/engine_factory.dart';
-import 'package:chessx/engine/practice_difficulty.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
+import 'package:chessdex/engine/chess_engine.dart';
+import 'package:chessdex/engine/engine_factory.dart';
+import 'package:chessdex/engine/practice_difficulty.dart';
+import 'package:chessdex/tactics/move_insight.dart';
 
 /// Offline practice opponent powered by a local Stockfish (UCI Elo tiers).
 class MockDomAdapter implements ChessPlatformAdapter {
@@ -91,10 +92,23 @@ class MockDomAdapter implements ChessPlatformAdapter {
 
   bool get engineThinking => _engineThinking;
 
-  /// Wall-clock ceiling for one opponent reply (engine may use less).
-  Duration get _replyBudget {
-    final ms = difficulty.moveTime.inMilliseconds + 2000;
-    return Duration(milliseconds: ms.clamp(800, 5000));
+  /// When the player's clock started for the move they're on.
+  DateTime? _turnStartedAt;
+  Duration _lastPlayerThink = Duration.zero;
+  Duration _thinkTarget = Duration.zero;
+
+  /// How long the opponent means to think on the current reply.
+  Duration get thinkTarget => _thinkTarget;
+
+  /// Wall-clock ceiling for one engine search (it normally uses less).
+  Duration get _replyBudget => _thinkTarget + const Duration(seconds: 4);
+
+  /// Fast time controls keep replies short: a 40th of the base time.
+  Duration? get _clockCap {
+    final tc = _tc;
+    if (_unlimited || tc == null) return null;
+    final ms = tc.minutes * 60 * 1000 ~/ 40;
+    return Duration(milliseconds: ms < 1000 ? 1000 : ms);
   }
 
   @override
@@ -171,6 +185,8 @@ class MockDomAdapter implements ChessPlatformAdapter {
       _blackMs = tc.minutes * 60 * 1000;
     }
     _playing = true;
+    _turnStartedAt = DateTime.now();
+    _lastPlayerThink = Duration.zero;
     _emit(const MatchFoundEvent(url: 'practice://local'));
     _emitClocks();
     if (!_unlimited) _startClock();
@@ -198,14 +214,14 @@ class MockDomAdapter implements ChessPlatformAdapter {
     _engineThinking = true;
     _emit(const OpponentThinkingEvent(thinking: true));
     // Absolute UI safety net — never leave the spinner on.
-    _thinkWatchdog = Timer(_replyBudget + const Duration(seconds: 2), () {
+    _thinkWatchdog = Timer(_replyBudget + const Duration(seconds: 8), () {
       if (_thinkingGen == gen) {
         _clearThinking();
         if (_playing &&
             !_chess.game_over &&
             _chess.turn == ch.Color.BLACK &&
             gen == _replyGen) {
-          _playRandomFallback();
+          _playSafeFallback();
         }
       }
     });
@@ -244,6 +260,10 @@ class MockDomAdapter implements ChessPlatformAdapter {
     if (!ok) {
       throw StateError('Illegal move: $uci');
     }
+    final started = _turnStartedAt;
+    _lastPlayerThink = started == null
+        ? Duration.zero
+        : DateTime.now().difference(started);
 
     _creditIncrement(movedWhite: _chess.turn == ch.Color.BLACK);
     _emitMoves();
@@ -266,41 +286,37 @@ class MockDomAdapter implements ChessPlatformAdapter {
     if (gen != _replyGen || !_playing || _controller.isClosed) return;
     if (_chess.turn != ch.Color.BLACK) return;
 
+    _thinkTarget = difficulty.thinkTimeFor(_lastPlayerThink, cap: _clockCap);
+    final started = DateTime.now();
     _setThinking(gen);
 
     try {
       final fen = _chess.fen;
-      final history = _chess.getHistory({'verbose': true});
-      final uciMoves = <String>[];
-      for (final m in history) {
-        if (m is Map) {
-          final from = m['from']?.toString();
-          final to = m['to']?.toString();
-          final promo = m['promotion']?.toString() ?? '';
-          if (from != null && to != null) uciMoves.add('$from$to$promo');
-        }
-      }
-
-      final best = await _engine
-          .bestMove(fen: fen, uciMoves: uciMoves, difficulty: difficulty)
-          .timeout(
-            _replyBudget,
-            onTimeout: () => throw TimeoutException('engine watchdog'),
-          );
+      final uciMoves = _historyUci();
+      var best = await _search(fen, uciMoves, _thinkTarget, _replyBudget);
+      if (gen != _replyGen || !_playing) return;
+      // One short retry before anything else: a stalled first search
+      // (cold engine, slow disk) shouldn't hand the game a weak move.
+      best ??= await _search(
+        fen,
+        uciMoves,
+        const Duration(milliseconds: 600),
+        const Duration(seconds: 4),
+      );
       if (gen != _replyGen || !_playing) return;
 
-      final applied = _applyUci(best);
-      if (!applied) {
-        _emit(
-          const AdapterErrorEvent(
-            code: 'engine_illegal',
-            message: 'Engine move illegal — picking a legal fallback',
-          ),
-        );
-        _playRandomFallback();
-        return;
+      // Shallow searches answer instantly; pace them like a person.
+      if (replyDelay > Duration.zero) {
+        final left = _thinkTarget - DateTime.now().difference(started);
+        if (left > Duration.zero) await Future<void>.delayed(left);
+        if (gen != _replyGen || !_playing) return;
       }
 
+      if (best == null || !_applyUci(best)) {
+        _playSafeFallback();
+        return;
+      }
+      _turnStartedAt = DateTime.now();
       _creditIncrement(movedWhite: false);
       _emitMoves();
       _emitClocks();
@@ -308,28 +324,46 @@ class MockDomAdapter implements ChessPlatformAdapter {
       if (_chess.game_over) {
         _finishGame();
       }
-    } catch (e) {
-      if (gen == _replyGen) {
-        // Cancel the wedged search so the next move isn't queued behind it.
-        try {
-          await _engine.cancelSearch().timeout(
-            const Duration(milliseconds: 800),
-          );
-        } catch (_) {}
-        _emit(
-          AdapterErrorEvent(code: 'engine_move', message: 'Engine error: $e'),
-        );
-        _playRandomFallback();
-      }
     } finally {
       if (_playing &&
           gen == _replyGen &&
           !_chess.game_over &&
           _chess.turn == ch.Color.BLACK) {
-        _playRandomFallback();
+        _playSafeFallback();
       }
       _clearThinking(onlyGen: gen);
       _emitClocks();
+    }
+  }
+
+  List<String> _historyUci() => [
+    for (final m in _chess.getHistory({'verbose': true}))
+      if (m is Map && m['from'] != null && m['to'] != null)
+        '${m['from']}${m['to']}${m['promotion'] ?? ''}',
+  ];
+
+  /// The engine's move, or null when it errors or runs past [limit].
+  Future<String?> _search(
+    String fen,
+    List<String> uciMoves,
+    Duration moveTime,
+    Duration limit,
+  ) async {
+    try {
+      return await _engine
+          .bestMove(
+            fen: fen,
+            uciMoves: uciMoves,
+            difficulty: difficulty,
+            moveTime: moveTime,
+          )
+          .timeout(limit);
+    } catch (_) {
+      // Cancel the wedged search so the next one isn't queued behind it.
+      try {
+        await _engine.cancelSearch().timeout(const Duration(milliseconds: 800));
+      } catch (_) {}
+      return null;
     }
   }
 
@@ -345,19 +379,17 @@ class MockDomAdapter implements ChessPlatformAdapter {
     });
   }
 
-  void _playRandomFallback() {
+  /// Last resort when the engine can't answer: mate if there is one,
+  /// otherwise the move that wins the most material without leaving a
+  /// piece to be taken. Never a blind first-legal-move.
+  void _playSafeFallback() {
     if (!_playing || _chess.turn != ch.Color.BLACK) return;
-    final legal = _chess.moves({'verbose': true});
-    if (legal.isEmpty) {
+    final pick = safestMove(_chess.fen);
+    if (pick == null || !_applyUci(pick)) {
       _finishGame();
       return;
     }
-    final pick = legal.first;
-    if (pick is! Map) {
-      _finishGame();
-      return;
-    }
-    if (!_chess.move(pick)) return;
+    _turnStartedAt = DateTime.now();
     _creditIncrement(movedWhite: false);
     _emitMoves();
     _emitClocks();
@@ -515,4 +547,37 @@ class MockDomAdapter implements ChessPlatformAdapter {
     await _engine.dispose();
     await _controller.close();
   }
+}
+
+/// A sound move without search: mate in one if there is one, otherwise the
+/// best material trade after the reply's best capture. Null when no moves.
+String? safestMove(String fen) {
+  final board = ch.Chess()..load(fen);
+  final white = board.turn == ch.Color.WHITE;
+  String? best;
+  var bestScore = -1 << 30;
+  for (final m in board.moves({'verbose': true})) {
+    if (m is! Map) continue;
+    final uci = '${m['from']}${m['to']}${m['promotion'] ?? ''}';
+    final after = ch.Chess()..load(fen);
+    if (!after.move(m)) continue;
+    if (after.in_checkmate) return uci;
+    final captured = m['captured']?.toString();
+    var score = captured == null ? 0 : BoardScan.value(captured) * 10;
+    if (m['promotion'] != null) score += 80;
+    final scan = BoardScan(after.fen);
+    var risk = 0;
+    for (final sq in scan.loose(white, pawns: true)) {
+      final lost = scan.see(sq, !white);
+      if (lost > risk) risk = lost;
+    }
+    score -= risk * 10;
+    if (after.in_draw) score -= 5;
+    if (after.in_check) score += 1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = uci;
+    }
+  }
+  return best;
 }

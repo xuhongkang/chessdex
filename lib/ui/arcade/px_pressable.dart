@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/theme/app_motion.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/theme/app_motion.dart';
 
 class PxPressState {
   const PxPressState({
@@ -63,6 +63,19 @@ class _PxPressableState extends State<PxPressable> {
 
   FocusNode get _node =>
       widget.focusNode ?? (_ownNode ??= FocusNode(debugLabel: 'PxPressable'));
+
+  /// Keeps keyboard focus when the parent swaps the node in or out (a pick
+  /// moving its focus handle to the newly picked tile).
+  @override
+  void didUpdateWidget(PxPressable old) {
+    super.didUpdateWidget(old);
+    final was = old.focusNode ?? _ownNode;
+    if (was != null && was != _node && was.hasPrimaryFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _node.requestFocus();
+      });
+    }
+  }
 
   @override
   void dispose() {

@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/engine/stockfish_installer.dart';
+import 'package:chessdex/engine/stockfish_installer.dart';
 
 /// One principal variation from a multi-line search.
 class EngineLine {
@@ -36,6 +36,10 @@ abstract class PositionAnalyst {
     Duration time = const Duration(milliseconds: 300),
   });
 
+  /// Requests still waiting in line answer empty instead of searching:
+  /// their position is gone.
+  void cancelPending();
+
   Future<void> dispose();
 
   /// The desktop Stockfish, or null where it can't run (mobile, tests).
@@ -56,6 +60,10 @@ class StockfishAnalyst implements PositionAnalyst {
   Future<void> _queue = Future<void>.value();
   bool _broken = false;
   bool _disposed = false;
+  int _generation = 0;
+
+  @override
+  void cancelPending() => _generation++;
 
   Future<bool> _start() async {
     if (_process != null) return true;
@@ -118,7 +126,9 @@ class StockfishAnalyst implements PositionAnalyst {
     Duration time = const Duration(milliseconds: 300),
   }) {
     final done = Completer<List<EngineLine>>();
+    final generation = _generation;
     _queue = _queue.then((_) async {
+      if (generation != _generation) return done.complete(const []);
       try {
         done.complete(await _analyse(fen, lines, time));
       } catch (e) {

@@ -2,18 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_dialogue.dart';
-import 'package:chessx/coach/coach_director.dart';
-import 'package:chessx/history/game_record.dart';
-import 'package:chessx/practice/opponent_director.dart';
-import 'package:chessx/practice/practice_opponents.dart';
-import 'package:chessx/practice/practice_progress.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/tactics/position_grade.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_dialogue.dart';
+import 'package:chessdex/coach/coach_director.dart';
+import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/practice/opponent_director.dart';
+import 'package:chessdex/practice/practice_opponents.dart';
+import 'package:chessdex/practice/practice_progress.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/tactics/position_grade.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
 
 import '../support/fake_session.dart';
 
@@ -72,9 +72,7 @@ void main() {
         lessThanOrEqualTo(270),
         reason: o.name,
       );
-      if (o.difficulty.usesUciElo) {
-        expect(o.rating, greaterThanOrEqualTo(1320), reason: o.name);
-      }
+      expect(o.elo, o.rating, reason: o.name);
     }
   });
 

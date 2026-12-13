@@ -1,4 +1,4 @@
-package com.chessx.chessx
+package com.chessdex.chessdex
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -2,15 +2,16 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
 
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/feedback/music_system.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/update_dialog.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_keys.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/feedback/music_system.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/update_dialog.dart';
 
 /// Screen chrome: ink stage with a cached dither + scanline backdrop.
 class PxScaffold extends StatelessWidget {
@@ -20,6 +21,8 @@ class PxScaffold extends StatelessWidget {
     this.top,
     this.showMute = true,
     this.corner,
+    this.keyboard = true,
+    this.onBack,
   });
 
   final Widget child;
@@ -31,8 +34,25 @@ class PxScaffold extends StatelessWidget {
   /// Extra key shown left of the mute button (e.g. settings).
   final Widget? corner;
 
+  /// Wrap the screen in [PxKeyScope] (off where a screen reads keys itself).
+  final bool keyboard;
+
+  /// What Esc does; defaults to the [PxTopBar]'s back key.
+  final VoidCallback? onBack;
+
   @override
   Widget build(BuildContext context) {
+    final back =
+        onBack ??
+        switch (top) {
+          final PxTopBar bar => bar.onBack,
+          _ => null,
+        };
+    final screen = _screen();
+    return keyboard ? PxKeyScope(onBack: back, child: screen) : screen;
+  }
+
+  Widget _screen() {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Stack(
@@ -115,7 +135,7 @@ class _BackdropPainter extends CustomPainter {
   bool shouldRepaint(covariant _BackdropPainter oldDelegate) => false;
 }
 
-/// Checks GitHub Releases for a newer ChessX build.
+/// Checks GitHub Releases for a newer ChessDex build.
 class PxUpdateButton extends StatefulWidget {
   const PxUpdateButton({super.key});
 
@@ -168,7 +188,7 @@ class PxMuteButton extends StatelessWidget {
         final on = settings.sfxEnabled;
         return PxIconButton(
           icon: on ? PxIcons.soundOn : PxIcons.soundOff,
-          tooltip: on ? 'Sound on (M)' : 'Sound off (M)',
+          tooltip: on ? 'Sound on (V)' : 'Sound off (V)',
           onPressed: settings.toggleMute,
         );
       },
@@ -216,7 +236,7 @@ class _PxMusicButtonState extends State<PxMusicButton> {
               child: PxIconButton(
                 key: const ValueKey('music-toggle'),
                 icon: on ? PxIcons.musicOn : PxIcons.musicOff,
-                tooltip: playing ? null : 'Music off (N)',
+                tooltip: playing ? null : 'Music off (M)',
                 onPressed: settings.toggleMusic,
               ),
             ),
@@ -416,7 +436,7 @@ class PxTopBar extends StatelessWidget {
           if (onBack != null) ...[
             PxIconButton(
               icon: PxIcons.back,
-              tooltip: 'Back',
+              tooltip: 'Back (Esc)',
               onPressed: onBack,
             ),
             const SizedBox(width: 12),
@@ -436,30 +456,45 @@ class PxTopBar extends StatelessWidget {
   }
 }
 
-/// Big title logo: chunky display type with a hard 2-step drop.
+/// Big title logo: chunky display type with a hard 2-step drop. [tail]
+/// is set in a second colour so the two halves of a name read apart.
 class PxLogo extends StatelessWidget {
-  const PxLogo({super.key, required this.text, this.size = 48});
+  const PxLogo({super.key, required this.text, this.tail, this.size = 48});
 
   final String text;
+  final String? tail;
   final double size;
+
+  TextStyle _style(Color face, Color edge) {
+    final step = size / 8;
+    return AppType.display(
+      size: size,
+      color: face,
+      height: 1,
+      shadows: [
+        Shadow(color: edge, offset: Offset(step / 2, step / 2)),
+        Shadow(color: PixelPalette.plum, offset: Offset(step, step)),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final step = size / 8;
-    return Text(
-      text,
-      style: AppType.display(
-        size: size,
-        color: AppColors.accent,
-        height: 1,
-        shadows: [
-          Shadow(
-            color: AppColors.accentHot,
-            offset: Offset(step / 2, step / 2),
-          ),
-          Shadow(color: PixelPalette.plum, offset: Offset(step, step)),
+    final logo = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: text),
+          if (tail != null)
+            TextSpan(
+              text: tail,
+              style: _style(AppColors.accentHot, PixelPalette.red),
+            ),
         ],
       ),
+      maxLines: 1,
+      softWrap: false,
+      style: _style(AppColors.accent, AppColors.accentHot),
     );
+    return FittedBox(fit: BoxFit.scaleDown, child: logo);
   }
 }

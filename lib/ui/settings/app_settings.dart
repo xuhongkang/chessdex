@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'package:chessx/ui/feedback/feedback_settings.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/feedback/feedback_settings.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
 
 /// Player preferences that change presentation only (never game rules).
 /// Sound levels live in [FeedbackSettings]; this persists them together.
@@ -27,6 +27,9 @@ class AppSettings extends ChangeNotifier {
 
   /// Grade coins (!!, ?, …) and tactic call-outs (FORK!, PIN!) on the board.
   bool moveGrades = true;
+
+  /// Small blue markers on the squares the active objectives point at.
+  bool objectiveMarks = true;
 
   /// Accuracy letter next to the material bar.
   bool positionGrade = true;
@@ -55,6 +58,7 @@ class AppSettings extends ChangeNotifier {
     bool? boardEffects,
     bool? confirmActions,
     bool? moveGrades,
+    bool? objectiveMarks,
     bool? positionGrade,
     bool? liveAccuracyOnline,
     String? coach,
@@ -67,6 +71,7 @@ class AppSettings extends ChangeNotifier {
     this.boardEffects = boardEffects ?? this.boardEffects;
     this.confirmActions = confirmActions ?? this.confirmActions;
     this.moveGrades = moveGrades ?? this.moveGrades;
+    this.objectiveMarks = objectiveMarks ?? this.objectiveMarks;
     this.positionGrade = positionGrade ?? this.positionGrade;
     this.liveAccuracyOnline = liveAccuracyOnline ?? this.liveAccuracyOnline;
     this.coach = coach ?? this.coach;
@@ -88,6 +93,7 @@ class AppSettings extends ChangeNotifier {
         boardEffects = m['boardEffects'] as bool? ?? boardEffects;
         confirmActions = m['confirmActions'] as bool? ?? confirmActions;
         moveGrades = m['moveGrades'] as bool? ?? moveGrades;
+        objectiveMarks = m['objectiveMarks'] as bool? ?? objectiveMarks;
         positionGrade = m['positionGrade'] as bool? ?? positionGrade;
         liveAccuracyOnline =
             m['liveAccuracyOnline'] as bool? ?? liveAccuracyOnline;
@@ -125,6 +131,7 @@ class AppSettings extends ChangeNotifier {
           'boardEffects': boardEffects,
           'confirmActions': confirmActions,
           'moveGrades': moveGrades,
+          'objectiveMarks': objectiveMarks,
           'positionGrade': positionGrade,
           'liveAccuracyOnline': liveAccuracyOnline,
           'coach': coach,
@@ -147,6 +154,6 @@ class AppSettings extends ChangeNotifier {
 
   Future<File> _file() async {
     final dir = await getApplicationSupportDirectory();
-    return File(p.join(dir.path, 'chessx', _fileName));
+    return File(p.join(dir.path, 'chessdex', _fileName));
   }
 }

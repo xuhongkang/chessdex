@@ -2,14 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:chessx/ui/arcade/px_transitions.dart';
-import 'package:chessx/ui/screens/database_screen.dart';
-import 'package:chessx/ui/screens/game_screen.dart';
-import 'package:chessx/ui/screens/home_screen.dart';
-import 'package:chessx/ui/screens/lobby_screen.dart';
-import 'package:chessx/ui/screens/playback_screen.dart';
-import 'package:chessx/ui/screens/shell_screen.dart';
-import 'package:chessx/ui/screens/sign_in_screen.dart';
+import 'package:chessdex/ui/arcade/px_transitions.dart';
+import 'package:chessdex/ui/screens/database_screen.dart';
+import 'package:chessdex/ui/screens/game_screen.dart';
+import 'package:chessdex/ui/screens/home_screen.dart';
+import 'package:chessdex/ui/screens/lobby_screen.dart';
+import 'package:chessdex/ui/screens/playback_screen.dart';
+import 'package:chessdex/ui/screens/shell_screen.dart';
+import 'package:chessdex/ui/screens/sign_in_screen.dart';
 
 final _rootKey = GlobalKey<NavigatorState>();
 

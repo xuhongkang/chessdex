@@ -1,15 +1,20 @@
 import 'dart:convert';
 
+import 'package:chess/chess.dart' as ch;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-import 'package:chessx/objectives/models.dart';
+import 'package:chessdex/objectives/models.dart';
 
 /// Bump when [assets/openings/eco.json] or tags overlay changes so installs re-seed.
 const int kOpeningsAssetVersion = 3;
+
+/// What a book card stands for: a sound book move, a well-known trap move
+/// (a mistake to study, not play), or the reply that punishes one.
+enum BookRole { book, trap, punish }
 
 class OpeningCard {
   const OpeningCard({
@@ -21,6 +26,8 @@ class OpeningCard {
     this.trap,
     this.path = '',
     this.starred = false,
+    this.role = BookRole.book,
+    this.share = 0,
   });
 
   final String eco;
@@ -33,8 +40,35 @@ class OpeningCard {
   /// Space-joined UCI path of the position after this move (star key).
   final String path;
   final bool starred;
+  final BookRole role;
 
-  bool get isTrap => trap != null;
+  /// Masters' share of this move from the position, in tenths of a percent.
+  final int share;
+
+  /// Flagged by a trap: a risky book line or a trap move itself.
+  bool get isTrap => trap != null && role != BookRole.punish;
+
+  /// The move that falls into a known trap.
+  bool get isMistake => role == BookRole.trap;
+
+  /// The move that springs the trap ("caught ya").
+  bool get isPunish => role == BookRole.punish;
+
+  /// Counts as opening theory (trap moves don't).
+  bool get isBook => role != BookRole.trap;
+
+  OpeningCard as(BookRole role, OpeningTrap trap) => OpeningCard(
+    eco: eco,
+    name: name,
+    moveSan: moveSan,
+    uci: uci,
+    tags: tags,
+    trap: trap,
+    path: path,
+    starred: starred,
+    role: role,
+    share: share,
+  );
 }
 
 class OpeningLine {
@@ -53,6 +87,22 @@ class OpeningLine {
   final List<String> uci;
   final List<OpeningTag> tags;
   final OpeningTrap? trap;
+}
+
+class _TreeMove {
+  const _TreeMove(this.uci, this.san, this.share);
+  final String uci;
+  final String san;
+  final int share;
+}
+
+class _TreeTrap {
+  const _TreeTrap({required this.trap, required this.san, required this.mined});
+  final OpeningTrap trap;
+  final String san;
+
+  /// Found by the poisoned-capture search rather than a known trap name.
+  final bool mined;
 }
 
 class _OverlayEntry {
@@ -75,6 +125,17 @@ class OpeningRepository {
 
   /// UCI path ("e2e4 e7e5 …") → overlay metadata.
   Map<String, _OverlayEntry> _overlay = {};
+
+  /// Position key → sound moves masters play there (book_tree.json).
+  Map<String, List<_TreeMove>> _tree = {};
+
+  /// Position key → trap move → the trap it falls into.
+  Map<String, Map<String, _TreeTrap>> _trapMoves = {};
+
+  /// Position key → punishing reply → the trap it springs.
+  Map<String, Map<String, _TreeTrap>> _punishMoves = {};
+
+  final Map<String, String?> _keys = {};
 
   /// UCI path → generated plan tags for every book position.
   Map<String, PlanInfo> _plans = {};
@@ -101,9 +162,10 @@ class OpeningRepository {
   Future<void> init() async {
     await _loadOverlay();
     await loadPlans();
+    await _loadTree();
 
-    final dir = await getApplicationDocumentsDirectory();
-    final dbPath = p.join(dir.path, 'chessx_openings.db');
+    final dir = await getApplicationSupportDirectory();
+    final dbPath = p.join(dir.path, 'chessdex_openings.db');
     _db = await openDatabase(
       dbPath,
       version: 3,
@@ -256,7 +318,15 @@ class OpeningRepository {
   List<OpeningTag> tagsFor(List<String> uci) =>
       {...?planFor(uci)?.tags, ...?_resolveOverlay(uci)?.tags}.toList();
 
-  OpeningTrap? trapFor(List<String> uci) => _resolveOverlay(uci)?.trap;
+  OpeningTrap? trapFor(List<String> uci) =>
+      _resolveOverlay(uci)?.trap ?? _fellInto(uci)?.trap;
+
+  /// The tree trap whose trap move was the last move of [uci].
+  _TreeTrap? _fellInto(List<String> uci) {
+    if (uci.isEmpty) return null;
+    final key = positionKey(uci.sublist(0, uci.length - 1));
+    return key == null ? null : _trapMoves[key]?[uci.last];
+  }
 
   /// Trap on a continuation one ply deeper than [uci], if any.
   OpeningTrap? trapAmongNext(List<String> uci) {
@@ -273,7 +343,78 @@ class OpeningRepository {
       final trap = line.trap ?? _resolveOverlay(line.uci)?.trap;
       if (trap != null) return trap;
     }
+    final key = positionKey(uci);
+    for (final t in _trapMoves[key]?.values ?? const <_TreeTrap>[]) {
+      if (!t.mined) return t.trap;
+    }
     return null;
+  }
+
+  /// Board key for the position after [uci]: placement, side to move and
+  /// castling, so transpositions share their book moves.
+  String? positionKey(List<String> uci) {
+    final path = uci.join(' ');
+    if (_keys.containsKey(path)) return _keys[path];
+    if (_keys.length > 4096) _keys.clear();
+    return _keys[path] = _keyOf(uci);
+  }
+
+  static String? _keyOf(List<String> uci) {
+    final board = ch.Chess();
+    for (final u in uci) {
+      if (u.length < 4) return null;
+      final ok = board.move({
+        'from': u.substring(0, 2),
+        'to': u.substring(2, 4),
+        if (u.length > 4) 'promotion': u[4],
+      });
+      if (!ok) return null;
+    }
+    return board.fen.split(' ').take(3).join(' ');
+  }
+
+  Future<void> _loadTree() async {
+    try {
+      final raw = await rootBundle.loadString('assets/openings/book_tree.json');
+      final body = jsonDecode(raw) as Map<String, dynamic>;
+      _tree = {
+        for (final e in (body['moves'] as Map<String, dynamic>).entries)
+          e.key: [
+            for (final m in e.value as List<dynamic>)
+              _TreeMove(m[0] as String, m[1] as String, (m[2] as num).toInt()),
+          ],
+      };
+      final traps = <String, Map<String, _TreeTrap>>{};
+      final punish = <String, Map<String, _TreeTrap>>{};
+      for (final t in body['traps'] as List<dynamic>) {
+        final map = t as Map<String, dynamic>;
+        final trap = OpeningTrap(
+          forSide: map['victim'] as String,
+          rationale: map['rationale'] as String,
+          severity: TrapSeverity.avoid,
+          name: map['name'] as String,
+        );
+        final mined = map['mined'] == true;
+        final at = map['trap'] as List<dynamic>;
+        final reply = map['punish'] as List<dynamic>;
+        (traps[at[0] as String] ??= {})[at[1] as String] = _TreeTrap(
+          trap: trap,
+          san: at[2] as String,
+          mined: mined,
+        );
+        (punish[reply[0] as String] ??= {})[reply[1] as String] = _TreeTrap(
+          trap: trap,
+          san: reply[2] as String,
+          mined: mined,
+        );
+      }
+      _trapMoves = traps;
+      _punishMoves = punish;
+    } catch (_) {
+      _tree = {};
+      _trapMoves = {};
+      _punishMoves = {};
+    }
   }
 
   /// Loads book, overlay and plans straight from the bundled JSON, without
@@ -282,6 +423,7 @@ class OpeningRepository {
   Future<void> initFromAssets() async {
     await _loadOverlay();
     await loadPlans();
+    await _loadTree();
     await _loadPopularity();
     final raw = await rootBundle.loadString('assets/openings/eco.json');
     _lines =
@@ -361,16 +503,25 @@ class OpeningRepository {
     _indexWeights();
   }
 
-  /// Returns next-move cards that continue recognized opening-book lines.
-  /// Book continuations, most popular first; [starred] paths jump the queue.
+  /// Next-move cards: sound moves masters play here plus named book lines,
+  /// most popular first ([starred] paths jump the queue). A reply that
+  /// punishes a known trap leads; trap moves themselves come last.
+  ///
+  /// Where the masters tree covers the position, named lines it doesn't
+  /// list are rare or unsound and drop out (unless flagged as a trap or
+  /// starred).
   List<OpeningCard> nextMoves(
     List<String> currentUci, {
     Set<String> starred = const {},
   }) {
     final depth = currentUci.length;
     final position = currentUci.join(' ');
-    final seen = <String>{};
-    final cards = <OpeningCard>[];
+    final key = positionKey(currentUci);
+    final tree = key == null ? null : _tree[key];
+    final shares = {
+      for (final m in tree ?? const <_TreeMove>[]) m.uci: m.share,
+    };
+    final byUci = <String, OpeningCard>{};
 
     for (final line in _lines) {
       if (line.uci.length <= depth) continue;
@@ -383,36 +534,83 @@ class OpeningRepository {
       }
       if (!matches) continue;
       final nextUci = line.uci[depth];
-      if (!seen.add(nextUci)) continue;
-      final nextSan = depth < line.moves.length ? line.moves[depth] : nextUci;
+      if (byUci.containsKey(nextUci)) continue;
       final path = [...currentUci, nextUci];
-      final key = path.join(' ');
+      final pathKey = path.join(' ');
       final overlay = _resolveOverlay(path);
-      cards.add(
-        OpeningCard(
-          eco: line.eco,
-          name: line.name,
-          moveSan: nextSan,
-          uci: nextUci,
-          tags: overlay?.tags ?? line.tags,
-          trap:
-              overlay?.trap ??
-              (line.uci.length == path.length ? line.trap : null),
-          path: key,
-          starred: starred.contains(key),
-        ),
+      final trap =
+          overlay?.trap ?? (line.uci.length == path.length ? line.trap : null);
+      if (tree != null &&
+          !shares.containsKey(nextUci) &&
+          trap == null &&
+          !starred.contains(pathKey)) {
+        continue;
+      }
+      byUci[nextUci] = OpeningCard(
+        eco: line.eco,
+        name: line.name,
+        moveSan: depth < line.moves.length ? line.moves[depth] : nextUci,
+        uci: nextUci,
+        tags: overlay?.tags ?? line.tags,
+        trap: trap,
+        path: pathKey,
+        starred: starred.contains(pathKey),
+        share: shares[nextUci] ?? 0,
       );
     }
-    int rank(OpeningCard a, OpeningCard b) {
-      if (a.starred != b.starred) return a.starred ? -1 : 1;
-      final (pa, da) = _popularity(position, a.uci);
-      final (pb, db) = _popularity(position, b.uci);
-      if (pa != pb) return pb.compareTo(pa);
-      return db.compareTo(da);
+
+    for (final m in tree ?? const <_TreeMove>[]) {
+      if (byUci.containsKey(m.uci)) continue;
+      byUci[m.uci] = _treeCard(currentUci, m.uci, m.san, starred, m.share);
+    }
+    for (final e in (_punishMoves[key] ?? const {}).entries) {
+      final card =
+          byUci[e.key] ?? _treeCard(currentUci, e.key, e.value.san, starred, 0);
+      byUci[e.key] = card.as(BookRole.punish, e.value.trap);
+    }
+    for (final e in (_trapMoves[key] ?? const {}).entries) {
+      final card =
+          byUci[e.key] ?? _treeCard(currentUci, e.key, e.value.san, starred, 0);
+      byUci[e.key] = card.as(BookRole.trap, e.value.trap);
     }
 
-    cards.sort(rank);
-    return cards;
+    int rank(OpeningCard a, OpeningCard b) {
+      if (a.role != b.role) {
+        if (a.isPunish || b.isMistake) return -1;
+        if (b.isPunish || a.isMistake) return 1;
+      }
+      if (a.starred != b.starred) return a.starred ? -1 : 1;
+      final pa = _popularity(position, a);
+      final pb = _popularity(position, b);
+      for (var i = 0; i < pa.length; i++) {
+        if (pa[i] != pb[i]) return pb[i].compareTo(pa[i]);
+      }
+      return 0;
+    }
+
+    return byUci.values.toList()..sort(rank);
+  }
+
+  OpeningCard _treeCard(
+    List<String> currentUci,
+    String uci,
+    String san,
+    Set<String> starred,
+    int share,
+  ) {
+    final path = [...currentUci, uci];
+    final pathKey = path.join(' ');
+    final named = deepestLine(path);
+    return OpeningCard(
+      eco: named?.eco ?? '',
+      name: named?.name ?? '',
+      moveSan: san,
+      uci: uci,
+      tags: _resolveOverlay(path)?.tags ?? const [],
+      path: pathKey,
+      starred: starred.contains(pathKey),
+      share: share,
+    );
   }
 
   Future<void> _loadPopularity() async {
@@ -445,10 +643,14 @@ class OpeningRepository {
   }
 
   /// Sort key for a book move from [position]: curated share first, then
-  /// the amount of theory under it.
-  (int, int) _popularity(String position, String move) {
-    final path = position.isEmpty ? move : '$position $move';
-    return (_prior[position]?[move] ?? 0, _depthWeight[path] ?? 0);
+  /// how often masters play it, then the amount of theory under it.
+  List<int> _popularity(String position, OpeningCard card) {
+    final path = position.isEmpty ? card.uci : '$position ${card.uci}';
+    return [
+      _prior[position]?[card.uci] ?? 0,
+      card.share,
+      _depthWeight[path] ?? 0,
+    ];
   }
 
   /// Deepest named book position the game passed through.

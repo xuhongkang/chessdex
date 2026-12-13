@@ -32,10 +32,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>ChessX shared game</string>
+			<string>ChessDex shared game</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>chessx</string>
+				<string>chessdex</string>
 			</array>
 		</dict>
 	</array>

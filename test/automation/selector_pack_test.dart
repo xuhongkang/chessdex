@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/automation/selectors/selector_pack.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
 
 void main() {
   test('SelectorPack parses lichess fixture JSON', () {

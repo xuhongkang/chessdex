@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ChessX — Pixel chess arcade</title>
+  <title>ChessDex — Pixel chess arcade</title>
   <meta name="description" content="Train objectives with coaches and quick checks, play real people on Lichess and Chess.com, and study openings — on a bespoke pixel board." />
   <link rel="icon" href="assets/icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -97,8 +97,8 @@
       gap: 1.25rem;
     }
     .brand-row img {
-      width: clamp(88px, 14vw, 120px);
-      height: clamp(88px, 14vw, 120px);
+      width: clamp(64px, 14vw, 120px);
+      height: clamp(64px, 14vw, 120px);
       image-rendering: pixelated;
       border: 4px solid var(--steel);
       box-shadow: 6px 6px 0 var(--plum);
@@ -106,9 +106,12 @@
     }
     h1 {
       margin: 0;
-      font-size: clamp(2.4rem, 9vw, 4.6rem);
+      font-size: clamp(1.4rem, 7.5vw, 4.6rem);
       color: var(--coin);
       text-shadow: 5px 5px 0 var(--plum);
+    }
+    h1 .dex {
+      color: var(--orange);
     }
     .eyebrow {
       margin: 0;
@@ -392,28 +395,28 @@
     <header class="hero">
       <p class="eyebrow pixel">PIXEL CHESS ARCADE</p>
       <div class="brand-row">
-        <img src="assets/icon.png" alt="ChessX icon" width="120" height="120" />
-        <h1 class="pixel">CHESSX</h1>
+        <img src="assets/icon.png" alt="ChessDex icon" width="120" height="120" />
+        <h1 class="pixel">Chess<span class="dex">Dex</span></h1>
       </div>
       <p class="tag">
         Train with coaches. Play real people on Lichess and Chess.com.
         Study openings on a board that is yours — not a site embed.
       </p>
       <div class="cta">
-        <a class="btn primary" id="download-primary" href="https://github.com/xuhongkang/chessx/releases/latest">
+        <a class="btn primary" id="download-primary" href="https://github.com/xuhongkang/ChessDex/releases/latest">
           Install now
         </a>
         <a class="btn" href="#features">See what it does</a>
-        <a class="btn ghost" href="https://github.com/xuhongkang/chessx">GitHub</a>
+        <a class="btn ghost" href="https://github.com/xuhongkang/ChessDex">GitHub</a>
       </div>
       <p class="meta" id="release-meta">Latest release on GitHub</p>
     </header>
 
     <section id="features">
-      <p class="section-kicker pixel">WHY CHESSX</p>
+      <p class="section-kicker pixel">WHY ChessDex</p>
       <h2 class="pixel">BUILT TO TEACH</h2>
       <p class="lede">
-        ChessX wraps online chess in a training layer — objectives and their tasks,
+        ChessDex wraps online chess in a training layer — objectives and their tasks,
         quick checks, coaches and an opening book — so you learn while you play
         real games.
       </p>
@@ -433,7 +436,7 @@
             every few moves (open or closed? where is their play coming from?)
             picks the branch, and live tasks follow from the board: outposts,
             bad bishops, entry squares, pawn breaks. You are still playing chess
-            — ChessX adds structure so you think in plans instead of drifting.
+            — ChessDex adds structure so you think in plans instead of drifting.
           </p>
           <p>
             Coach dialogue talks <em>to you</em> about the position:
@@ -445,16 +448,16 @@
           <div class="note">
             <strong>Learning first:</strong> coaching is a study layer for
             <em>you</em>. Online games still happen on Lichess / Chess.com under
-            their rules, and ChessX is built to support them as a place to learn.
+            their rules, and ChessDex is built to support them as a place to learn.
           </div>
         </div>
         <div class="media shot-stack pair">
           <figure>
-            <img src="screens/quickcheck_desktop.png" alt="A one-click open-or-closed quick check in ChessX" />
+            <img src="screens/quickcheck_desktop.png" alt="A one-click open-or-closed quick check in ChessDex" />
             <figcaption>Quick checks steer each objective mid-game</figcaption>
           </figure>
           <figure>
-            <img src="screens/game_desktop.png" alt="Objectives and live tasks during a ChessX practice game" />
+            <img src="screens/game_desktop.png" alt="Objectives and live tasks during a ChessDex practice game" />
             <figcaption>Objectives, live tasks and the coach on the board</figcaption>
           </figure>
         </div>
@@ -469,14 +472,14 @@
             <span class="pill">Your board</span>
           </div>
           <p>
-            Practice partners are useful. Real opponents teach more. ChessX signs
+            Practice partners are useful. Real opponents teach more. ChessDex signs
             you into Lichess or Chess.com through a secured local WebView flow,
             then mirrors the live game onto the pixel board — clocks, seeks,
             and moves included.
           </p>
           <p>
             Credentials stay on your machine (OS keychain / secure storage).
-            ChessX does not ship your login to a ChessX server. The site you
+            ChessDex does not ship your login to a ChessDex server. The site you
             already trust runs inside the app, and the pixel board stays in step
             with it — your login goes to that site and nowhere else.
           </p>
@@ -484,16 +487,16 @@
             <strong>How online works:</strong> local encrypted credential storage,
             sign-in inside an embedded browser, a bridge that keeps the board in
             step with the site. No
-            ChessX cloud account required for play.
+            ChessDex cloud account required for play.
           </div>
         </div>
         <div class="media shot-stack">
           <figure>
-            <img src="screens/lobby_desktop.png" alt="ChessX lobby for online matchmaking" />
+            <img src="screens/lobby_desktop.png" alt="ChessDex lobby for online matchmaking" />
             <figcaption>Lobby, ratings, and seek — then a real opponent</figcaption>
           </figure>
           <figure>
-            <img src="screens/home_desktop.png" alt="ChessX title screen" />
+            <img src="screens/home_desktop.png" alt="ChessDex title screen" />
             <figcaption>Pick platform, then play on your board</figcaption>
           </figure>
         </div>
@@ -523,7 +526,7 @@
         </div>
         <div class="media">
           <figure>
-            <img src="screens/database_openings_desktop.png" alt="ChessX openings database with book moves" />
+            <img src="screens/database_openings_desktop.png" alt="ChessDex openings database with book moves" />
             <figcaption>Openings database — lines, tags, and book moves</figcaption>
           </figure>
         </div>
@@ -534,7 +537,7 @@
       <p class="section-kicker pixel">GET THE APP</p>
       <h2 class="pixel">INSTALL</h2>
       <p class="lede">
-        Choose your platform. ChessX is an independent open project with no
+        Choose your platform. ChessDex is an independent open project with no
         paid store listing or vendor signing budget — your OS will warn once
         on first launch. That is expected for unsigned builds, not a sign of
         malware. Credentials stay local.
@@ -553,7 +556,7 @@
             <div class="name">macOS</div>
             <div class="hint">Apple Silicon &amp; Intel · disk image (.dmg)</div>
           </div>
-          <a class="btn primary small" data-suffix="-macos.dmg" href="https://github.com/xuhongkang/chessx/releases/latest">Download DMG</a>
+          <a class="btn primary small" data-suffix="-macos.dmg" href="https://github.com/xuhongkang/ChessDex/releases/latest">Download DMG</a>
         </div>
         <div class="steps">
           <div class="step">
@@ -564,8 +567,8 @@
           </div>
           <div class="step">
             <div>
-              <strong>Drag ChessX into Applications</strong>
-              <span>Open the DMG. Drag the ChessX icon onto the Applications folder shortcut, then eject the disk image.</span>
+              <strong>Drag ChessDex into Applications</strong>
+              <span>Open the DMG. Drag the ChessDex icon onto the Applications folder shortcut, then eject the disk image.</span>
             </div>
           </div>
           <div class="step">
@@ -574,7 +577,7 @@
               <span>
                 macOS will block an unsigned app the first time. Open
                 <strong>System Settings → Privacy &amp; Security</strong>, scroll to
-                the message about ChessX, and choose <strong>Open Anyway</strong>
+                the message about ChessDex, and choose <strong>Open Anyway</strong>
                 (confirm again if asked). You can also right-click the app in
                 Finder → <strong>Open</strong>.
               </span>
@@ -585,16 +588,16 @@
               <strong>Trust once, then play</strong>
               <span>
                 The warning appears because this is an independent project without
-                a paid vendor signing setup — not because ChessX installs malware.
+                a paid vendor signing setup — not because ChessDex installs malware.
                 After you allow it once, normal launches work. Logins are stored
-                only in your Mac’s secure storage and are not sent to any ChessX server.
+                only in your Mac’s secure storage and are not sent to any ChessDex server.
               </span>
             </div>
           </div>
         </div>
         <p class="disclaimer">
           <strong>Optional terminal clear:</strong>
-          <code>xattr -dr com.apple.quarantine /Applications/ChessX.app</code>
+          <code>xattr -dr com.apple.quarantine /Applications/ChessDex.app</code>
           removes the quarantine flag if Finder still refuses to open the app.
         </p>
       </div>
@@ -605,7 +608,7 @@
             <div class="name">Windows</div>
             <div class="hint">x64 · zip of the app folder · WebView2</div>
           </div>
-          <a class="btn primary small" data-suffix="-windows-x64.zip" href="https://github.com/xuhongkang/chessx/releases/latest">Download ZIP</a>
+          <a class="btn primary small" data-suffix="-windows-x64.zip" href="https://github.com/xuhongkang/ChessDex/releases/latest">Download ZIP</a>
         </div>
         <div class="steps">
           <div class="step">
@@ -616,8 +619,8 @@
           </div>
           <div class="step">
             <div>
-              <strong>Run chessx.exe</strong>
-              <span>Open the extracted folder and launch <code>chessx.exe</code>. Windows 11 / recent Windows 10 already include WebView2; install the WebView2 runtime if prompted.</span>
+              <strong>Run chessdex.exe</strong>
+              <span>Open the extracted folder and launch <code>chessdex.exe</code>. Windows 11 / recent Windows 10 already include WebView2; install the WebView2 runtime if prompted.</span>
             </div>
           </div>
           <div class="step">
@@ -635,7 +638,7 @@
               <strong>Local and private</strong>
               <span>
                 Same story as macOS: unsigned ≠ unsafe here. Credentials stay in
-                local secure storage on your PC. ChessX does not phone home with
+                local secure storage on your PC. ChessDex does not phone home with
                 your Lichess or Chess.com password.
               </span>
             </div>
@@ -649,7 +652,7 @@
             <div class="name">Linux</div>
             <div class="hint">x64 · beta · needs WPE WebKit</div>
           </div>
-          <a class="btn primary small" data-suffix="-linux-x64.tar.gz" href="https://github.com/xuhongkang/chessx/releases/latest">Download TAR</a>
+          <a class="btn primary small" data-suffix="-linux-x64.tar.gz" href="https://github.com/xuhongkang/ChessDex/releases/latest">Download TAR</a>
         </div>
         <div class="steps">
           <div class="step">
@@ -667,7 +670,7 @@
           <div class="step">
             <div>
               <strong>Extract and run</strong>
-              <span>Unpack the <code>.tar.gz</code>, then run <code>bundle/chessx</code> from the extracted tree.</span>
+              <span>Unpack the <code>.tar.gz</code>, then run <code>bundle/chessdex</code> from the extracted tree.</span>
             </div>
           </div>
           <div class="step">
@@ -689,7 +692,7 @@
             <div class="name">Android</div>
             <div class="hint">arm64 APK · sideload</div>
           </div>
-          <a class="btn primary small" data-suffix="-android-arm64.apk" href="https://github.com/xuhongkang/chessx/releases/latest">Download APK</a>
+          <a class="btn primary small" data-suffix="-android-arm64.apk" href="https://github.com/xuhongkang/ChessDex/releases/latest">Download APK</a>
         </div>
         <div class="steps">
           <div class="step">
@@ -722,8 +725,8 @@
     </section>
 
     <footer>
-      ChessX is open source (GPL-3.0) on
-      <a href="https://github.com/xuhongkang/chessx">GitHub</a>.
+      ChessDex is open source (GPL-3.0) on
+      <a href="https://github.com/xuhongkang/ChessDex">GitHub</a>.
       Downloads are GitHub Release assets. Screenshots are from the live app.
       Online games follow the Lichess and Chess.com terms of service.
     </footer>

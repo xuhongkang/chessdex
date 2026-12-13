@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/history/game_record.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/history/game_record.dart';
 
 /// Pre-written lines for watching each famous game with each coach, shipped
 /// in [asset] (see `test/manual/famous_dialogue_gen_test.dart`).

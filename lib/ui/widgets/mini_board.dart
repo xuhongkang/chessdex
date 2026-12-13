@@ -2,14 +2,14 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/board/board_arrow.dart';
-import 'package:chessx/board/board_painters.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/move_marks.dart';
+import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/board/board_painters.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/move_marks.dart';
 
 /// Read-only board for browsing positions (database, previews).
 ///

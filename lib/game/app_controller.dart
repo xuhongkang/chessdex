@@ -2,15 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import 'package:chessx/automation/adapters/chesscom_dom_adapter.dart';
-import 'package:chessx/automation/adapters/lichess_dom_adapter.dart';
-import 'package:chessx/automation/adapters/mock_dom_adapter.dart';
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/bridge/webview_bridge.dart';
-import 'package:chessx/game/credential_store.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/objectives/objectives_store.dart';
-import 'package:chessx/openings/opening_repository.dart';
+import 'package:chessdex/automation/adapters/chesscom_dom_adapter.dart';
+import 'package:chessdex/automation/adapters/lichess_dom_adapter.dart';
+import 'package:chessdex/automation/adapters/mock_dom_adapter.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/bridge/webview_bridge.dart';
+import 'package:chessdex/game/credential_store.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/objectives/objectives_store.dart';
+import 'package:chessdex/openings/opening_repository.dart';
 
 final webViewBridgeProvider = ChangeNotifierProvider<WebViewBridge>((ref) {
   return WebViewBridge();

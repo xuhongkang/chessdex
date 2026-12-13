@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/bridge/webview_bridge.dart';
-import 'package:chessx/automation/selectors/selector_pack.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/bridge/webview_bridge.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
 
 /// Shared DOM-automation adapter backed by [WebViewBridge] + selector packs.
 abstract class DomAdapterBase implements ChessPlatformAdapter {
@@ -137,7 +137,7 @@ abstract class DomAdapterBase implements ChessPlatformAdapter {
     var lastStatus = 'missing';
 
     Future<bool> loggedIn() async =>
-        await bridge.eval('window.chessx && window.chessx.isLoggedIn();') ==
+        await bridge.eval('window.chessdex && window.chessdex.isLoggedIn();') ==
         true;
 
     while (DateTime.now().difference(started) < loginPatience) {
@@ -171,7 +171,7 @@ abstract class DomAdapterBase implements ChessPlatformAdapter {
       } else if (lastStatus == 'missing' &&
           waited > const Duration(seconds: 15)) {
         bridge.showSite(
-          "Couldn't find $site's sign-in form. Sign in here and ChessX picks "
+          "Couldn't find $site's sign-in form. Sign in here and ChessDex picks "
           'up the session.',
         );
       } else if (filledAt != null &&
@@ -231,7 +231,7 @@ abstract class DomAdapterBase implements ChessPlatformAdapter {
       await bridge.setSelectors(pack.selectors);
       final profile = profileFromRaw(
         await bridge.evalAsync(
-          'return window.chessx ? await window.chessx.fetchProfile() : null;',
+          'return window.chessdex ? await window.chessdex.fetchProfile() : null;',
         ),
       );
       if (profile != null) return profile;
@@ -240,7 +240,7 @@ abstract class DomAdapterBase implements ChessPlatformAdapter {
     }
     try {
       final scraped = profileFromRaw(
-        await bridge.eval('window.chessx && window.chessx.readProfile();'),
+        await bridge.eval('window.chessdex && window.chessdex.readProfile();'),
       );
       if (scraped != null) return scraped;
     } catch (e) {

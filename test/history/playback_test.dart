@@ -2,14 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/history/famous_games.dart';
-import 'package:chessx/history/game_history.dart';
-import 'package:chessx/history/game_record.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/screens/playback_screen.dart';
-import 'package:chessx/ui/theme/app_theme.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/history/famous_games.dart';
+import 'package:chessdex/history/game_history.dart';
+import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/screens/playback_screen.dart';
+import 'package:chessdex/ui/theme/app_theme.dart';
 
 import '../support/fake_session.dart';
 

@@ -2,23 +2,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_director.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_dialog.dart';
-import 'package:chessx/ui/arcade/px_pressable.dart';
-import 'package:chessx/ui/arcade/px_icons.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/game_feedback_watcher.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_motion.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/ui/widgets/coach_panel.dart';
-import 'package:chessx/ui/widgets/tag_chip.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_director.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_dialog.dart';
+import 'package:chessdex/ui/arcade/px_pressable.dart';
+import 'package:chessdex/ui/arcade/px_icons.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_motion.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/coach_panel.dart';
+import 'package:chessdex/ui/widgets/tag_chip.dart';
 
 /// Results screen over the final position.
 class PostGameOverlay extends StatelessWidget {
@@ -26,13 +26,15 @@ class PostGameOverlay extends StatelessWidget {
     super.key,
     required this.session,
     required this.onPlayAgain,
-    required this.onReview,
+    required this.onReplay,
     required this.onLobby,
   });
 
   final GameSession session;
   final VoidCallback onPlayAgain;
-  final VoidCallback onReview;
+
+  /// Opens this game in Playback.
+  final VoidCallback onReplay;
   final VoidCallback onLobby;
 
   @override
@@ -229,9 +231,10 @@ class PostGameOverlay extends StatelessWidget {
                       children: [
                         Expanded(
                           child: PxButton(
-                            title: 'Review board',
+                            key: const ValueKey('post-game-replay'),
+                            title: 'Review & replay',
                             dense: true,
-                            onPressed: onReview,
+                            onPressed: onReplay,
                           ),
                         ),
                         if (session.record case final record?) ...[
@@ -250,7 +253,7 @@ class PostGameOverlay extends StatelessWidget {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text(
-                                      'Link copied. Anyone with ChessX can '
+                                      'Link copied. Anyone with ChessDex can '
                                       'replay this game. It is also in '
                                       'Playback.',
                                     ),

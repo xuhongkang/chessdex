@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_loader.dart';
-import 'package:chessx/ui/arcade/px_controls.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_controls.dart';
 
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_dialog.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
-import 'package:chessx/update/app_updater.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_dialog.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/update/app_updater.dart';
 
 /// Quiet startup check. No toast when already current or the network fails.
 Future<void> checkForAppUpdate(
@@ -31,7 +31,7 @@ Future<void> checkForAppUpdate(
       if (!quiet) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('ChessX is up to date')));
+        ).showSnackBar(const SnackBar(content: Text('ChessDex is up to date')));
       }
       return;
     }
@@ -71,7 +71,7 @@ Future<void> _offerUpdate(
         ),
       ],
       child: Text(
-        'ChessX ${update.remoteVersion} is ready '
+        'ChessDex ${update.remoteVersion} is ready '
         '(you have ${update.localVersion}).\n\n'
         'Update downloads the installer for this device.',
         style: AppType.bodySecondary(size: AppType.minBody),
@@ -150,7 +150,7 @@ Future<void> _offerUpdate(
       ],
       child: Text(
         '${AppUpdater.installHint()}\n\n'
-        'ChessX will quit so the installer can replace this copy.',
+        'ChessDex will quit so the installer can replace this copy.',
         style: AppType.bodySecondary(size: AppType.minBody),
       ),
     ),

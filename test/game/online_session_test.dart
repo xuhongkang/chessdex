@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/game/game_session.dart';
-import 'package:chessx/tactics/position_grade.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/tactics/position_grade.dart';
 
 import '../support/fake_session.dart';
 

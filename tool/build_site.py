@@ -51,7 +51,7 @@ def bake(page, release):
     assert n == 1, "release-meta not found"
 
     page = page.replace(
-        'id="download-primary" href="https://github.com/xuhongkang/chessx/releases/latest"',
+        'id="download-primary" href="https://github.com/xuhongkang/ChessDex/releases/latest"',
         f'id="download-primary" href="{html.escape(release["url"])}"')
 
     def button(m):

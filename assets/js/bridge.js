@@ -1,6 +1,6 @@
 (function () {
-  if (window.__chessxBridge) return;
-  window.__chessxBridge = true;
+  if (window.__chessdexBridge) return;
+  window.__chessdexBridge = true;
 
   // The site page is never on screen; sites that pause while "hidden" would
   // stop playing the game the app is showing.
@@ -39,10 +39,10 @@
   const post = (payload) => {
     try {
       if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
-        window.flutter_inappwebview.callHandler('chessx', payload);
+        window.flutter_inappwebview.callHandler('chessdex', payload);
       }
     } catch (e) {
-      console.warn('chessx post failed', e);
+      console.warn('chessdex post failed', e);
     }
   };
 
@@ -328,7 +328,7 @@
   };
 
   const adoptSocket = (ws) => {
-    ws.__chessx = true;
+    ws.__chessdex = true;
     live.sock = ws;
     ws.addEventListener('message', onLiveMessage);
     const pending = live.queue.splice(0);
@@ -341,11 +341,11 @@
   // (and any socket it reconnects with).
   const hookSocket = () => {
     const P = window.WebSocket && WebSocket.prototype;
-    if (!P || P.__chessxHooked) return;
-    P.__chessxHooked = true;
+    if (!P || P.__chessdexHooked) return;
+    P.__chessdexHooked = true;
     const send = P.send;
     P.send = function (data) {
-      if (!this.__chessx && /\/play\//.test(this.url || '')) adoptSocket(this);
+      if (!this.__chessdex && /\/play\//.test(this.url || '')) adoptSocket(this);
       return send.call(this, data);
     };
   };
@@ -478,7 +478,7 @@
     post({ type: 'searching' });
   };
 
-  window.chessx = {
+  window.chessdex = {
     setSelectors(s) {
       selectors = s || {};
       post({ type: 'ready', url: location.href });
@@ -969,7 +969,7 @@
   const tick = () => {
     try {
       muteSite();
-      const state = window.chessx.scrapeState();
+      const state = window.chessdex.scrapeState();
       const ratingsKey = state.profile && state.profile.ratings
         ? Object.keys(state.profile.ratings)
             .filter((k) => state.profile.ratings[k] != null)

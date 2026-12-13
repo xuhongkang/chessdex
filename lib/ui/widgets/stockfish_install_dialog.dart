@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_loader.dart';
+import 'package:chessdex/ui/arcade/px_loader.dart';
 
-import 'package:chessx/engine/stockfish_installer.dart';
-import 'package:chessx/ui/arcade/px_button.dart';
-import 'package:chessx/ui/arcade/px_controls.dart';
-import 'package:chessx/ui/arcade/px_dialog.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
+import 'package:chessdex/engine/stockfish_installer.dart';
+import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_controls.dart';
+import 'package:chessdex/ui/arcade/px_dialog.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
 
 /// Asks the user to install Stockfish the first time they open Practice.
 ///
@@ -44,7 +44,7 @@ Future<bool> ensureStockfishInstalled(BuildContext context) async {
         ],
         child: Text(
           'Practice needs the Stockfish chess engine. '
-          'ChessX can download the official build once '
+          'ChessDex can download the official build once '
           '(${StockfishInstaller.approximateSizeLabel}) and keep it on this device — '
           'like a one-time update. You can play online platforms without it.',
           style: pxDialogBody(),

@@ -2,11 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_director.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/tactics/position_grade.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_director.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/tactics/position_grade.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
 
 void main() {
   setUp(() => FeedbackSystem.instance.debugSink = (_) {});
@@ -15,6 +15,7 @@ void main() {
   test('every coach has lines for every cue', () {
     for (final c in CoachId.values) {
       for (final cue in CoachCue.values) {
+        if (cue == CoachCue.thinking) continue; // practice opponents only
         expect(c.lines(cue), isNotEmpty, reason: '${c.name} / ${cue.name}');
       }
     }

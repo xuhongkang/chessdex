@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/game/secret_store.dart';
+import 'package:chessdex/game/secret_store.dart';
 
 /// The player's Agnes AI key, kept in the keychain like platform passwords.
 /// Without a key every coach feature still works on built-in lines.

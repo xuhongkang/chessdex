@@ -47,6 +47,7 @@ abstract final class AppColors {
   static const boardLegal = Color(0x661A1C2C);
   static const boardCheck = Color(0xCCB13E53);
   static const boardKeyword = Color(0x99A7F070);
+  static const boardPremove = Color(0x9941A6F6);
   static const highlight = Color(0xAAB13E53);
   static const arrow = Color(0xE641A6F6);
 }

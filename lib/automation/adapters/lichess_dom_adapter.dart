@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/automation/adapters/dom_adapter_base.dart';
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/automation/bridge/webview_bridge.dart';
-import 'package:chessx/automation/selectors/selector_pack.dart';
+import 'package:chessdex/automation/adapters/dom_adapter_base.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/automation/bridge/webview_bridge.dart';
+import 'package:chessdex/automation/selectors/selector_pack.dart';
 
 class LichessDomAdapter extends DomAdapterBase {
   LichessDomAdapter({required super.bridge, required super.pack});
@@ -34,7 +34,7 @@ class LichessDomAdapter extends DomAdapterBase {
         '/api/user/${profile.username.toLowerCase()}',
       );
       final req = await client.getUrl(uri);
-      req.headers.set(HttpHeaders.userAgentHeader, 'ChessX/1.0');
+      req.headers.set(HttpHeaders.userAgentHeader, 'ChessDex/1.0');
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();

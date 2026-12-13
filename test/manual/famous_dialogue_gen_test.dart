@@ -7,11 +7,11 @@ import 'dart:io';
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/coach/agnes_client.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_dialogue.dart';
-import 'package:chessx/history/famous_dialogue.dart';
-import 'package:chessx/history/famous_games.dart';
+import 'package:chessdex/coach/agnes_client.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_dialogue.dart';
+import 'package:chessdex/history/famous_dialogue.dart';
+import 'package:chessdex/history/famous_games.dart';
 
 /// Writes [FamousDialogue.asset]: every coach watching every famous game.
 /// Games and coaches already in the file are kept, so a rerun only fills

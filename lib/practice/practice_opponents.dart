@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/engine/practice_difficulty.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/engine/practice_difficulty.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
 
 /// Skill tiers, weakest first. Beat [PracticeTier.winsToAdvance] different
 /// opponents in a tier to unlock the next one.
@@ -98,14 +98,15 @@ enum PracticeOpponent {
     rating: 531,
     attitude: Attitude.teasing,
     age: 15,
-    tags: ['Cousin', 'Online', 'Competitive'],
-    role: 'Your older cousin',
+    tags: ['Gamer', 'Online', 'Competitive'],
+    role: 'Your friend\'s older brother',
     blurb: 'Plays one-minute games online all night. Thinks that counts.',
     background: 'Thousands of bullet games online, almost no slow ones.',
     funFact: 'His username has "grandmaster" in it. He is not one.',
     voice:
-        'A smug fifteen-year-old cousin. Casual, competitive, brags about '
-        'his online rating, secretly likes playing you.',
+        'A smug fifteen-year-old, your friend\'s older brother. Casual, '
+        'competitive, brags about his online rating, secretly likes playing '
+        'you.',
     accent: PixelPalette.blue,
   ),
   aisha(
@@ -242,11 +243,13 @@ enum PracticeOpponent {
     attitude: Attitude.focused,
     age: 74,
     tags: ['Retiree', 'Park', 'Patient'],
-    role: 'Retired watchmaker',
+    role: 'Retired IT systems admin',
     blurb: 'Precise, patient, and allergic to sloppy moves.',
     background: 'Played in the city league for thirty years.',
     funFact: 'Has not lost a rook ending at the park since 2009.',
-    voice: 'A precise old watchmaker. Talks about time, gears and care.',
+    voice:
+        'A precise retired systems administrator. Talks about backups, logs '
+        'and care.',
     accent: PixelPalette.steel,
   ),
   benny(
@@ -461,8 +464,8 @@ enum PracticeOpponent {
   String get sprite => 'opp_$name';
   String get asset => 'assets/opponents/$sprite.png';
 
-  /// Strength the engine is set to (see [rating]).
-  int get elo => difficulty.usesUciElo ? rating : difficulty.elo;
+  /// Strength the engine plays at (see [HumanStyle.forElo]).
+  int get elo => rating;
 
   static PracticeOpponent? byName(String? name) =>
       values.where((o) => o.name == name).firstOrNull;
@@ -497,6 +500,11 @@ const attitudeLines = <Attitude, Map<CoachCue, List<String>>>{
     CoachCue.ahead: ['You\'re outplaying me. Good for you.'],
     CoachCue.behind: ['I think I\'m doing okay here. Keep fighting!'],
     CoachCue.idle: ['What a game. I love positions like this.'],
+    CoachCue.thinking: [
+      'Hmm, give me a second. I want to get this one right.',
+      'Sorry, I\'m slow here. Lots going on!',
+      'Thinking, thinking... almost there.',
+    ],
     CoachCue.win: ['Well played! You earned that one.'],
     CoachCue.loss: ['Good game! You made me work for it.'],
     CoachCue.draw: ['A draw! That felt fair.'],
@@ -513,6 +521,7 @@ const attitudeLines = <Attitude, Map<CoachCue, List<String>>>{
     CoachCue.ahead: ['You are playing well today.'],
     CoachCue.behind: ['This should be enough.'],
     CoachCue.idle: ['Your move.'],
+    CoachCue.thinking: ['One moment.', '...', 'Let me check this properly.'],
     CoachCue.win: ['Good game. Well played.'],
     CoachCue.loss: ['Good game.'],
     CoachCue.draw: ['A fair result.'],
@@ -532,6 +541,11 @@ const attitudeLines = <Attitude, Map<CoachCue, List<String>>>{
     CoachCue.ahead: ['I\'m just warming up. Seriously.'],
     CoachCue.behind: ['Feeling the pressure yet?'],
     CoachCue.idle: ['Tick tock. Any day now.'],
+    CoachCue.thinking: [
+      'Don\'t rush me. I\'m planning your downfall.',
+      'Shh. Genius at work.',
+      'I\'m not stuck. I\'m being dramatic.',
+    ],
     CoachCue.win: ['Rematch. Right now. That didn\'t count.'],
     CoachCue.loss: ['Too easy. Come back when you\'ve practiced.'],
     CoachCue.draw: ['A draw? I was winning. Everyone saw.'],
@@ -551,6 +565,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.ahead: ['I\'m telling everyone at the reunion you cheated.'],
     CoachCue.behind: ['I\'m the BEST at chess in my whole class!'],
     CoachCue.idle: ['Can the queen go anywhere? She should.', 'Is it my turn?'],
+    CoachCue.thinking: [
+      'Wait wait wait. I\'m thinking. With my BRAIN.',
+      'Hold on, I\'m counting my guys.',
+    ],
     CoachCue.win: ['NOOO! Best two out of three! Three out of five!'],
     CoachCue.loss: ['I WON! I\'m the chess KING!'],
   },
@@ -567,6 +585,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.idle: [
       'Why does the horse move like that? It\'s so weird. I love it.',
       'Is the castle allowed to jump? No? Okay.',
+    ],
+    CoachCue.thinking: [
+      'Hmmm. Pickles says wait.',
+      'Okay, I\'m thinking really hard. Like, REALLY hard.',
     ],
     CoachCue.win: ['You won! Again tomorrow? Please?'],
     CoachCue.loss: ['I WON? I won! I\'m telling my whole street!'],
@@ -591,6 +613,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'Quick word from our sponsors: chocolate milk.',
       'The challenger is thinking. Very slowly. Folks, get snacks.',
     ],
+    CoachCue.thinking: [
+      'A tense pause at the board, folks! You could hear a pin drop!',
+      'Kai is in deep thought! The crowd holds its breath!',
+    ],
     CoachCue.win: ['An upset for the ages! Kai demands a rematch!'],
     CoachCue.loss: ['KAI WINS! KAI WINS! The cafeteria erupts!'],
   },
@@ -600,16 +626,20 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'Don\'t take forever. I\'ve got a match online after this.',
     ],
     CoachCue.great: ['Okay, that was a real move. Weird.'],
-    CoachCue.blunder: ['Free piece. Thanks, cousin.'],
+    CoachCue.blunder: ['Free piece. Thanks, kid.'],
     CoachCue.theirBlunder: ['I\'m used to premoving. That doesn\'t count.'],
-    CoachCue.ahead: ['You\'ve been practicing. Don\'t tell the family.'],
+    CoachCue.ahead: ['You\'ve been practicing. Don\'t tell my brother.'],
     CoachCue.behind: ['This is why my username says grandmaster.'],
     CoachCue.idle: [
       'In bullet this game would be over by now.',
       'My rating went up 80 points last night. Just so you know.',
     ],
+    CoachCue.thinking: [
+      'Okay, this one\'s actually tricky. Don\'t look at me.',
+      'I\'d have premoved this in bullet. Give me a sec.',
+    ],
     CoachCue.win: ['Fine. You win this one. Bullet rematch?'],
-    CoachCue.loss: ['GG. Tell everyone at dinner. Actually, I will.'],
+    CoachCue.loss: ['GG. Don\'t tell my brother. Actually, I will.'],
   },
   PracticeOpponent.aisha: {
     CoachCue.start: [
@@ -626,6 +656,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.idle: [
       'I wonder whose pieces are happier right now. Yours look busy.',
       'Isn\'t it cool how one pawn move changes the whole board?',
+    ],
+    CoachCue.thinking: [
+      'Hold on, I think there\'s a chapter about this exact moment.',
+      'Let me think. I want to do this the way the book says.',
     ],
     CoachCue.win: ['You won! Can we go over it at lunch tomorrow?'],
     CoachCue.loss: ['Good game! Want to try that opening again?'],
@@ -644,6 +678,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'Chess is like skating. You fall a lot first.',
       'Take your time. No rush.',
     ],
+    CoachCue.thinking: [
+      'Hang on, reading the line. Like a rail.',
+      'Chill, I\'m figuring it out.',
+    ],
     CoachCue.win: ['Sick game. Respect.'],
     CoachCue.loss: ['GG! Run it back tomorrow?'],
   },
@@ -658,6 +696,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.ahead: ['Fine. You\'re playing well. I\'m not done.'],
     CoachCue.behind: ['Captain\'s advantage.'],
     CoachCue.idle: ['Remember to write it down.', 'Clock\'s running.'],
+    CoachCue.thinking: [
+      'Quiet, please. I\'m calculating.',
+      'Clock\'s on me. I know.',
+    ],
     CoachCue.win: ['Good game. You\'re on the team list.'],
     CoachCue.loss: ['Good game. Practice your endgames.'],
   },
@@ -679,6 +721,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'Sixty-four squares, thirty-two pieces. So many possibilities.',
       'Take your time. Good thinking isn\'t rushed.',
     ],
+    CoachCue.thinking: [
+      'Counting, counting... a good teacher checks twice.',
+      'Patience. I\'m practicing what I preach.',
+    ],
     CoachCue.win: ['Beautifully done. Gold star.'],
     CoachCue.loss: ['Good effort. Let\'s look at the tricky part together.'],
   },
@@ -695,6 +741,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.idle: [
       'Look how the pieces lean. It\'s like a mural.',
       'The subway\'s late again. Perfect, more time.',
+    ],
+    CoachCue.thinking: [
+      'Give me a moment. I\'m mixing the right color.',
+      'Shh, I\'m sketching this out in my head.',
     ],
     CoachCue.win: ['Beautiful game. I might paint it.'],
     CoachCue.loss: ['Good game! Your colors were nice, mine were louder.'],
@@ -715,6 +765,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'This reminds me of an old game from 1912. Ask me later.',
       'Shh. The bishops are reading.',
     ],
+    CoachCue.thinking: [
+      'One moment, I\'m flipping through the card catalog up here.',
+      'Hmm, this needs a reference book. Mentally.',
+    ],
     CoachCue.win: ['Great game! I\'m putting it on the club board.'],
     CoachCue.loss: ['Good game! Want to borrow a book on endgames?'],
   },
@@ -731,6 +785,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.idle: [
       'Chat\'s asking if you\'re AFK.',
       'Thanks for the follow! Anyway, your move.',
+    ],
+    CoachCue.thinking: [
+      'Chat, don\'t backseat. I\'m thinking.',
+      'Big brain time, chat. Stay with me.',
     ],
     CoachCue.win: ['...Stream\'s over. Technical difficulties.'],
     CoachCue.loss: ['GG EZ! Chat, hit the like button!'],
@@ -749,24 +807,32 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'I beat a guy from TV once at this table. True story.',
       'Pigeons got more patience than you.',
     ],
+    CoachCue.thinking: [
+      'Hold your horses. Tony\'s thinking.',
+      'Don\'t rush the master, kid.',
+    ],
     CoachCue.win: ['Alright, alright. You got me. Same time tomorrow.'],
     CoachCue.loss: ['Another one for Big Tony! Next!'],
   },
   PracticeOpponent.hoffmann: {
     CoachCue.start: [
-      'Every piece is a gear. Let us see if yours turn together.',
+      'Every piece is a process. Let us see if yours run together.',
       'Sit. We play properly, or we do not play.',
     ],
     CoachCue.great: ['Precise. I approve.'],
-    CoachCue.blunder: ['A loose screw. The whole watch stops.'],
+    CoachCue.blunder: ['One unchecked input. The whole server goes down.'],
     CoachCue.theirBlunder: ['Tsk. My hands are not what they were.'],
-    CoachCue.ahead: ['Hm. Your mechanism runs well today.'],
-    CoachCue.behind: ['Patience. The small gears turn the big ones.'],
+    CoachCue.ahead: ['Hm. Your system runs clean today.'],
+    CoachCue.behind: ['Patience. Small fixes keep big systems up.'],
     CoachCue.idle: [
-      'Fifty years of watches. Chess is the same: care, then more care.',
+      'Forty years keeping servers up. Chess is the same: check, then check again.',
       'Time is the only piece nobody can take back.',
     ],
-    CoachCue.win: ['Well made. Like a good watch.'],
+    CoachCue.thinking: [
+      'A moment. Good work is not hurried.',
+      'I am reading every line, like a log file.',
+    ],
+    CoachCue.win: ['Well built. Like good code.'],
     CoachCue.loss: ['Too hasty. Come back when you are slower.'],
   },
   PracticeOpponent.benny: {
@@ -782,6 +848,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.idle: [
       'Move! Move! The clock doesn\'t wait!',
       'Tick tock, tick tock!',
+    ],
+    CoachCue.thinking: [
+      'Wait, I\'m THINKING? Me? Weird. Okay, hold on.',
+      'Ugh, slow position. Give me two seconds.',
     ],
     CoachCue.win: ['Fine! Run it back, right now!'],
     CoachCue.loss: ['Bang! Next customer!'],
@@ -800,6 +870,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'Please remember to record your move.',
       'Tea is in the back room, after the game.',
     ],
+    CoachCue.thinking: [
+      'Excuse me, I\'d like a moment to consider.',
+      'Pardon the delay. This deserves care.',
+    ],
     CoachCue.win: ['A well-deserved win. I will record the result.'],
     CoachCue.loss: ['Thank you for the game. Please sign the scoresheet.'],
   },
@@ -816,6 +890,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.idle: [
       'Forces in balance. For now.',
       'Newton played chess, you know. Badly.',
+    ],
+    CoachCue.thinking: [
+      'Allow me to run the numbers.',
+      'Hmm. Several variables in play.',
     ],
     CoachCue.win: ['Well argued. Your thesis holds.'],
     CoachCue.loss: ['The experiment concludes. Try again.'],
@@ -834,6 +912,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'The pigeons are watching you. They\'re nervous.',
       'I played by mail for forty years. I can wait.',
     ],
+    CoachCue.thinking: [
+      'Oh, let an old lady think a little.',
+      'Hold on, sweetheart. I\'m remembering something.',
+    ],
     CoachCue.win: ['You beat me! Here, take a cookie. You earned it.'],
     CoachCue.loss: ['Don\'t be sad. Come back, I\'ll be here.'],
   },
@@ -850,6 +932,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.idle: [
       'So many ideas in this position. Both of us have plans.',
       'This is going in the spreadsheet either way.',
+    ],
+    CoachCue.thinking: [
+      'Okay, calculating. This one\'s spicy.',
+      'Give me a sec, I\'ve got three candidate moves.',
     ],
     CoachCue.win: ['Great game! Analysis? Please say analysis.'],
     CoachCue.loss: ['Good game! Let\'s find the turning point together.'],
@@ -868,6 +954,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'My trophy is bigger than your rating.',
       'Take your time. You\'ll need it.',
     ],
+    CoachCue.thinking: [
+      'Even champions take their time. Watch and learn.',
+      'Do not mistake care for doubt.',
+    ],
     CoachCue.win: ['...Lucky. Rematch next club night.'],
     CoachCue.loss: ['Four-time champion soon. Thank you for helping.'],
   },
@@ -879,6 +969,7 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.ahead: ['Hm. You\'re good.'],
     CoachCue.behind: ['*doesn\'t look up*'],
     CoachCue.idle: ['Want a gummy bear?', '*kicks feet under the chair*'],
+    CoachCue.thinking: ['*chews thoughtfully*', 'Hm. Wait.'],
     CoachCue.win: ['Good game. Again?'],
     CoachCue.loss: ['Good game. I have homework now.'],
   },
@@ -896,6 +987,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'Did I mention I\'m an FM?',
       'My students play faster than this.',
     ],
+    CoachCue.thinking: [
+      'Hold on. Even FMs think sometimes.',
+      'This is a real position. Give me a moment.',
+    ],
     CoachCue.win: ['Huh... Good game. Don\'t tell anyone.'],
     CoachCue.loss: ['Good game! Ask for my autograph after.'],
   },
@@ -907,6 +1002,7 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.ahead: ['You are well prepared.'],
     CoachCue.behind: ['*puts the earbud back in*'],
     CoachCue.idle: ['*adjusts posture*', 'Your clock.'],
+    CoachCue.thinking: ['*closes eyes, calculating*', '...One moment.'],
     CoachCue.win: ['Well played. Sincerely.'],
     CoachCue.loss: ['Good game. Study the middlegame.'],
   },
@@ -924,6 +1020,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
       'My students would love this position. I must show them.',
       'Chess is a long conversation. Take your time.',
     ],
+    CoachCue.thinking: [
+      'Ah, a rich position. Let me enjoy it a little.',
+      'Patience, my friend. Good moves come slowly.',
+    ],
     CoachCue.win: ['Magnificent! Let me shake your hand properly.'],
     CoachCue.loss: ['Thank you for a fine game. You will be strong.'],
   },
@@ -940,6 +1040,10 @@ const opponentLines = <PracticeOpponent, Map<CoachCue, List<String>>>{
     CoachCue.idle: [
       'HUMAN THINKING DETECTED. PLEASE HURRY. I HAVE OTHER GAMES.',
       'DID YOU KNOW I CALCULATE 70 MILLION POSITIONS PER SECOND. BRAG.',
+    ],
+    CoachCue.thinking: [
+      'CALCULATING... CALCULATING... PLEASE STAND BY.',
+      'PROCESSING. DO NOT UNPLUG.',
     ],
     CoachCue.win: ['IMPOSSIBLE. REBOOTING. REMATCH REQUESTED.'],
     CoachCue.loss: ['CHECKMATE. AS PREDICTED. BEEP BOOP.'],

@@ -55,7 +55,7 @@ class WebViewBridge extends ChangeNotifier {
     if (c == null) return;
     final json = jsonEncode(selectors);
     await c.evaluateJavascript(
-      source: 'window.chessx && window.chessx.setSelectors($json);',
+      source: 'window.chessdex && window.chessdex.setSelectors($json);',
     );
   }
 
@@ -78,7 +78,7 @@ class WebViewBridge extends ChangeNotifier {
 
   Future<dynamic> call(String method, [List<dynamic> args = const []]) async {
     final encoded = args.map((a) => jsonEncode(a)).join(',');
-    return eval('window.chessx && window.chessx.$method($encoded);');
+    return eval('window.chessdex && window.chessdex.$method($encoded);');
   }
 
   Future<void> ensureController({
@@ -105,7 +105,7 @@ class WebViewBridge extends ChangeNotifier {
   void handleControllerCreated(InAppWebViewController c) {
     controller = c;
     c.addJavaScriptHandler(
-      handlerName: 'chessx',
+      handlerName: 'chessdex',
       callback: (args) {
         if (args.isEmpty) return null;
         final raw = args.first;

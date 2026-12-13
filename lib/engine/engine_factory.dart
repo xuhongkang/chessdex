@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:chessx/engine/chess_engine.dart';
-import 'package:chessx/engine/stockfish_engine.dart';
-import 'package:chessx/engine/stockfish_ffi_engine.dart';
+import 'package:chessdex/engine/chess_engine.dart';
+import 'package:chessdex/engine/stockfish_engine.dart';
+import 'package:chessdex/engine/stockfish_ffi_engine.dart';
 
 /// Creates the platform-appropriate shipped Stockfish engine.
 ChessEngine createPracticeEngine() {

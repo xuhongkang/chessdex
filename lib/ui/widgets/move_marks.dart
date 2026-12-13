@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/ui/arcade/px_sprite.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/ui/arcade/px_sprite.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_motion.dart';
 
 String gradeSprite(MoveGrade g) => 'mark_${g.name}';
 
@@ -27,17 +28,34 @@ Color tacticColor(TacticKind k) => switch (k) {
 
 /// The grade coin as a pixel sprite, with a tooltip naming it.
 class GradeCoin extends StatelessWidget {
-  const GradeCoin(this.grade, {super.key, this.size = 16, this.note});
+  const GradeCoin(
+    this.grade, {
+    super.key,
+    this.size = 16,
+    this.note,
+    this.unsure = false,
+  });
 
   final MoveGrade grade;
   final double size;
   final String? note;
 
+  /// Only a quick read so far: drawn faded until the engine settles it.
+  final bool unsure;
+
   @override
   Widget build(BuildContext context) {
+    final label = note == null ? grade.label : '${grade.label}: $note';
     return Tooltip(
-      message: note == null ? grade.label : '${grade.label}: $note',
-      child: PxSprite(gradeSprite(grade), size: size),
+      message: unsure ? '$label\nQuick read, still checking' : label,
+      child: AnimatedOpacity(
+        opacity: unsure ? unsureOpacity : 1,
+        duration: AppMotion.slow * 3,
+        curve: Curves.easeOut,
+        child: PxSprite(gradeSprite(grade), size: size),
+      ),
     );
   }
+
+  static const unsureOpacity = 0.5;
 }

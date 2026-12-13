@@ -3,14 +3,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/coach/coach_dialogue.dart';
-import 'package:chessx/coach/coach_reader.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/tactics/position_grade.dart';
-import 'package:chessx/ui/feedback/feedback_intent.dart';
-import 'package:chessx/ui/feedback/game_feedback_watcher.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_dialogue.dart';
+import 'package:chessdex/coach/coach_reader.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/tactics/position_grade.dart';
+import 'package:chessdex/ui/feedback/feedback_intent.dart';
+import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
 
 class CoachLine {
   const CoachLine(

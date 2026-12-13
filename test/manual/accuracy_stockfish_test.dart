@@ -6,9 +6,9 @@ import 'dart:io';
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/engine/stockfish_analyst.dart';
-import 'package:chessx/game/accuracy_watch.dart';
-import 'package:chessx/tactics/position_grade.dart';
+import 'package:chessdex/engine/live_analysis.dart';
+import 'package:chessdex/game/accuracy_watch.dart';
+import 'package:chessdex/tactics/position_grade.dart';
 
 /// Prints the accuracy letter after each of White's moves with a real
 /// Stockfish. Run with: flutter test --tags manual test/manual
@@ -31,13 +31,12 @@ void main() {
       ucis.add('${m.fromAlgebraic}${m.toAlgebraic}');
     }
 
-    var changes = 0;
-    final watch = AccuracyWatch(
-      analyst: StockfishAnalyst(binaryPath: bin),
-      onChange: () => changes++,
-    );
+    final live = LiveAnalysis(connect: () => LiveAnalysis.process(bin));
+    final watch = AccuracyWatch(live: live);
+    live.addListener(watch.refresh);
     for (var n = 1; n <= ucis.length; n++) {
       watch.update(ucis.sublist(0, n), playerWhite: true, bookPlies: 6);
+      live.watch(watch.fens.last);
       await Future<void>.delayed(const Duration(milliseconds: 400));
       final t = watch.tracker;
       if (n.isOdd && t != null) {
@@ -50,7 +49,7 @@ void main() {
         );
       }
     }
-    expect(changes, greaterThan(0));
-    await watch.dispose();
+    expect(watch.tracker, isNotNull);
+    live.dispose();
   }, skip: !File(bin).existsSync());
 }

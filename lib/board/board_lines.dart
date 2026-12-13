@@ -2,7 +2,7 @@ import 'dart:ui' show Color;
 
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/board/board_arrow.dart';
+import 'package:chessdex/board/board_arrow.dart';
 
 /// Arrows derived from a position: who hits what, what is aimed where.
 /// Everything here is pseudo-legal and cheap; it illustrates, never judges.

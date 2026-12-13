@@ -4,8 +4,8 @@ import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
-import 'package:chessx/ui/feedback/feedback_settings.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/feedback/feedback_settings.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
 
 /// One piece of music. Sources and licenses are in `assets/music/SOURCES.md`
 /// (all CC0 / public domain, no vocals).

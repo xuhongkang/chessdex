@@ -1,10 +1,10 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/history/famous_games.dart';
-import 'package:chessx/history/game_history.dart';
-import 'package:chessx/history/game_record.dart';
-import 'package:chessx/tactics/move_insight.dart';
+import 'package:chessdex/history/famous_games.dart';
+import 'package:chessdex/history/game_history.dart';
+import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/tactics/move_insight.dart';
 
 GameRecord _game() => GameRecord(
   id: 'g1',
@@ -54,10 +54,10 @@ void main() {
 
   test('a share link carries the whole game back', () {
     final link = _game().shareLink();
-    expect(link, startsWith('chessx://replay/'));
+    expect(link, startsWith('chessdex://replay/'));
     expect(link.length, lessThan(600));
     final back = GameRecord.fromShared(
-      'Watch this: $link  (sent from ChessX)',
+      'Watch this: $link  (sent from ChessDex)',
     )!;
     expect(back.source, GameSource.shared);
     expect(back.uci, _game().uci);
@@ -91,7 +91,7 @@ void main() {
 
   test('damaged links and junk are refused', () {
     expect(
-      GameRecord.fromShared('chessx://replay/AAAAAAAAAAAAAAAAAAAAAAAAAA'),
+      GameRecord.fromShared('chessdex://replay/AAAAAAAAAAAAAAAAAAAAAAAAAA'),
       isNull,
     );
     expect(GameRecord.fromShared('hello there'), isNull);

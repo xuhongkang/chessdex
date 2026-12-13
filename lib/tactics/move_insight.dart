@@ -1,5 +1,7 @@
 import 'package:chess/chess.dart' as ch;
 
+import 'package:chessdex/tactics/accuracy.dart';
+
 /// Engine-free move commentary: tactical motifs and a chess.com-style grade.
 ///
 /// Everything here is a cheap, shallow read of the position — static exchange
@@ -45,6 +47,9 @@ class TacticHit {
   String toString() => '${kind.label} $from>${targets.join(",")}';
 }
 
+/// Engine depth a grade needs before it is shown as settled.
+const kSureDepth = 16;
+
 class MoveInsight {
   const MoveInsight({
     required this.uci,
@@ -52,6 +57,7 @@ class MoveInsight {
     this.grade,
     this.tactics = const [],
     this.note,
+    this.depth,
   });
 
   final String uci;
@@ -61,6 +67,59 @@ class MoveInsight {
 
   /// Short human reason ("Hangs the knight", "Allows mate in 1").
   final String? note;
+
+  /// Engine depth behind [grade]: null when no engine runs (the quick read
+  /// is final), 0 while only the quick read is in.
+  final int? depth;
+
+  /// The grade may still change as the engine looks deeper.
+  bool get unsure =>
+      depth != null && depth! < kSureDepth && grade != MoveGrade.book;
+
+  MoveInsight withDepth(int? depth) => MoveInsight(
+    uci: uci,
+    byWhite: byWhite,
+    grade: grade,
+    tactics: tactics,
+    note: note,
+    depth: depth,
+  );
+
+  /// The quick read, checked against engine evaluations of the positions
+  /// before and after the move (centipawns, White's side). The engine
+  /// decides how much was lost; the quick read keeps its tactics and notes.
+  MoveInsight withEngine({
+    required int before,
+    required int after,
+    required int depth,
+  }) {
+    if (grade == MoveGrade.book) return withDepth(depth);
+    final sign = byWhite ? 1 : -1;
+    final lost = winPercent(before * sign) - winPercent(after * sign);
+    final bad = switch (grade) {
+      MoveGrade.blunder || MoveGrade.mistake || MoveGrade.dubious => true,
+      _ => false,
+    };
+    final (MoveGrade? g, String? n) = switch (lost) {
+      >= 20 => (MoveGrade.blunder, bad ? note : _lostNote(lost)),
+      >= 10 => (MoveGrade.mistake, bad ? note : _lostNote(lost)),
+      >= 5 => (MoveGrade.dubious, bad ? note : _lostNote(lost)),
+      _ when bad => (null, null),
+      _ when lost >= 3 => (null, null),
+      _ => (grade, note),
+    };
+    return MoveInsight(
+      uci: uci,
+      byWhite: byWhite,
+      grade: g,
+      tactics: tactics,
+      note: n,
+      depth: depth,
+    );
+  }
+
+  static String _lostNote(double lost) =>
+      'Gives up ${lost.round()}% of the winning chances';
 
   String get to => uci.substring(2, 4);
 

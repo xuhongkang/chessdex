@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/openings/opening_repository.dart';
+import 'package:chessdex/openings/opening_repository.dart';
 
 void main() {
   test('nextMoves returns opening-book children for e4', () {

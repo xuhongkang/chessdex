@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/ui/arcade/px_sprites.g.dart';
+import 'package:chessdex/ui/arcade/px_sprites.g.dart';
 
 /// Rasterizes generated sprite data once into tiny [ui.Image]s and draws them
 /// with nearest-neighbor scaling, so pixel art stays crisp at any size.

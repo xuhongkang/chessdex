@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/tactics/move_insight.dart';
+import 'package:chessdex/tactics/move_insight.dart';
 
 enum GameSource { local, shared, famous }
 
@@ -216,9 +216,9 @@ class GameRecord {
 
   // ------------------------------------------------------------------ links
 
-  static const scheme = 'chessx';
+  static const scheme = 'chessdex';
 
-  /// `chessx://replay/<payload>`: the game, gzipped and base64url encoded.
+  /// `chessdex://replay/<payload>`: the game, gzipped and base64url encoded.
   String shareLink() {
     final data = toJson()
       ..remove('id')
@@ -232,7 +232,7 @@ class GameRecord {
   /// in [text]. Null if nothing playable is in there.
   static GameRecord? fromShared(String text) {
     final trimmed = text.trim();
-    final match = RegExp(r'chessx://replay/([A-Za-z0-9_\-]+)')
+    final match = RegExp(r'chessdex://replay/([A-Za-z0-9_\-]+)')
         .firstMatch(trimmed);
     final payload =
         match?.group(1) ??
@@ -259,8 +259,8 @@ class GameRecord {
     final d = playedAt;
     String two(int n) => n.toString().padLeft(2, '0');
     final tags = {
-      'Event': event ?? 'ChessX game',
-      'Site': 'ChessX',
+      'Event': event ?? 'ChessDex game',
+      'Site': 'ChessDex',
       'Date': '${d.year}.${two(d.month)}.${two(d.day)}',
       'White': white,
       'Black': black,

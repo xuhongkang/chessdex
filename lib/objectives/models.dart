@@ -129,12 +129,16 @@ class OpeningTrap {
     required this.forSide,
     required this.rationale,
     required this.severity,
+    this.name = '',
   });
 
-  /// white | black | either
+  /// The side the trap threatens: white | black | either
   final String forSide;
   final String rationale;
   final TrapSeverity severity;
+
+  /// Known name (Legal's Mate, Elephant Trap…); empty for overlay warnings.
+  final String name;
 
   factory OpeningTrap.fromJson(Map<String, dynamic> json) {
     final sev = (json['severity'] as String?)?.toLowerCase() == 'warn'

@@ -4,10 +4,11 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/board/board_arrow.dart';
-import 'package:chessx/ui/arcade/px_tokens.dart';
-import 'package:chessx/ui/theme/app_colors.dart';
-import 'package:chessx/ui/theme/app_type.dart';
+import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/board/objective_marks.dart';
+import 'package:chessdex/ui/arcade/px_tokens.dart';
+import 'package:chessdex/ui/theme/app_colors.dart';
+import 'package:chessdex/ui/theme/app_type.dart';
 
 /// Square ↔ pixel mapping with whole-pixel square edges.
 class BoardGeometry {
@@ -70,6 +71,8 @@ class BoardMarks {
     this.occupied = const {},
     this.highlights = const {},
     this.keyword = const {},
+    this.objective = MarkLayout.empty,
+    this.premove = const {},
     this.check,
     this.dragOver,
   });
@@ -80,6 +83,12 @@ class BoardMarks {
   final Set<String> occupied;
   final Set<String> highlights;
   final Set<String> keyword;
+
+  /// Where the active objectives' quiet markers go.
+  final MarkLayout objective;
+
+  /// The queued premove's from and to squares.
+  final Set<String> premove;
   final String? check;
   final String? dragOver;
 
@@ -92,6 +101,8 @@ class BoardMarks {
       setEquals(other.occupied, occupied) &&
       setEquals(other.highlights, highlights) &&
       setEquals(other.keyword, keyword) &&
+      other.objective.signature == objective.signature &&
+      setEquals(other.premove, premove) &&
       other.check == check &&
       other.dragOver == dragOver;
 
@@ -103,8 +114,10 @@ class BoardMarks {
     legal.length,
     highlights.length,
     keyword.length,
+    objective.signature,
     lastMove.length,
     occupied.length,
+    premove.length,
   );
 }
 
@@ -140,6 +153,9 @@ class SquaresPainter extends CustomPainter {
         }
         if (marks.keyword.contains(sq)) {
           bg = Color.alphaBlend(AppColors.boardKeyword, bg);
+        }
+        if (marks.premove.contains(sq)) {
+          bg = Color.alphaBlend(AppColors.boardPremove, bg);
         }
         if (marks.check == sq) {
           bg = Color.alphaBlend(AppColors.boardCheck, bg);
@@ -180,7 +196,35 @@ class SquaresPainter extends CustomPainter {
         }
       }
     }
+    _objectiveMarks(canvas, px);
     if (coordinates) _coords(canvas);
+  }
+
+  void _objectiveMarks(Canvas canvas, double px) {
+    final layout = marks.objective;
+    for (final l in layout.lines) {
+      paintMarkLine(
+        canvas,
+        geo.rectOf(l.from).center,
+        geo.rectOf(l.to).center,
+        px,
+      );
+    }
+    const step = markGlyphSize + 1;
+    for (final MapEntry(key: sq, value: glyphs) in layout.points.entries) {
+      final r = geo.rectOf(sq);
+      for (final (i, g) in glyphs.indexed) {
+        paintMarkGlyph(
+          canvas,
+          g,
+          Offset(
+            r.left + px * (1 + (i % 2) * step),
+            r.bottom - px * (1 + markGlyphSize + (i ~/ 2) * step),
+          ),
+          px,
+        );
+      }
+    }
   }
 
   void _frame(Canvas canvas, Rect r, double t, Color color) {

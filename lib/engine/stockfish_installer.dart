@@ -70,27 +70,7 @@ class StockfishInstaller {
     return File(p.join(dir.path, _executableName()));
   }
 
-  /// Current + legacy macOS Container paths (pre–sandbox-off installs).
-  static Future<List<File>> _candidateBinaries() async {
-    final name = _executableName();
-    final files = <File>[await _targetFile()];
-    if (Platform.isMacOS) {
-      final home = Platform.environment['HOME'];
-      if (home != null && home.isNotEmpty) {
-        files.add(
-          File(
-            p.join(
-              home,
-              'Library/Containers/com.chessx.chessx/Data/Library/Application Support',
-              'com.chessx.chessx/engines/v$cacheVersion',
-              name,
-            ),
-          ),
-        );
-      }
-    }
-    return files;
-  }
+  static Future<List<File>> _candidateBinaries() async => [await _targetFile()];
 
   static Future<bool> isInstalled() async {
     if (!requiresDownload) return true;
@@ -161,7 +141,7 @@ class StockfishInstaller {
       ),
     );
 
-    final tmpDir = await Directory.systemTemp.createTemp('chessx_sf_');
+    final tmpDir = await Directory.systemTemp.createTemp('chessdex_sf_');
     try {
       final archivePath = p.join(tmpDir.path, asset);
       final client = HttpClient();

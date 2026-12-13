@@ -1,4 +1,4 @@
-import 'package:chessx/history/game_record.dart';
+import 'package:chessdex/history/game_record.dart';
 
 /// Broad eras for browsing [famousGames].
 enum FamousEra {

@@ -1,13 +1,13 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/game/game_phase.dart';
-import 'package:chessx/objectives/objective_engine.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/objectives/objectives_controller.dart';
-import 'package:chessx/objectives/objectives_store.dart';
-import 'package:chessx/openings/opening_repository.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/objectives/objective_engine.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/objectives/objectives_controller.dart';
+import 'package:chessdex/objectives/objectives_store.dart';
+import 'package:chessdex/openings/opening_repository.dart';
 
 import '../support/fake_session.dart';
 
@@ -72,6 +72,81 @@ void main() {
     expect(s.tasks.map((t) => t.id), contains(TaskId.occupyOutpost));
     expect(s.boardAtRead!.agrees('closed'), isTrue);
   });
+
+  test('each ask is a different question that builds on the last', () async {
+    await start([Objective.pieceSafety]);
+    final asked = <String>[];
+    var ply = 20;
+    for (var i = 0; i < 6; i++) {
+      at(french, ply);
+      final s = objs.stateOf(Objective.pieceSafety);
+      expect(s.due, isTrue, reason: 'ask $i at ply $ply');
+      asked.add(s.prompt!.id);
+      objs.answerCheck(Objective.pieceSafety, s.prompt!.options.first.id);
+      ply += Objective.pieceSafety.def.check.everyPlies;
+    }
+    for (var i = 1; i < asked.length; i++) {
+      expect(asked[i], isNot(asked[i - 1]), reason: asked.join(', '));
+    }
+    expect(asked.toSet().length, greaterThanOrEqualTo(4), reason: '$asked');
+  });
+
+  test(
+    'an answer leaves "you said / board says" feedback with a tip',
+    () async {
+      await start([Objective.maneuvering]);
+      at(french, 12);
+      objs.answerCheck(Objective.maneuvering, 'open');
+      final f = objs.stateOf(Objective.maneuvering).feedback!;
+      expect(f.you, 'Open');
+      expect(f.board, 'Closed');
+      expect(f.agrees, isFalse);
+      expect(f.tip, contains('knights'));
+    },
+  );
+
+  test('objectives with the latest task activity come first', () async {
+    await start([Objective.maneuvering, Objective.space, Objective.attacking]);
+    expect(objs.ordered, objs.trained, reason: 'no activity yet');
+    final (a, b, c) = (
+      Objective.maneuvering,
+      Objective.space,
+      Objective.attacking,
+    );
+    objs.stateOf(a).activity = 1; // a task from A arrives
+    objs.stateOf(b).activity = 2; // then one from B
+    expect(objs.ordered, [b, a, c]);
+    objs.stateOf(a).activity = 3; // A's task done
+    expect(objs.ordered, [a, b, c]);
+    objs.stateOf(b).activity = 4; // then B's
+    expect(objs.ordered, [b, a, c]);
+
+    // A real refresh stamps the objective whose tasks arrived.
+    await start([Objective.space, Objective.maneuvering]);
+    at(french, 12);
+    final m = objs.stateOf(Objective.maneuvering);
+    expect(m.tasks, isNotEmpty);
+    expect(m.activity, greaterThan(0));
+  });
+
+  test(
+    'read feedback stays in task mode until dismissed or a move later',
+    () async {
+      await start([Objective.maneuvering]);
+      at(french, 12);
+      objs.answerCheck(Objective.maneuvering, 'open');
+      expect(objs.actions, [Objective.maneuvering]);
+      objs.dismissFeedback(Objective.maneuvering);
+      expect(objs.actions, isEmpty);
+
+      objs.askNow(Objective.maneuvering);
+      objs.answerCheck(Objective.maneuvering, 'closed');
+      at(french, 13);
+      expect(objs.actions, [Objective.maneuvering]);
+      at(french, 12 + ObjectivesController.feedbackPlies);
+      expect(objs.actions, isEmpty);
+    },
+  );
 
   test('checks recur every few moves, not every move', () async {
     await start([Objective.maneuvering]);

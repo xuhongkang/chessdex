@@ -1,6 +1,6 @@
 import 'package:chess/chess.dart' as ch;
-import 'package:chessx/tactics/move_insight.dart';
-import 'package:chessx/tactics/position_grade.dart';
+import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/tactics/position_grade.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String fenAfter(List<String> san) {

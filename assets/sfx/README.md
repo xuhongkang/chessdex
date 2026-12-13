@@ -1,6 +1,6 @@
 # Sound effects
 
-Tones synthesized for ChessX by `tool/gen_sfx.py` (sine, pulse,
+Tones synthesized for ChessDex by `tool/gen_sfx.py` (sine, pulse,
 triangle and noise voices). Public domain: free to use, remix, and
 redistribute with no attribution required.
 

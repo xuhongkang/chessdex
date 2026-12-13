@@ -1,30 +1,12 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/game/credential_store.dart';
-import 'package:chessx/game/secret_store.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/game/credential_store.dart';
+import 'package:chessdex/game/secret_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  test('old separate items move into one and are removed', () async {
-    FlutterSecureStorage.setMockInitialValues({
-      'chessx.lichess.username': 'magnus',
-      'chessx.lichess.password': 'pw',
-      'chessx.agnes.apiKey': 'sk-1',
-    });
-    final storage = const FlutterSecureStorage();
-    final creds = CredentialStore(secrets: SecretStore(storage: storage));
-
-    final got = await creds.load(ChessPlatform.lichess);
-    expect(got?.username, 'magnus');
-    expect(got?.password, 'pw');
-    expect(await creds.load(ChessPlatform.chesscom), isNull);
-
-    final all = await storage.readAll();
-    expect(all.keys, ['chessx.secrets']);
-  });
 
   test('platforms and the AI key share the item without clobbering', () async {
     FlutterSecureStorage.setMockInitialValues({});

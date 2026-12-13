@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/automation/adapters/mock_dom_adapter.dart';
-import 'package:chessx/automation/adapters/platform_adapter.dart';
-import 'package:chessx/engine/chess_engine.dart';
-import 'package:chessx/engine/practice_difficulty.dart';
+import 'package:chessdex/automation/adapters/mock_dom_adapter.dart';
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/engine/chess_engine.dart';
+import 'package:chessdex/engine/practice_difficulty.dart';
 
 class _ScriptedEngine implements ChessEngine {
   @override
@@ -20,6 +20,7 @@ class _ScriptedEngine implements ChessEngine {
     required String fen,
     required List<String> uciMoves,
     required PracticeDifficulty difficulty,
+    Duration? moveTime,
   }) async {
     final board = ch.Chess();
     board.load(fen);
@@ -51,6 +52,7 @@ class _HangingEngine implements ChessEngine {
     required String fen,
     required List<String> uciMoves,
     required PracticeDifficulty difficulty,
+    Duration? moveTime,
   }) async {
     await Future.any([
       Future<void>.delayed(const Duration(days: 1)),

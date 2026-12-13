@@ -2,15 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:chessx/automation/bridge/webview_bridge.dart';
-import 'package:chessx/game/app_controller.dart';
-import 'package:chessx/game/credential_store.dart';
-import 'package:chessx/coach/coach_cast.dart';
-import 'package:chessx/objectives/objective_defs.dart';
-import 'package:chessx/openings/opening_repository.dart';
-import 'package:chessx/ui/feedback/feedback_system.dart';
-import 'package:chessx/ui/screens/database_screen.dart';
-import 'package:chessx/ui/theme/app_theme.dart';
+import 'package:chessdex/automation/bridge/webview_bridge.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/game/credential_store.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
+import 'package:chessdex/openings/opening_repository.dart';
+import 'package:chessdex/ui/feedback/feedback_system.dart';
+import 'package:chessdex/ui/screens/database_screen.dart';
+import 'package:chessdex/ui/theme/app_theme.dart';
 
 import '../support/fake_session.dart';
 

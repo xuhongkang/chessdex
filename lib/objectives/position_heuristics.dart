@@ -1,6 +1,6 @@
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/objectives/models.dart';
+import 'package:chessdex/objectives/models.dart';
 
 /// Snapshot of programmatic features we can derive without an engine eval.
 class PositionHeuristics {

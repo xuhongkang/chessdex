@@ -1,5 +1,5 @@
-import 'package:chessx/board/board_arrow.dart';
-import 'package:chessx/keywords/keyword_definition.dart';
+import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/keywords/keyword_definition.dart';
 
 /// A textbook position for every keyword, picked to show that idea (not
 /// one stock opening for all of them). Shown in the database, and on the

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:stockfish/stockfish.dart';
 
-import 'package:chessx/engine/chess_engine.dart';
-import 'package:chessx/engine/practice_difficulty.dart';
+import 'package:chessdex/engine/chess_engine.dart';
+import 'package:chessdex/engine/human_move_picker.dart';
+import 'package:chessdex/engine/practice_difficulty.dart';
 
 /// In-process Stockfish via the official Flutter FFI plugin (iOS / Android).
 ///
@@ -62,17 +64,17 @@ class StockfishFfiEngine implements ChessEngine {
   }
 
   int? _elo;
+  final _rng = math.Random();
+  int _sinceSlip = HumanStyle.slipGap;
 
+  HumanStyle get _style => HumanStyle.forElo(_elo ?? _difficulty?.elo ?? 1500);
+
+  /// Full strength with several lines scored; [pickHumanMove] plays the
+  /// rating (Stockfish's own limiter blunders in runs in sharp positions).
   Future<void> _applyDifficulty(PracticeDifficulty difficulty) async {
-    if (difficulty.usesUciElo) {
-      final elo = (_elo ?? difficulty.elo).clamp(1320, 3190);
-      _write('setoption name UCI_LimitStrength value true');
-      _write('setoption name UCI_Elo value $elo');
-      _write('setoption name Skill Level value 20');
-    } else {
-      _write('setoption name UCI_LimitStrength value false');
-      _write('setoption name Skill Level value ${difficulty.skillLevel ?? 0}');
-    }
+    _write('setoption name UCI_LimitStrength value false');
+    _write('setoption name Skill Level value 20');
+    _write('setoption name MultiPV value ${_style.multiPv}');
     _write('isready');
     await _waitFor((l) => l == 'readyok', timeout: const Duration(seconds: 5));
   }
@@ -82,6 +84,7 @@ class StockfishFfiEngine implements ChessEngine {
     required String fen,
     required List<String> uciMoves,
     required PracticeDifficulty difficulty,
+    Duration? moveTime,
   }) {
     final done = Completer<String>();
     final epoch = _searchEpoch;
@@ -95,6 +98,7 @@ class StockfishFfiEngine implements ChessEngine {
         final move = await _bestMoveLocked(
           fen: fen,
           difficulty: difficulty,
+          moveTime: moveTime,
           epoch: epoch,
         );
         if (!done.isCompleted) done.complete(move);
@@ -111,6 +115,7 @@ class StockfishFfiEngine implements ChessEngine {
     required String fen,
     required PracticeDifficulty difficulty,
     required int epoch,
+    Duration? moveTime,
   }) async {
     await _ensureReady();
     if (epoch != _searchEpoch) throw StateError('search cancelled');
@@ -123,16 +128,18 @@ class StockfishFfiEngine implements ChessEngine {
     // FEN avoids startpos+moves desync (same fix as the process engine).
     _write('position fen $fen');
 
-    final ms = difficulty.moveTime.inMilliseconds.clamp(100, 8000);
+    final ms = (moveTime ?? difficulty.moveTime).inMilliseconds.clamp(
+      100,
+      20000,
+    );
+    final style = _style;
+    final lines = MultiPvCollector();
+    final sub = _lines.stream.listen(lines.add);
     final bestFuture = _waitFor(
       (l) => l.startsWith('bestmove '),
       timeout: Duration(milliseconds: ms + 2500),
     );
-    if (!difficulty.usesUciElo && difficulty.maxNodes != null) {
-      _write('go nodes ${difficulty.maxNodes}');
-    } else {
-      _write('go movetime $ms');
-    }
+    _write('go depth ${style.depth} movetime $ms');
 
     try {
       final line = await bestFuture;
@@ -141,12 +148,23 @@ class StockfishFfiEngine implements ChessEngine {
       if (parts.length < 2 || parts[1] == '(none)') {
         throw StateError('Stockfish returned no move: $line');
       }
-      return parts[1];
+      final candidates = lines.candidates;
+      if (candidates.isEmpty) return parts[1];
+      final pick = pickHumanMove(
+        candidates,
+        style,
+        _rng,
+        canSlip: _sinceSlip >= HumanStyle.slipGap,
+      );
+      _sinceSlip = pick.slip ? 0 : _sinceSlip + 1;
+      return pick.uci;
     } on TimeoutException {
       try {
         _write('stop');
       } catch (_) {}
       rethrow;
+    } finally {
+      await sub.cancel();
     }
   }
 

@@ -1,7 +1,7 @@
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/board/board_arrow.dart';
-import 'package:chessx/keywords/keyword_examples.dart';
+import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/keywords/keyword_examples.dart';
 
 /// How a keyword talks to the board while hovered.
 enum KeywordBoardMode {

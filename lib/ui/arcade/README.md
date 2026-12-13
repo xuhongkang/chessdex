@@ -7,7 +7,7 @@ Screens styled widgets ad hoc (raw `AppBar`, `IconButton`, inline
 
 ## Solution
 
-**ChessX Pixel** — minimalist pixel-retro arcade. Every screen composes only
+**ChessDex Pixel** — minimalist pixel-retro arcade. Every screen composes only
 tokens + components from this folder (plus board widgets).
 
 ```

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/ui/widgets/chess_clock.dart';
+import 'package:chessdex/ui/widgets/chess_clock.dart';
 
 void main() {
   test('formatChessClock collapses scraped newlines', () {

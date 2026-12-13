@@ -1,7 +1,7 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chessx/game/game_phase.dart';
+import 'package:chessdex/game/game_phase.dart';
 
 void main() {
   test('start position is opening', () {

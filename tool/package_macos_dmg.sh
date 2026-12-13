@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Build a Finder-friendly ChessX .dmg: app on the left, Applications
+# Build a Finder-friendly ChessDex .dmg: app on the left, Applications
 # shortcut on the right, so people can drag to install.
 #
 # Usage:
-#   tool/package_macos_dmg.sh [path/to/chessx.app] [output.dmg] [volume name]
+#   tool/package_macos_dmg.sh [path/to/ChessDex.app] [output.dmg] [volume name]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP="${1:-$ROOT/build/macos/Build/Products/Release/chessx.app}"
-OUT="${2:-$ROOT/ChessX.dmg}"
+APP="${1:-$ROOT/build/macos/Build/Products/Release/ChessDex.app}"
+OUT="${2:-$ROOT/ChessDex.dmg}"
 # Volume names with spaces break some CI attach/osascript paths.
-VOLNAME="${3:-ChessX}"
+VOLNAME="${3:-ChessDex}"
 VOLNAME="${VOLNAME// /}"
 BG="$ROOT/assets/branding/dmg_background.png"
 
@@ -23,7 +23,7 @@ if [[ ! -f "$BG" ]]; then
   exit 1
 fi
 
-STAGE="$(mktemp -d "${TMPDIR:-/tmp}/chessx-dmg.XXXXXX")"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/chessdex-dmg.XXXXXX")"
 RW_DMG="${STAGE}.rw.dmg"
 # Finder's `tell disk` only works for volumes under /Volumes/<name>.
 MOUNTPOINT="/Volumes/$VOLNAME"
@@ -45,7 +45,7 @@ if [[ -d "$MOUNTPOINT" ]]; then
 fi
 
 mkdir -p "$STAGE/.background"
-ditto "$APP" "$STAGE/ChessX.app"
+ditto "$APP" "$STAGE/ChessDex.app"
 ln -s /Applications "$STAGE/Applications"
 cp "$BG" "$STAGE/.background/background.png"
 
@@ -68,7 +68,7 @@ if [[ ! -d "$MOUNTPOINT" ]]; then
   exit 1
 fi
 
-ditto "$STAGE/ChessX.app" "$MOUNTPOINT/ChessX.app"
+ditto "$STAGE/ChessDex.app" "$MOUNTPOINT/ChessDex.app"
 cp -a "$STAGE/Applications" "$MOUNTPOINT/Applications"
 mkdir -p "$MOUNTPOINT/.background"
 cp "$BG" "$MOUNTPOINT/.background/background.png"
@@ -88,7 +88,7 @@ tell application "Finder"
     set arrangement of viewOptions to not arranged
     set icon size of viewOptions to 128
     set background picture of viewOptions to file ".background:background.png"
-    set position of item "ChessX.app" of container window to {140, 170}
+    set position of item "ChessDex.app" of container window to {140, 170}
     set position of item "Applications" of container window to {420, 170}
     update without registering applications
     delay 1

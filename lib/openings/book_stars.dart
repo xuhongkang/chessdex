@@ -54,6 +54,6 @@ class BookStars extends ChangeNotifier {
 
   Future<File> _file() async {
     final dir = await getApplicationSupportDirectory();
-    return File(p.join(dir.path, 'chessx', 'book_stars.json'));
+    return File(p.join(dir.path, 'chessdex', 'book_stars.json'));
   }
 }

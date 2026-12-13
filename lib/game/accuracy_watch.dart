@@ -1,32 +1,27 @@
-import 'dart:async';
-
 import 'package:chess/chess.dart' as ch;
 
-import 'package:chessx/engine/stockfish_analyst.dart';
-import 'package:chessx/tactics/accuracy.dart';
-import 'package:chessx/tactics/move_insight.dart';
+import 'package:chessdex/engine/live_analysis.dart';
+import 'package:chessdex/tactics/accuracy.dart';
+import 'package:chessdex/tactics/move_insight.dart';
 
 /// The player's running accuracy for the current game.
 ///
-/// Scores the positions just before and after each of the player's moves —
-/// with Stockfish where it runs, the quick static read elsewhere — and feeds
-/// the winning chances each move gave up into an [AccuracyTracker].
+/// Scores the positions just before and after each of the player's moves
+/// and feeds the winning chances each move gave up into an
+/// [AccuracyTracker]. Evaluations come from the [live] search, which only
+/// ever looks at the current position; positions the game rushed past keep
+/// the quick static read.
 class AccuracyWatch {
-  AccuracyWatch({required this.analyst, required this.onChange});
+  AccuracyWatch({required this.live});
 
-  final PositionAnalyst? analyst;
-  final void Function() onChange;
-
-  static const _thinkTime = Duration(milliseconds: 150);
-
-  /// Evaluations in centipawns from White's side, by position key.
-  final Map<String, int> _evals = {};
-  final Set<String> _pending = {};
-  bool _closed = false;
+  final LiveAnalysis? live;
 
   /// Positions 0..n of the game, and plies with only one legal move.
   List<String> _fens = const [];
   Set<int> _forced = const {};
+
+  /// Positions 0..n from the last [update].
+  List<String> get fens => _fens;
   bool _playerWhite = true;
   int _bookPlies = 0;
 
@@ -60,18 +55,19 @@ class AccuracyWatch {
     _forced = forced;
     _playerWhite = playerWhite;
     _bookPlies = bookPlies;
-    _recompute(request: true);
+    refresh();
   }
 
-  void _recompute({bool request = false}) {
+  /// Re-scores with the latest evaluations.
+  void refresh() {
     final fens = _fens;
     AccuracyTracker? next;
     for (var i = 0; i + 1 < fens.length; i++) {
       if (i.isEven != _playerWhite || _forced.contains(i) || i < _bookPlies) {
         continue;
       }
-      final before = _eval(fens[i], request);
-      final after = _eval(fens[i + 1], request);
+      final before = _eval(fens[i]);
+      final after = _eval(fens[i + 1]);
       if (before == null || after == null) continue;
       final sign = _playerWhite ? 1 : -1;
       next ??= AccuracyTracker();
@@ -82,41 +78,18 @@ class AccuracyWatch {
     tracker = next;
   }
 
-  int? _eval(String fen, bool request) {
-    final key = _key(fen);
-    final known = _evals[key];
-    if (known != null || !request) return known;
-    final a = analyst;
-    if (a == null || _terminal(fen)) {
-      return _evals[key] = evaluateFen(fen);
-    }
-    if (_pending.add(key)) unawaited(_analyse(a, fen, key));
-    return null;
-  }
-
-  Future<void> _analyse(PositionAnalyst a, String fen, String key) async {
-    final lines = await a.analyse(fen, lines: 1, time: _thinkTime);
-    _pending.remove(key);
-    if (_closed) return;
-    final white = fen.split(' ')[1] == 'w';
-    _evals[key] = lines.isEmpty
-        ? evaluateFen(fen)
-        : (white ? lines.first.score : -lines.first.score);
-    _recompute();
-    onChange();
+  /// Null while the current position waits for its first evaluation.
+  int? _eval(String fen) {
+    final l = live;
+    if (l == null || _terminal(fen)) return evaluateFen(fen);
+    final e = l.evalOf(fen);
+    if (e != null) return e.white;
+    return LiveAnalysis.key(fen) == l.current ? null : evaluateFen(fen);
   }
 
   static bool _terminal(String fen) {
     final g = ch.Chess();
     if (!g.load(fen)) return true;
     return g.game_over;
-  }
-
-  /// Board, side, castling and en passant; move counters don't change it.
-  static String _key(String fen) => fen.split(' ').take(4).join(' ');
-
-  Future<void> dispose() async {
-    _closed = true;
-    await analyst?.dispose();
   }
 }
