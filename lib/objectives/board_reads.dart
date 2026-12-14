@@ -34,12 +34,37 @@ enum Wing {
   };
 }
 
-/// How a bishop sits relative to its own center pawns (Silman's test:
-/// center pawns on the bishop's color hem it in).
-enum BishopKind { good, bad, neutral }
+/// What a bishop is worth, judged by its pawns and its diagonals.
+///
+/// Silman's color test comes first: own center pawns on the bishop's color
+/// hem it in. But a bishop is only bad if that leaves it nothing to do: one
+/// with a working diagonal (like the Dragon's on g7, raking the long
+/// diagonal through their pieces and loose pawns) is [active], not bad. And
+/// a bishop whose diagonals run into enemy pawns their own pawns protect is
+/// "biting on granite" ([granite]): no prospects, whatever its color.
+enum BishopKind {
+  good,
+  active,
+  neutral,
+  bad,
+  granite;
+
+  /// Good in play: good by color, or bad by color but active.
+  bool get working => this == good || this == active;
+
+  /// Bad in play: hemmed in by its own pawns, or biting on granite.
+  bool get poor => this == bad || this == granite;
+}
 
 class BishopRead {
-  const BishopRead(this.square, this.kind, this.sameColorCenter, this.room);
+  const BishopRead(
+    this.square,
+    this.kind,
+    this.sameColorCenter,
+    this.room, {
+    this.reach = 0,
+    this.granite,
+  });
 
   final String square;
   final BishopKind kind;
@@ -49,6 +74,13 @@ class BishopRead {
 
   /// Squares it can move to right now.
   final int room;
+
+  /// Squares along its best forward diagonal before its own pawns or a
+  /// protected enemy pawn stop it (pieces and loose pawns don't).
+  final int reach;
+
+  /// The pawn-protected enemy pawn it bites on, when [kind] is granite.
+  final String? granite;
 
   bool get light => isLightSquare(square);
 }
@@ -144,20 +176,78 @@ class BoardReads {
       if ('cdef'.contains(sq[0]) && isLightSquare(sq) == light) sq,
   ].length;
 
+  /// A forward diagonal reaching this far is a working diagonal.
+  static const workingReach = 3;
+
+  /// A protected enemy pawn with fewer free squares than this in front of
+  /// a bishop with no working diagonal is granite.
+  static const graniteReach = 3;
+
   List<BishopRead> bishops({required bool mine}) => [
     for (final sq in piecesOf(ch.Chess.BISHOP, mine: mine))
       () {
         final light = isLightSquare(sq);
         final same = _centerPawnsOn(light: light, mine: mine);
         final other = _centerPawnsOn(light: !light, mine: mine);
-        final kind = same >= 2 && same > other
+        final hemmed = same >= 2 && same > other;
+        var reach = 0;
+        String? granite;
+        for (final ray in [_ray(sq, -1, mine: mine), _ray(sq, 1, mine: mine)]) {
+          if (ray.reach > reach) reach = ray.reach;
+          if (ray.granite != null && ray.reach < graniteReach) {
+            granite ??= ray.granite;
+          }
+        }
+        final working = reach >= workingReach;
+        final kind = working
+            ? (hemmed
+                  ? BishopKind.active
+                  : (same <= 1 && other >= same + 1
+                        ? BishopKind.good
+                        : BishopKind.neutral))
+            : granite != null
+            ? BishopKind.granite
+            : hemmed
             ? BishopKind.bad
             : (same <= 1 && other >= same + 1
                   ? BishopKind.good
                   : BishopKind.neutral);
-        return BishopRead(sq, kind, same, scan.mobility(sq).length);
+        return BishopRead(
+          sq,
+          kind,
+          same,
+          scan.mobility(sq).length,
+          reach: reach,
+          granite: kind == BishopKind.granite ? granite : null,
+        );
       }(),
   ];
+
+  /// The forward diagonal from [sq] toward file side [df]: how many squares
+  /// the bishop's pressure runs before its own pawn (durable) or a pawn
+  /// their pawns protect (granite) stops it. Pieces move and loose pawns can be
+  /// won, so it sees through both.
+  ({int reach, String? granite}) _ray(String sq, int df, {required bool mine}) {
+    final up = (mine ? white : !white) ? 1 : -1;
+    var f = sq.codeUnitAt(0) - 97 + df;
+    var r = int.parse(sq[1]) + up;
+    var reach = 0;
+    while (f >= 0 && f < 8 && r >= 1 && r <= 8) {
+      final s = _sq(f, r);
+      if (isType(s, ch.Chess.PAWN, mine: mine)) break;
+      if (isType(s, ch.Chess.PAWN, mine: !mine) &&
+          hitters(
+            s,
+            byMine: !mine,
+          ).any((a) => isType(a, ch.Chess.PAWN, mine: !mine))) {
+        return (reach: reach, granite: s);
+      }
+      reach++;
+      f += df;
+      r += up;
+    }
+    return (reach: reach, granite: null);
+  }
 
   static bool onLongDiagonal(String sq) => _longDiagonals.contains(sq);
 

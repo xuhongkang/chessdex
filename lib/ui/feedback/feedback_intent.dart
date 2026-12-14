@@ -31,8 +31,23 @@ enum FeedbackIntent {
   notify,
 
   // Game events, emitted by GameFeedbackWatcher / the board.
+  /// A move with no piece to it (several at once, or a jump in playback).
   move,
+
+  /// A quiet move, by the piece that made it: each lands with its own
+  /// weight.
+  movePawn,
+  moveKnight,
+  moveBishop,
+  moveRook,
+  moveQueen,
+  moveKing,
   capture,
+
+  /// Taking a rook or a queen.
+  captureHeavy,
+
+  /// A move that gives check (played instead of the move's own sound).
   check,
   castle,
   promote,
@@ -44,6 +59,9 @@ enum FeedbackIntent {
 
   /// A dropped move the rules rejected.
   illegal,
+
+  /// A piece picked up, by drag or tap.
+  pieceLift,
 
   // Move commentary (grades and tactics).
   tactic,

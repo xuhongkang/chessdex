@@ -65,11 +65,10 @@ class StockfishFfiEngine implements ChessEngine {
 
   int? _elo;
   final _rng = math.Random();
-  int _sinceSlip = HumanStyle.slipGap;
 
   HumanStyle get _style => HumanStyle.forElo(_elo ?? _difficulty?.elo ?? 1500);
 
-  /// Full strength with several lines scored; [pickHumanMove] plays the
+  /// Full strength with several lines scored; [playHumanMove] plays the
   /// rating (Stockfish's own limiter blunders in runs in sharp positions).
   Future<void> _applyDifficulty(PracticeDifficulty difficulty) async {
     _write('setoption name UCI_LimitStrength value false');
@@ -97,6 +96,7 @@ class StockfishFfiEngine implements ChessEngine {
       try {
         final move = await _bestMoveLocked(
           fen: fen,
+          uciMoves: uciMoves,
           difficulty: difficulty,
           moveTime: moveTime,
           epoch: epoch,
@@ -113,6 +113,7 @@ class StockfishFfiEngine implements ChessEngine {
 
   Future<String> _bestMoveLocked({
     required String fen,
+    required List<String> uciMoves,
     required PracticeDifficulty difficulty,
     required int epoch,
     Duration? moveTime,
@@ -132,40 +133,40 @@ class StockfishFfiEngine implements ChessEngine {
       100,
       20000,
     );
-    final style = _style;
-    final lines = MultiPvCollector();
-    final sub = _lines.stream.listen(lines.add);
-    final bestFuture = _waitFor(
-      (l) => l.startsWith('bestmove '),
-      timeout: Duration(milliseconds: ms + 2500),
+    final move = await playHumanMove(
+      style: _style,
+      rng: _rng,
+      moveTime: ms,
+      last: uciMoves.lastOrNull,
+      search: (go) async {
+        if (epoch != _searchEpoch) throw StateError('search cancelled');
+        final lines = MultiPvCollector();
+        final sub = _lines.stream.listen(lines.add);
+        try {
+          final bestFuture = _waitFor(
+            (l) => l.startsWith('bestmove '),
+            timeout: Duration(milliseconds: ms + 2500),
+          );
+          _write(go);
+          final line = await bestFuture;
+          if (epoch != _searchEpoch) throw StateError('search cancelled');
+          final parts = line.split(RegExp(r'\s+'));
+          final best = parts.length < 2 || parts[1] == '(none)'
+              ? null
+              : parts[1];
+          return (lines: lines.candidates, best: best);
+        } on TimeoutException {
+          try {
+            _write('stop');
+          } catch (_) {}
+          rethrow;
+        } finally {
+          await sub.cancel();
+        }
+      },
     );
-    _write('go depth ${style.depth} movetime $ms');
-
-    try {
-      final line = await bestFuture;
-      if (epoch != _searchEpoch) throw StateError('search cancelled');
-      final parts = line.split(RegExp(r'\s+'));
-      if (parts.length < 2 || parts[1] == '(none)') {
-        throw StateError('Stockfish returned no move: $line');
-      }
-      final candidates = lines.candidates;
-      if (candidates.isEmpty) return parts[1];
-      final pick = pickHumanMove(
-        candidates,
-        style,
-        _rng,
-        canSlip: _sinceSlip >= HumanStyle.slipGap,
-      );
-      _sinceSlip = pick.slip ? 0 : _sinceSlip + 1;
-      return pick.uci;
-    } on TimeoutException {
-      try {
-        _write('stop');
-      } catch (_) {}
-      rethrow;
-    } finally {
-      await sub.cancel();
-    }
+    if (move == null) throw StateError('Stockfish returned no move');
+    return move;
   }
 
   @override

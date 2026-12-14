@@ -9,6 +9,7 @@ import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/coach/coach_dialogue.dart';
 import 'package:chessdex/coach/coach_director.dart';
 import 'package:chessdex/practice/practice_opponents.dart';
+import 'package:chessdex/practice/practice_progress.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 import 'package:chessdex/tactics/position_grade.dart';
 import 'package:chessdex/ui/feedback/feedback_intent.dart';
@@ -44,7 +45,16 @@ class OpponentDirector extends ChangeNotifier {
   final math.Random _rng;
 
   PracticeOpponent? opponent;
-  OpponentLine? current;
+  OpponentLine? _said;
+
+  /// What shows across the board: a waiting line while they think, else
+  /// their latest line.
+  OpponentLine? get current => waiting ?? _said;
+
+  /// A line said while they think over their move. Gone once they move,
+  /// and never kept in [history] (so never in the saved game).
+  OpponentLine? waiting;
+
   final List<OpponentLine> history = [];
 
   int _seenPly = 0;
@@ -64,7 +74,9 @@ class OpponentDirector extends ChangeNotifier {
 
   void begin(PracticeOpponent? who) {
     opponent = who;
-    current = null;
+    _said = null;
+    waiting = null;
+    _waits = 0;
     history.clear();
     _seenPly = 0;
     _lastPly = -99;
@@ -153,16 +165,49 @@ class OpponentDirector extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// They've been thinking a while on their own move. Kept off the game's
-  /// line budget, but spaced out and never repeated.
+  /// Waiting lines a game, at most; plies between two; and the chance a
+  /// long think gets one at all. About two a game, and most long thinks
+  /// pass in silence.
+  static const maxWaits = 3;
+  static const waitGap = 12;
+  static const waitChance = 0.4;
+
+  int _waits = 0;
+
+  /// They've been thinking a while on their own move: sometimes they say
+  /// so. Lines rotate across games ([PracticeProgress.waitsSaid]), so the
+  /// same one doesn't come back until the rest have been said.
   void thinking(int ply) {
-    if (opponent == null || _ended) return;
-    if ((_uses[CoachCue.thinking] ?? 0) >= 4) return;
-    if (ply - _lastThinkPly < 6) return;
-    if (_say(CoachCue.thinking, ply, force: true)) _lastThinkPly = ply;
+    final who = opponent;
+    if (who == null || _ended || waiting != null) return;
+    if (_waits >= maxWaits || ply < 6 || ply - _lastThinkPly < waitGap) return;
+    if (_rng.nextDouble() >= waitChance) return;
+    final pool = waitingLines(who);
+    if (pool.isEmpty) return;
+    final progress = PracticeProgress.instance;
+    final text = pool[progress.waitsSaid(who) % pool.length];
+    progress.saidWait(who);
+    _waits++;
+    _lastThinkPly = ply;
+    waiting = OpponentLine(CoachCue.thinking, text, ply);
+    notifyListeners();
+  }
+
+  /// They moved: the waiting line goes, and with it the older line it
+  /// covered.
+  void doneThinking() {
+    if (waiting == null) return;
+    waiting = null;
+    _said = null;
+    notifyListeners();
   }
 
   int _lastThinkPly = -99;
+
+  /// [who]'s waiting lines in their rotation order (shuffled once, the same
+  /// way every time).
+  static List<String> waitingLines(PracticeOpponent who) =>
+      [...who.lines(CoachCue.thinking)]..shuffle(math.Random(who.index));
 
   static int _priority(CoachCue c) => switch (c) {
     CoachCue.brilliant || CoachCue.blunder => 8,
@@ -192,9 +237,6 @@ class OpponentDirector extends ChangeNotifier {
     CoachCue.ahead => 'Your opponent has pulled clearly ahead of you.',
     CoachCue.behind => 'You have pulled clearly ahead of your opponent.',
     CoachCue.idle => 'A quiet moment in the game. Make small talk.',
-    CoachCue.thinking =>
-      'You are taking a long think over your own move. Say something '
-          'while you think, without hinting at the move.',
     CoachCue.win => 'You just lost the game to your opponent.',
     CoachCue.loss => 'You just won the game against your opponent.',
     CoachCue.draw => 'The game just ended in a draw.',
@@ -248,7 +290,8 @@ class OpponentDirector extends ChangeNotifier {
 
   void _push(OpponentLine line) {
     history.add(line);
-    current = line;
+    _said = line;
+    waiting = null;
     notifyListeners();
   }
 }

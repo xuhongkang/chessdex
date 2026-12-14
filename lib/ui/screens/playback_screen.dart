@@ -14,6 +14,7 @@ import 'package:chessdex/history/game_record.dart';
 import 'package:chessdex/practice/practice_opponents.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_dialog.dart';
 import 'package:chessdex/ui/arcade/px_controls.dart';
 import 'package:chessdex/ui/arcade/px_icons.dart';
 import 'package:chessdex/ui/arcade/px_loader.dart';
@@ -25,6 +26,7 @@ import 'package:chessdex/ui/feedback/feedback_system.dart';
 import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/ui/widgets/chess_clock.dart';
 import 'package:chessdex/ui/widgets/coach_panel.dart';
 import 'package:chessdex/ui/widgets/mini_board.dart';
 import 'package:chessdex/ui/settings/app_settings.dart';
@@ -38,6 +40,16 @@ enum PlaybackShelf {
   link('Link');
 
   const PlaybackShelf(this.label);
+  final String label;
+}
+
+/// What the game panel shows beside the board.
+enum PlaybackTab {
+  moves('Moves'),
+  about('About'),
+  share('Share');
+
+  const PlaybackTab(this.label);
   final String label;
 }
 
@@ -78,6 +90,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   GameHistory get _history => widget.history ?? GameHistory.instance;
 
   PlaybackShelf _shelf = PlaybackShelf.mine;
+  PlaybackTab _tab = PlaybackTab.moves;
   GameRecord? _game;
   FamousGame? _famous;
   List<String> _positions = const [];
@@ -212,13 +225,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final i = to > from ? from : to;
     final before = ch.Chess();
     if (!before.load(_positions[i])) return;
-    emit(moveSound(boardPlacement(before), game.uci[i]));
-    if (to > from) {
-      final after = ch.Chess();
-      if (after.load(_positions[to]) && after.in_check && !after.in_checkmate) {
-        emit(FeedbackIntent.check);
-      }
-    }
+    final after = ch.Chess();
+    final gives =
+        to > from &&
+        after.load(_positions[to]) &&
+        after.in_check &&
+        !after.in_checkmate;
+    emit(moveSound(boardPlacement(before), game.uci[i], gives: gives));
   }
 
   void _togglePlay() {
@@ -485,52 +498,93 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       grade: grade,
       tactic: tactic,
     );
-    final controls = _controls();
+    final stage = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _strip(game, white: _flipped),
+        const SizedBox(height: 6),
+        board,
+        const SizedBox(height: 6),
+        _strip(game, white: !_flipped),
+        const SizedBox(height: 8),
+        _controls(),
+      ],
+    );
     final coach = _coachPanel(game);
-    final details = _details(game);
-    final side = coach == null
-        ? details
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              coach,
-              const SizedBox(height: 12),
-              Expanded(child: details),
-            ],
-          );
+    final side = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (coach != null) ...[coach, const SizedBox(height: 12)],
+        Expanded(child: _gamePanel(game)),
+      ],
+    );
     if (!wide) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: board,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: stage,
+            ),
           ),
-          const SizedBox(height: 8),
-          controls,
           const SizedBox(height: 12),
-          SizedBox(height: coach == null ? 520 : 760, child: side),
+          SizedBox(
+            height: coach == null ? 520 : (_bothSpeak(game) ? 820 : 680),
+            child: side,
+          ),
         ],
       );
     }
     return LayoutBuilder(
       builder: (context, c) {
-        final boardSide = (c.maxHeight - 64).clamp(240.0, c.maxWidth * 0.58);
+        // Room under and over the board for the two player strips and the
+        // controls.
+        final boardSide = (c.maxHeight - 150).clamp(240.0, c.maxWidth * 0.58);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: boardSide,
-              child: Column(
-                children: [board, const SizedBox(height: 8), controls],
-              ),
-            ),
+            SizedBox(width: boardSide, child: stage),
             const SizedBox(width: 16),
             Expanded(child: side),
           ],
         );
       },
     );
+  }
+
+  /// One player's strip beside the board: who they are, whose move it is,
+  /// and their clock at this point of the game.
+  Widget _strip(GameRecord game, {required bool white}) {
+    final clocks = game.clocksAt(_ply);
+    final atEnd = _ply == _positions.length - 1;
+    final toMove = !atEnd && _ply.isEven == white;
+    final mine = game.playerWhite == white;
+    final mover = _ply > 0 && _ply.isOdd == white;
+    final before = game.clocksAt(_ply - 1);
+    String? spent;
+    if (mover && clocks != null && before != null) {
+      final a = clockSeconds(white ? before.white : before.black);
+      final b = clockSeconds(white ? clocks.white : clocks.black);
+      if (a != null && b != null && a - b >= 1) spent = _duration(a - b);
+    }
+    return _PlayerStrip(
+      key: ValueKey('pb-strip-${white ? 'w' : 'b'}'),
+      name: white ? game.white : game.black,
+      white: white,
+      toMove: toMove,
+      mine: mine,
+      clock: clocks == null ? null : (white ? clocks.white : clocks.black),
+      spent: spent,
+    );
+  }
+
+  static String _duration(double seconds) {
+    final s = seconds.round();
+    return s < 60
+        ? '${s}s'
+        : '${s ~/ 60}m ${(s % 60).toString().padLeft(2, '0')}s';
   }
 
   /// The stored grade and tactic of the move that reached [ply]; nothing
@@ -611,17 +665,18 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     );
   }
 
-  Widget _details(GameRecord game) {
+  /// The game itself: what it was, then its moves, its story, or ways to
+  /// pass it on, one at a time.
+  Widget _gamePanel(GameRecord game) {
     final famous = _famous;
-    final coach = CoachId.values
-        .where((c) => c.title == game.coach)
-        .firstOrNull;
+    final notes = _lines(game).length;
     return PxPanel(
       title: famous?.title ?? 'Game',
       accent: famous != null ? AppColors.accentHot : AppColors.accent,
       expandChild: true,
-      child: ListView(
+      child: Column(
         key: const ValueKey('playback-details'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(game.title, style: AppType.display(size: 16, height: 1.2)),
           const SizedBox(height: 4),
@@ -637,98 +692,160 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             const SizedBox(height: 2),
             Text(game.opening!, style: AppType.label()),
           ],
-          if (famous != null) ...[
-            const SizedBox(height: 10),
-            Text(famous.summary, style: _body),
-            const SizedBox(height: 8),
-            const PxHeader('About this game', accent: AppColors.accentHot),
-            const SizedBox(height: 4),
-            Text(famous.why, style: _body),
-          ],
-          if (game.review case final review?) ...[
-            const SizedBox(height: 10),
-            PxBox(
-              fill: AppColors.surface,
-              edge: coach?.accent ?? AppColors.border,
-              shadowDepth: 0,
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (coach != null) ...[
-                    CoachPortrait(coach: coach, size: 40),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: Text(
-                      review,
-                      key: const ValueKey('playback-review'),
-                      style: _body,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          PxHeader(
-            _lines(game).isEmpty ? 'Moves' : 'Moves & commentary',
-            trailing: _lines(game).isEmpty
-                ? null
-                : Text('${_lines(game).length} notes', style: AppType.label()),
-          ),
-          const SizedBox(height: 6),
-          _notation(game),
-          const SizedBox(height: 14),
-          if (game.source != GameSource.famous) ...[
-            PxButton(
-              key: const ValueKey('share-link'),
-              title: 'Copy share link',
-              subtitle: 'Anyone with ChessDex can open it',
-              primary: true,
-              accent: PixelPalette.cyan,
-              trailing: const PxIcon(
-                PxIcons.link,
-                size: 16,
-                color: PixelPalette.ink,
-              ),
-              onPressed: () => _copy(
-                game.shareLink(),
-                'Link copied. Send it to anyone with ChessDex.',
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
+          const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(
-                child: PxButton(
-                  key: const ValueKey('copy-pgn'),
-                  title: 'Copy PGN',
-                  dense: true,
-                  onPressed: () => _copy(game.toPgn(), 'PGN copied.'),
-                ),
-              ),
-              if (game.source != GameSource.famous) ...[
-                const SizedBox(width: 8),
+              for (final t in PlaybackTab.values) ...[
+                if (t.index > 0) const SizedBox(width: 6),
                 Expanded(
-                  child: PxButton(
-                    title: 'Remove',
-                    dense: true,
-                    accent: AppColors.danger,
-                    onPressed: () async {
-                      await _history.remove(game.id);
-                      if (!mounted) return;
-                      setState(() => _game = null);
-                      _openFromRoute();
-                    },
+                  child: PxChip(
+                    key: ValueKey('pb-tab-${t.name}'),
+                    label: t == PlaybackTab.moves && notes > 0
+                        ? '${t.label} · $notes notes'
+                        : t.label,
+                    accent: famous != null
+                        ? AppColors.accentHot
+                        : AppColors.accent,
+                    selected: t == _tab,
+                    onPressed: () => setState(() => _tab = t),
                   ),
                 ),
               ],
             ],
           ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: switch (_tab) {
+              PlaybackTab.moves => ListView(
+                key: const ValueKey('pb-moves'),
+                children: [_notation(game)],
+              ),
+              PlaybackTab.about => _about(game),
+              PlaybackTab.share => _share(game),
+            },
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _about(GameRecord game) {
+    final famous = _famous;
+    final coach = CoachId.values
+        .where((c) => c.title == game.coach)
+        .firstOrNull;
+    final review = game.review;
+    final parts = <Widget>[
+      if (famous != null) ...[
+        Text(famous.summary, style: _body),
+        const SizedBox(height: 10),
+        const PxHeader('About this game', accent: AppColors.accentHot),
+        const SizedBox(height: 4),
+        Text(famous.why, style: _body),
+      ],
+      if (review != null) ...[
+        if (famous != null) const SizedBox(height: 12),
+        PxHeader('Takeaway', accent: coach?.accent ?? AppColors.accent),
+        const SizedBox(height: 6),
+        PxBox(
+          fill: AppColors.surface,
+          edge: coach?.accent ?? AppColors.border,
+          shadowDepth: 0,
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (coach != null) ...[
+                CoachPortrait(coach: coach, size: 40),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  review,
+                  key: const ValueKey('playback-review'),
+                  style: _body,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      if (game.clocks.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        const PxHeader('Time', accent: PixelPalette.cyan),
+        const SizedBox(height: 6),
+        Text(_timeSummary(game), style: _body),
+      ],
+    ];
+    if (parts.isEmpty) {
+      return Text(
+        'Nothing more was written about this game. Its moves and any lines '
+        'said during it are under Moves.',
+        style: _dim,
+      );
+    }
+    return ListView(key: const ValueKey('pb-about'), children: parts);
+  }
+
+  /// Where each side's clock started and ended.
+  static String _timeSummary(GameRecord game) {
+    final first = game.clocks.first;
+    final last = game.clocks.last;
+    String side(String name, String a, String b) =>
+        '$name: ${formatChessClock(a)} at the start, '
+        '${formatChessClock(b)} at the end.';
+    return [
+      side(game.white, first.white, last.white),
+      side(game.black, first.black, last.black),
+    ].join('\n');
+  }
+
+  Widget _share(GameRecord game) {
+    return ListView(
+      key: const ValueKey('pb-share'),
+      children: [
+        if (game.source != GameSource.famous) ...[
+          PxButton(
+            key: const ValueKey('share-link'),
+            title: 'Copy share link',
+            subtitle: 'Anyone with ChessDex can open it',
+            primary: true,
+            accent: PixelPalette.cyan,
+            trailing: const PxIcon(
+              PxIcons.link,
+              size: 16,
+              color: PixelPalette.ink,
+            ),
+            onPressed: () => _copy(
+              game.shareLink(),
+              'Link copied. Send it to anyone with ChessDex.',
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        PxButton(
+          key: const ValueKey('copy-pgn'),
+          title: 'Copy PGN',
+          subtitle: 'For any chess program',
+          dense: true,
+          onPressed: () => _copy(game.toPgn(), 'PGN copied.'),
+        ),
+        if (game.source != GameSource.famous) ...[
+          const SizedBox(height: 16),
+          PxButton(
+            key: const ValueKey('remove-game'),
+            title: 'Remove from my games',
+            dense: true,
+            accent: AppColors.danger,
+            onPressed: () async {
+              await _history.remove(game.id);
+              if (!mounted) return;
+              setState(() => _game = null);
+              _openFromRoute();
+            },
+          ),
+        ],
+      ],
     );
   }
 
@@ -742,11 +859,28 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   PracticeOpponent? _opponentFor(GameRecord game) =>
       _famous != null ? null : PracticeOpponent.lookup(game.opponent);
 
-  List<SpokenLine> _lines(GameRecord game) => switch (_famous) {
-    final f? => FamousDialogue.instance.lines(f.id, _watcher),
-    null => game.dialogue,
-  };
+  /// What was said along the game. Waiting lines ("Give me a second")
+  /// belong to the live game only; older saves that kept them drop them.
+  List<SpokenLine> _lines(GameRecord game) {
+    if (_famous case final f?) {
+      return FamousDialogue.instance.lines(f.id, _watcher);
+    }
+    final waits = _opponentFor(game)?.lines(CoachCue.thinking).toSet() ?? {};
+    return [
+      for (final l in game.dialogue)
+        if (l.speaker != Speaker.opponent || !waits.contains(l.text)) l,
+    ];
+  }
 
+  /// The game has a coach panel and an opponent panel.
+  bool _bothSpeak(GameRecord game) =>
+      _famous == null &&
+      _speakerFor(game) != null &&
+      _opponentFor(game) != null &&
+      _lines(game).any((l) => l.speaker == Speaker.opponent) &&
+      _lines(game).any((l) => l.speaker == Speaker.coach);
+
+  /// The coach's panel, then the opponent's under it when one spoke.
   Widget? _coachPanel(GameRecord game) {
     final coach = _speakerFor(game);
     final opp = _opponentFor(game);
@@ -763,87 +897,130 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         child: PxLoader(label: 'Loading commentary', accent: accent),
       );
     }
-    final said = lines.where((l) => l.ply <= _ply).lastOrNull;
-    final byOpponent = said?.speaker == Speaker.opponent && opp != null;
-    final accent = byOpponent
-        ? opp.accent
-        : (coach?.accent ?? opp?.accent ?? AppColors.accent);
-    final name = byOpponent ? opp.title : (coach?.title ?? opp!.title);
+    bool fromOpponent(SpokenLine l) =>
+        l.speaker == Speaker.opponent && opp != null;
+    final coachLines = [
+      for (final l in lines)
+        if (!fromOpponent(l)) l,
+    ];
+    final oppLines = [
+      for (final l in lines)
+        if (fromOpponent(l)) l,
+    ];
     final picker = famous == null
         ? null
         : FamousDialogue.instance.coachesFor(famous.id);
-    return PxPanel(
-      key: const ValueKey('playback-coach'),
-      title: 'Coach',
-      accent: accent,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (picker != null && picker.isNotEmpty) ...[
-            Text('Watch with', style: AppType.label()),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
+    final showCoach =
+        coach != null && (famous != null || coachLines.isNotEmpty);
+    final showOpp = opp != null && oppLines.isNotEmpty;
+    if (!showCoach && !showOpp) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showCoach)
+          PxPanel(
+            key: const ValueKey('playback-coach'),
+            title: 'Coach',
+            accent: coach.accent,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final c in picker)
-                  Tooltip(
-                    message: c.title,
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        key: ValueKey('watch-${c.name}'),
-                        onTap: () => setState(() => _watcher = c),
-                        child: Opacity(
-                          opacity: c == _watcher ? 1 : 0.55,
-                          child: CoachPortrait(coach: c, size: 28),
+                if (picker != null && picker.isNotEmpty) ...[
+                  Text('Watch with', style: AppType.label()),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (final c in picker)
+                        Tooltip(
+                          message: c.title,
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              key: ValueKey('watch-${c.name}'),
+                              onTap: () => setState(() => _watcher = c),
+                              child: Opacity(
+                                opacity: c == _watcher ? 1 : 0.55,
+                                child: CoachPortrait(coach: c, size: 28),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
+                  const SizedBox(height: 10),
+                ],
+                _speech(
+                  id: 'coach',
+                  portrait: CoachPortrait(coach: coach, size: 44),
+                  name: coach.title,
+                  accent: coach.accent,
+                  lines: coachLines,
+                ),
               ],
             ),
-            const SizedBox(height: 10),
-          ],
-          Row(
+          ),
+        if (showCoach && showOpp) const SizedBox(height: 12),
+        if (showOpp)
+          PxPanel(
+            key: const ValueKey('playback-opponent'),
+            title: 'Opponent',
+            accent: opp.accent,
+            child: _speech(
+              id: 'opponent',
+              portrait: OpponentPortrait(opponent: opp, size: 44),
+              name: opp.title,
+              accent: opp.accent,
+              lines: oppLines,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// A portrait and the latest of [lines] said by now, typed out a letter
+  /// at a time like in a live game.
+  Widget _speech({
+    required String id,
+    required Widget portrait,
+    required String name,
+    required Color accent,
+    required List<SpokenLine> lines,
+  }) {
+    final said = lines.where((l) => l.ply <= _ply).lastOrNull;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        portrait,
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (byOpponent)
-                OpponentPortrait(opponent: opp, size: 44)
-              else if (coach != null)
-                CoachPortrait(coach: coach, size: 44)
+              Text(name.toUpperCase(), style: AppType.label(color: accent)),
+              const SizedBox(height: 4),
+              if (said == null)
+                Text(
+                  lines.isEmpty
+                      ? 'No lines for this game yet.'
+                      : 'Step forward and $name will chime in.',
+                  key: ValueKey('playback-$id-waiting'),
+                  style: _dim,
+                )
               else
-                OpponentPortrait(opponent: opp!, size: 44),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name.toUpperCase(),
-                      style: AppType.label(color: accent),
-                    ),
-                    const SizedBox(height: 4),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 160),
-                      child: Text(
-                        said?.text ??
-                            (lines.isEmpty
-                                ? 'No lines for this game yet.'
-                                : 'Step forward and $name will chime in.'),
-                        key: ValueKey(
-                          'playback-coach-line-${said?.ply}-${said?.text.hashCode}',
-                        ),
-                        style: said == null ? _dim : _body,
-                      ),
-                    ),
-                  ],
+                PxTypewriter(
+                  key: ValueKey(
+                    'playback-$id-line-${said.ply}-${said.text.hashCode}',
+                  ),
+                  text: said.text,
+                  style: _body,
+                  charsPerSecond: 60,
                 ),
-              ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1069,6 +1246,89 @@ class _MoveChip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One side of the replayed game: a piece swatch, the name, the time that
+/// side's last move took, and its clock at the shown move.
+class _PlayerStrip extends StatelessWidget {
+  const _PlayerStrip({
+    super.key,
+    required this.name,
+    required this.white,
+    required this.toMove,
+    required this.mine,
+    this.clock,
+    this.spent,
+  });
+
+  final String name;
+  final bool white;
+  final bool toMove;
+  final bool mine;
+  final String? clock;
+  final String? spent;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = mine ? AppColors.accent : PixelPalette.cyan;
+    final secs = clock == null ? null : clockSeconds(clock!);
+    final low = secs != null && secs < 10;
+    return PxBox(
+      fill: toMove ? AppColors.surfaceElevated : AppColors.surface,
+      edge: toMove ? accent : AppColors.border,
+      shadowDepth: 0,
+      padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+      child: Row(
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: white ? PixelPalette.white : PixelPalette.ink,
+              border: Border.all(color: AppColors.border, width: 2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              mine ? '$name (you)' : name,
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: AppType.bodyPrimary(
+                size: AppType.minBody,
+                weight: FontWeight.w700,
+                color: toMove ? AppColors.textPrimary : AppColors.textSecondary,
+              ),
+            ),
+          ),
+          if (spent != null) ...[
+            Text(spent!, style: AppType.label()),
+            const SizedBox(width: 8),
+          ],
+          if (clock != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              color: toMove
+                  ? (low ? PixelPalette.white : accent)
+                  : PixelPalette.ink,
+              child: Text(
+                formatChessClock(clock!),
+                style: AppType.display(
+                  size: 15,
+                  height: 1,
+                  color: low
+                      ? PixelPalette.red
+                      : (toMove ? PixelPalette.ink : AppColors.textSecondary),
+                ),
+              ),
+            )
+          else
+            const SizedBox(height: 25),
+        ],
       ),
     );
   }

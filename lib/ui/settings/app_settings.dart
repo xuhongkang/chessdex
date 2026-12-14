@@ -34,9 +34,6 @@ class AppSettings extends ChangeNotifier {
   /// Accuracy letter next to the material bar.
   bool positionGrade = true;
 
-  /// Show the accuracy letter during online games, not only after them.
-  bool liveAccuracyOnline = false;
-
   /// Backseat coach for new games ([CoachId] name), or 'none'.
   String coach = 'ruth';
 
@@ -60,7 +57,6 @@ class AppSettings extends ChangeNotifier {
     bool? moveGrades,
     bool? objectiveMarks,
     bool? positionGrade,
-    bool? liveAccuracyOnline,
     String? coach,
     String? opponent,
     String? agnesPrompt,
@@ -73,7 +69,6 @@ class AppSettings extends ChangeNotifier {
     this.moveGrades = moveGrades ?? this.moveGrades;
     this.objectiveMarks = objectiveMarks ?? this.objectiveMarks;
     this.positionGrade = positionGrade ?? this.positionGrade;
-    this.liveAccuracyOnline = liveAccuracyOnline ?? this.liveAccuracyOnline;
     this.coach = coach ?? this.coach;
     this.opponent = opponent ?? this.opponent;
     this.agnesPrompt = agnesPrompt ?? this.agnesPrompt;
@@ -95,8 +90,6 @@ class AppSettings extends ChangeNotifier {
         moveGrades = m['moveGrades'] as bool? ?? moveGrades;
         objectiveMarks = m['objectiveMarks'] as bool? ?? objectiveMarks;
         positionGrade = m['positionGrade'] as bool? ?? positionGrade;
-        liveAccuracyOnline =
-            m['liveAccuracyOnline'] as bool? ?? liveAccuracyOnline;
         coach = m['coach'] as String? ?? coach;
         opponent = m['opponent'] as String? ?? opponent;
         agnesPrompt = m['agnesPrompt'] as String? ?? agnesPrompt;
@@ -133,7 +126,6 @@ class AppSettings extends ChangeNotifier {
           'moveGrades': moveGrades,
           'objectiveMarks': objectiveMarks,
           'positionGrade': positionGrade,
-          'liveAccuracyOnline': liveAccuracyOnline,
           'coach': coach,
           'opponent': opponent,
           'agnesPrompt': agnesPrompt,

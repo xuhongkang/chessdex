@@ -193,13 +193,6 @@ class _SettingsBodyState extends State<_SettingsBody> {
               value: app.positionGrade,
               onChanged: (v) => app.update(positionGrade: v),
             ),
-            PxToggle(
-              label: 'Live accuracy online',
-              caption:
-                  'Show it during Lichess / Chess.com games, not just after',
-              value: app.liveAccuracyOnline,
-              onChanged: (v) => app.update(liveAccuracyOnline: v),
-            ),
             const SizedBox(height: 16),
             const PxHeader('Game', accent: AppColors.accent),
             PxToggle(

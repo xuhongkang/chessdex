@@ -241,7 +241,7 @@ void main() {
         platform: ChessPlatform.practice,
       );
       final objs = h.session.objectives
-        ..trained = const [Objective.maneuvering, Objective.attacking]
+        ..trained = const [Objective.control, Objective.pressure]
         ..states = {};
       // A French Advance: the center locks and the structure matters.
       await tester.runAsync(
@@ -296,8 +296,8 @@ void main() {
     testWidgets('lesson $name', (tester) async {
       final h = await midgame(tester);
       final objs = h.session.objectives;
-      objs.answerCheck(Objective.maneuvering, 'closed');
-      objs.dismissFeedback(Objective.maneuvering);
+      objs.answerCheck(Objective.control, 'closed');
+      objs.dismissFeedback(Objective.control);
       await tester.runAsync(() => h.play(['Nxd4', 'Qxd4', 'Qe2', 'a6']));
       for (final c in objs.dueChecks) {
         objs.snoozeCheck(c);
@@ -336,16 +336,16 @@ void main() {
     testWidgets('objectives $name', (tester) async {
       final h = await midgame(tester);
       final objs = h.session.objectives;
-      objs.answerCheck(Objective.maneuvering, 'open');
+      objs.answerCheck(Objective.control, 'open');
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await _capture(tester, 'readfeedback_$name');
-      objs.dismissFeedback(Objective.maneuvering);
+      objs.dismissFeedback(Objective.control);
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      final task = objs.stateOf(Objective.maneuvering).tasks.first;
+      final task = objs.stateOf(Objective.control).tasks.first;
       h.session.setKeywordEffect(
         KeywordBoardEffect(
           mode: KeywordBoardMode.highlight,
@@ -425,9 +425,13 @@ void main() {
         }
         if (section == DbSection.objectives) {
           await tester.scrollUntilVisible(
-            find.byKey(const ValueKey('db-branch-maneuvering-closed')),
+            find.byKey(const ValueKey('db-branch-control-maneuvering-closed')),
             300,
-            scrollable: find.byType(Scrollable).last,
+            maxScrolls: 200,
+            scrollable: find.descendant(
+              of: find.byKey(const ValueKey('db-scroll')),
+              matching: find.byType(Scrollable),
+            ),
           );
           await tester.pump(const Duration(milliseconds: 200));
           await _capture(tester, 'database_objectives_maneuvering_$name');

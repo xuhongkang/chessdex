@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,48 +44,71 @@ void main() {
   test(
     'a quick check comes up once the objective wakes, one at a time',
     () async {
-      await start([Objective.maneuvering, Objective.space]);
+      await start([Objective.control, Objective.pressure]);
       at(ch.Chess.DEFAULT_POSITION, 0, phase: GamePhase.opening);
       expect(objs.dueCheck, isNull);
-      expect(objs.stateOf(Objective.maneuvering).awake, isFalse);
+      expect(objs.stateOf(Objective.control).awake, isFalse);
 
       at(french, 12);
-      expect(objs.dueCheck, Objective.maneuvering);
-      expect(objs.stateOf(Objective.space).due, isFalse);
+      expect(objs.dueCheck, Objective.control);
+      expect(objs.stateOf(Objective.pressure).due, isFalse);
     },
   );
 
+  test('the endgame asks less often and shows fewer tasks', () async {
+    const rooks = '8/5pk1/6p1/8/3R4/6P1/5PK1/3r4 w - - 0 40';
+    final every = Objective.fundamentals.everyPlies;
+    await start([Objective.fundamentals]);
+    at(rooks, 60, phase: GamePhase.endgame);
+    final s = objs.stateOf(Objective.fundamentals);
+    expect(s.due, isTrue);
+    objs.answerCheck(Objective.fundamentals, s.prompt!.options.first.id);
+
+    at(rooks, 60 + every, phase: GamePhase.endgame);
+    expect(s.due, isFalse, reason: 'the middlegame pace would ask here');
+    final later = 60 + max<int>(2 * every, ObjectivesController.endgameGap);
+    at(rooks, later, phase: GamePhase.endgame);
+    expect(s.due, isTrue);
+
+    for (final st in objs.states.values) {
+      expect(
+        st.tasks.length,
+        lessThanOrEqualTo(ObjectivesController.endgameTasks),
+      );
+    }
+  });
+
   test('answers steer the branch; open and closed swap the tasks', () async {
-    await start([Objective.maneuvering]);
+    await start([Objective.control]);
     at(french, 12);
-    final s = objs.stateOf(Objective.maneuvering);
+    final s = objs.stateOf(Objective.control);
     expect(s.boardBranch, isTrue);
     expect(s.branch, 'closed');
 
-    objs.answerCheck(Objective.maneuvering, 'open');
+    objs.answerCheck(Objective.control, 'open');
     expect(s.branch, 'open');
     expect(s.boardBranch, isFalse);
-    expect(s.tasks.map((t) => t.id), contains(TaskId.fixBadBishop));
+    expect(s.tasks.map((t) => t.id), contains(TaskId.aimGoodBishop));
     expect(s.tasks.map((t) => t.id), isNot(contains(TaskId.occupyOutpost)));
     expect(s.boardAtRead!.agrees('open'), isFalse);
 
-    objs.answerCheck(Objective.maneuvering, 'closed');
+    objs.answerCheck(Objective.control, 'closed');
     expect(s.branch, 'closed');
     expect(s.tasks.map((t) => t.id), contains(TaskId.occupyOutpost));
     expect(s.boardAtRead!.agrees('closed'), isTrue);
   });
 
   test('each ask is a different question that builds on the last', () async {
-    await start([Objective.pieceSafety]);
+    await start([Objective.fundamentals]);
     final asked = <String>[];
     var ply = 20;
     for (var i = 0; i < 6; i++) {
       at(french, ply);
-      final s = objs.stateOf(Objective.pieceSafety);
+      final s = objs.stateOf(Objective.fundamentals);
       expect(s.due, isTrue, reason: 'ask $i at ply $ply');
       asked.add(s.prompt!.id);
-      objs.answerCheck(Objective.pieceSafety, s.prompt!.options.first.id);
-      ply += Objective.pieceSafety.def.check.everyPlies;
+      objs.answerCheck(Objective.fundamentals, s.prompt!.options.first.id);
+      ply += Objective.fundamentals.everyPlies;
     }
     for (var i = 1; i < asked.length; i++) {
       expect(asked[i], isNot(asked[i - 1]), reason: asked.join(', '));
@@ -94,10 +119,10 @@ void main() {
   test(
     'an answer leaves "you said / board says" feedback with a tip',
     () async {
-      await start([Objective.maneuvering]);
+      await start([Objective.control]);
       at(french, 12);
-      objs.answerCheck(Objective.maneuvering, 'open');
-      final f = objs.stateOf(Objective.maneuvering).feedback!;
+      objs.answerCheck(Objective.control, 'open');
+      final f = objs.stateOf(Objective.control).feedback!;
       expect(f.you, 'Open');
       expect(f.board, 'Closed');
       expect(f.agrees, isFalse);
@@ -106,12 +131,12 @@ void main() {
   );
 
   test('objectives with the latest task activity come first', () async {
-    await start([Objective.maneuvering, Objective.space, Objective.attacking]);
+    await start([Objective.control, Objective.pressure, Objective.counter]);
     expect(objs.ordered, objs.trained, reason: 'no activity yet');
     final (a, b, c) = (
-      Objective.maneuvering,
-      Objective.space,
-      Objective.attacking,
+      Objective.control,
+      Objective.pressure,
+      Objective.counter,
     );
     objs.stateOf(a).activity = 1; // a task from A arrives
     objs.stateOf(b).activity = 2; // then one from B
@@ -122,9 +147,9 @@ void main() {
     expect(objs.ordered, [b, a, c]);
 
     // A real refresh stamps the objective whose tasks arrived.
-    await start([Objective.space, Objective.maneuvering]);
+    await start([Objective.pressure, Objective.control]);
     at(french, 12);
-    final m = objs.stateOf(Objective.maneuvering);
+    final m = objs.stateOf(Objective.control);
     expect(m.tasks, isNotEmpty);
     expect(m.activity, greaterThan(0));
   });
@@ -132,85 +157,82 @@ void main() {
   test(
     'read feedback stays in task mode until dismissed or a move later',
     () async {
-      await start([Objective.maneuvering]);
+      await start([Objective.control]);
       at(french, 12);
-      objs.answerCheck(Objective.maneuvering, 'open');
-      expect(objs.actions, [Objective.maneuvering]);
-      objs.dismissFeedback(Objective.maneuvering);
+      objs.answerCheck(Objective.control, 'open');
+      expect(objs.actions, [Objective.control]);
+      objs.dismissFeedback(Objective.control);
       expect(objs.actions, isEmpty);
 
-      objs.askNow(Objective.maneuvering);
-      objs.answerCheck(Objective.maneuvering, 'closed');
+      objs.askNow(Objective.control);
+      objs.answerCheck(Objective.control, 'closed');
       at(french, 13);
-      expect(objs.actions, [Objective.maneuvering]);
+      expect(objs.actions, [Objective.control]);
       at(french, 12 + ObjectivesController.feedbackPlies);
       expect(objs.actions, isEmpty);
     },
   );
 
   test('checks recur every few moves, not every move', () async {
-    await start([Objective.maneuvering]);
+    await start([Objective.control]);
     at(french, 12);
-    objs.answerCheck(Objective.maneuvering, 'closed');
-    final every = Objective.maneuvering.def.check.everyPlies;
+    objs.answerCheck(Objective.control, 'closed');
+    final every = Objective.control.everyPlies;
     for (var p = 13; p < 12 + every; p++) {
       at(french, p);
       expect(objs.dueCheck, isNull, reason: 'ply $p');
     }
     at(french, 12 + every);
-    expect(objs.dueCheck, Objective.maneuvering);
-    expect(
-      objs.stateOf(Objective.maneuvering).dueReason,
-      contains('A few moves'),
-    );
+    expect(objs.dueCheck, Objective.control);
+    expect(objs.stateOf(Objective.control).dueReason, contains('A few moves'));
   });
 
   test('a changed structure asks again early, but not right away', () async {
-    await start([Objective.maneuvering]);
+    await start([Objective.control]);
     at(french, 12);
-    objs.answerCheck(Objective.maneuvering, 'closed');
+    objs.answerCheck(Objective.control, 'closed');
     at(openCenter, 14);
     expect(objs.dueCheck, isNull);
     at(openCenter, 12 + ObjectivesController.minGap);
-    expect(objs.dueCheck, Objective.maneuvering);
+    expect(objs.dueCheck, Objective.control);
     expect(
-      objs.stateOf(Objective.maneuvering).dueReason,
+      objs.stateOf(Objective.control).dueReason,
       contains('position changed'),
     );
   });
 
   test('later steps a check aside; an unanswered check lapses', () async {
-    await start([Objective.maneuvering, Objective.space]);
+    await start([Objective.control, Objective.pressure]);
     at(french, 12);
-    objs.snoozeCheck(Objective.maneuvering);
-    expect(objs.stateOf(Objective.maneuvering).due, isFalse);
+    objs.snoozeCheck(Objective.control);
+    expect(objs.stateOf(Objective.control).due, isFalse);
     // The next objective may ask in its place.
-    expect(objs.dueCheck, Objective.space);
-    objs.snoozeCheck(Objective.space);
+    expect(objs.dueCheck, Objective.pressure);
+    objs.snoozeCheck(Objective.pressure);
     at(french, 13);
     expect(objs.dueCheck, isNull);
     at(french, 12 + ObjectivesController.minGap);
-    expect(objs.dueCheck, Objective.maneuvering);
+    expect(objs.dueCheck, Objective.control);
     at(
       french,
       12 + ObjectivesController.minGap + ObjectivesController.lapsePlies,
     );
-    expect(objs.stateOf(Objective.maneuvering).due, isFalse);
+    expect(objs.stateOf(Objective.control).due, isFalse);
   });
 
   test('checks off: the branch follows the board, nothing is asked', () async {
-    await start([Objective.maneuvering]);
+    await start([Objective.control]);
     objs.store.questsEnabled = false;
     at(french, 12);
     expect(objs.dueCheck, isNull);
-    expect(objs.stateOf(Objective.maneuvering).branch, 'closed');
+    expect(objs.stateOf(Objective.control).branch, 'closed');
   });
 
   test('a finished task counts once, flashes, then makes room', () async {
-    await start([Objective.maneuvering]);
+    await start([Objective.control]);
     objs.store.questsEnabled = false;
     at(french, 12);
-    final s = objs.stateOf(Objective.maneuvering);
+    final s = objs.stateOf(Objective.control);
     expect(
       s.tasks.where((t) => t.id == TaskId.occupyOutpost).single.done,
       isFalse,
@@ -219,9 +241,10 @@ void main() {
         'r1bqkbnr/pp3ppp/2nNp3/2ppP3/3P4/2P5/PP3PPP/RNBQKB1R b KQkq - 0 6';
     at(knightIn, 13);
     expect(objs.completedNow, contains('occupyOutpost'));
-    expect(s.done, 1);
-    expect(objs.tasksDone, 1);
-    expect(objs.doneByObjective[Objective.maneuvering], 1);
+    final done = s.done;
+    expect(done, objs.completedNow.length);
+    expect(objs.tasksDone, done);
+    expect(objs.doneByObjective[Objective.control], done);
     expect(
       s.tasks.where((t) => t.id == TaskId.occupyOutpost).single.done,
       isTrue,
@@ -239,23 +262,23 @@ void main() {
       isFalse,
     );
     at(knightIn, 21);
-    expect(s.done, 1);
+    expect(s.done, done);
   });
 
   test('never more than three tasks per card', () async {
-    await start([Objective.maneuvering]);
+    await start([Objective.control]);
     objs.store.questsEnabled = false;
     at(french, 12);
-    final s = objs.stateOf(Objective.maneuvering);
+    final s = objs.stateOf(Objective.control);
     expect(s.tasks.length, lessThanOrEqualTo(ObjectivesController.maxTasks));
   });
 
   test('reads are tallied and stored for later', () async {
-    await start([Objective.maneuvering]);
+    await start([Objective.control]);
     at(french, 12);
-    objs.answerCheck(Objective.maneuvering, 'open');
+    objs.answerCheck(Objective.control, 'open');
     expect(objs.readTally, (made: 1, agreed: 0));
-    expect(objs.store.reads.single.objective, Objective.maneuvering);
+    expect(objs.store.reads.single.objective, Objective.control);
     expect(objs.store.reads.single.board, 'closed');
   });
 
@@ -272,7 +295,7 @@ void main() {
   });
 
   test('a half-finished exchange does not read as an imbalance', () async {
-    await start([Objective.endgame]);
+    await start([Objective.control]);
     final chess = ch.Chess();
     for (final san in ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Bxc6']) {
       chess.move(san);
@@ -318,7 +341,7 @@ void main() {
         store.addRead(
           ReadRecord(
             game: 'g',
-            objective: Objective.space,
+            objective: Objective.pressure,
             read: 'more',
             ply: i,
           ),

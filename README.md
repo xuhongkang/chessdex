@@ -55,11 +55,20 @@ gaps and is useful to people.
 
 ## What it does
 
-- **Objectives:** directions in learning — maneuvering, space, pawn structure, initiative,
-  attacking, defending, converting, piece safety, endgames — each made of live tasks read off
-  the board (outposts, bad bishops, entry squares, pawn breaks). Every few moves a one-click
-  quick check ("open or closed?", "where is their play coming from?") steers the objective.
-- **Coaches:** a cast of characters who talk to you about the position: trade-offs, plans and
+- **Objectives:** four directions in learning, each asking one question. Fundamentals
+  ("Is it safe?", from Heisman) is the strict, beginner-friendly version of everything, with an optional
+  look-before-you-move check. Pressure ("Where are their weaknesses?") covers attack,
+  initiative and space. Control ("Which piece is worst?") covers maneuvering, coordination and
+  pawn structure. Counter ("What do they want?") covers reading their plan, defending and
+  counterattacking. Each is made of live tasks read off the board (outposts, bad bishops,
+  entry squares, pawn breaks, mating nets), and each carries its own endgame stage. Every few
+  moves a one-click quick check ("open or closed?", "where is their play coming from?")
+  steers it. The other three questions are Aagaard's, and every idea borrowed from a player
+  or teacher (Nimzowitsch's blockade, Capablanca's pawn islands, Tarrasch's rooks behind
+  passed pawns) carries their name; the Database links each person to their ideas.
+- **Coaches:** pick an objective, then a coach who trains it: one objective, a pair (build and
+  strike, the squeeze, sharp play), or all three of Pressure, Control and Counter. A cast of
+  characters who talk to you about the position: trade-offs, plans and
   the questions worth asking. Optional AI-written dialogue with your own API key; built-in
   lines otherwise.
 - **Opening book:** about 3,800 named lines from
@@ -67,7 +76,6 @@ gaps and is useful to people.
   cards, plans, traps and tags.
 - **Accuracy letter:** a grade from F to S+ that starts mid-scale and follows your recent form;
   sharp play lifts it quickly, and a big oversight leaves a mark that takes a while to recover.
-  During online games it waits until the game is over by default.
 - **Practice opponents:** Stockfish-backed characters with their own ratings, openings and
   temperaments, for when you want consistent sparring.
 - **Database:** your history, replays with annotations, famous games, and a glossary of the

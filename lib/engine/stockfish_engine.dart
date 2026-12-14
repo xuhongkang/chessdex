@@ -120,11 +120,10 @@ class StockfishEngine implements ChessEngine {
 
   int? _elo;
   final _rng = math.Random();
-  int _sinceSlip = HumanStyle.slipGap;
 
   HumanStyle get _style => HumanStyle.forElo(_elo ?? _difficulty?.elo ?? 1500);
 
-  /// Full strength with several lines scored; [pickHumanMove] plays the
+  /// Full strength with several lines scored; [playHumanMove] plays the
   /// rating (Stockfish's own limiter blunders in runs in sharp positions).
   Future<void> _applyDifficulty(PracticeDifficulty difficulty) async {
     await _send('setoption name UCI_LimitStrength value false');
@@ -209,35 +208,36 @@ class StockfishEngine implements ChessEngine {
         100,
         20000,
       );
-      final style = _style;
-      final lines = MultiPvCollector();
-      final sub = _lines.stream.listen(lines.add);
-      final String line;
-      try {
-        // Engine-side ceiling: movetime + small grace, never multi-minute.
-        line = await _sendAndWait(
-          'go depth ${style.depth} movetime $ms',
-          (l) => l.startsWith('bestmove '),
-          timeout: Duration(milliseconds: ms + 2500),
-        );
-      } finally {
-        await sub.cancel();
-      }
-      if (epoch != _searchEpoch) throw StateError('search cancelled');
-      final parts = line.split(RegExp(r'\s+'));
-      if (parts.length < 2 || parts[1] == '(none)') {
-        throw StateError('Stockfish returned no move: $line');
-      }
-      final candidates = lines.candidates;
-      if (candidates.isEmpty) return parts[1];
-      final pick = pickHumanMove(
-        candidates,
-        style,
-        _rng,
-        canSlip: _sinceSlip >= HumanStyle.slipGap,
+      final move = await playHumanMove(
+        style: _style,
+        rng: _rng,
+        moveTime: ms,
+        last: uciMoves.lastOrNull,
+        search: (go) async {
+          if (epoch != _searchEpoch) throw StateError('search cancelled');
+          final lines = MultiPvCollector();
+          final sub = _lines.stream.listen(lines.add);
+          final String line;
+          try {
+            // Engine-side ceiling: movetime + small grace, never multi-minute.
+            line = await _sendAndWait(
+              go,
+              (l) => l.startsWith('bestmove '),
+              timeout: Duration(milliseconds: ms + 2500),
+            );
+          } finally {
+            await sub.cancel();
+          }
+          if (epoch != _searchEpoch) throw StateError('search cancelled');
+          final parts = line.split(RegExp(r'\s+'));
+          final best = parts.length < 2 || parts[1] == '(none)'
+              ? null
+              : parts[1];
+          return (lines: lines.candidates, best: best);
+        },
       );
-      _sinceSlip = pick.slip ? 0 : _sinceSlip + 1;
-      return pick.uci;
+      if (move == null) throw StateError('Stockfish returned no move');
+      return move;
     } on TimeoutException catch (e) {
       await _dumpLog('bestMove timeout: $e');
       await _recoverAfterHang();

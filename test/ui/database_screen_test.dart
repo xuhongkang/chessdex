@@ -6,6 +6,7 @@ import 'package:chessdex/automation/bridge/webview_bridge.dart';
 import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/game/credential_store.dart';
 import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/game/game_phase.dart';
 import 'package:chessdex/objectives/objective_defs.dart';
 import 'package:chessdex/openings/opening_repository.dart';
 import 'package:chessdex/ui/feedback/feedback_system.dart';
@@ -76,31 +77,68 @@ void main() {
         ),
       );
       expect(card, findsOneWidget, reason: c.name);
-      for (final b in c.def.branches) {
+      for (final l in c.allLenses) {
         expect(
           find.byKey(
-            ValueKey('db-branch-${c.name}-${b.id}'),
+            ValueKey('db-lens-${c.name}-${l.name}'),
             skipOffstage: false,
           ),
           findsOneWidget,
-          reason: '${c.name}/${b.id}',
+          reason: '${c.name}/${l.name}',
         );
-        for (final t in b.tasks) {
+        final pins = {
+          for (final p in GamePhase.values)
+            for (final u in c.lenses(p))
+              if (u.lens == l && u.pin != null) u.pin!,
+        };
+        for (final b in l.def.branches) {
+          if (pins.isNotEmpty && !pins.contains(b.id)) continue;
           expect(
             find.byKey(
-              ValueKey('db-task-${c.name}-${b.id}-${t.name}'),
+              ValueKey('db-branch-${c.name}-${l.name}-${b.id}'),
               skipOffstage: false,
             ),
             findsOneWidget,
+            reason: '${c.name}/${l.name}/${b.id}',
           );
+          for (final t in b.tasks) {
+            expect(
+              find.byKey(
+                ValueKey('db-task-${l.name}-${b.id}-${t.name}'),
+                skipOffstage: false,
+              ),
+              findsOneWidget,
+            );
+          }
         }
       }
-      expect(
-        find.text(c.def.check.question, skipOffstage: false),
-        findsWidgets,
-      );
+      expect(find.text(c.credited, skipOffstage: false), findsWidgets);
     }
     expect(find.textContaining('lower-rated'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('people and keywords link to each other', (tester) async {
+    await pumpDb(tester, const Size(1440, 900), section: DbSection.keywords);
+    await tester.tap(find.byKey(const ValueKey('kw-passed')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('PEOPLE'), findsNWidgets(2));
+    final tarrasch = find.byKey(const ValueKey('kw-person-Tarrasch'));
+    expect(tarrasch, findsNWidgets(2), reason: 'on the card and in the list');
+
+    await tester.tap(tarrasch.first);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('kw-person-card-Tarrasch')), findsOne);
+    expect(find.text('SIEGBERT TARRASCH'), findsOne);
+    expect(find.text('ABOUT'), findsOne);
+    expect(
+      find.textContaining('He turned Steinitz\'s theory into rules'),
+      findsOne,
+    );
+    await tester.tap(find.byKey(const ValueKey('kw-link-rook')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('kw-board-rook')), findsOne);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 2));
   });

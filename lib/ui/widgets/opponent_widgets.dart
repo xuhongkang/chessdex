@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/practice/practice_opponents.dart';
+import 'package:chessdex/ui/arcade/px_dialog.dart';
 import 'package:chessdex/ui/arcade/px_tokens.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
@@ -38,7 +39,8 @@ class OpponentPortrait extends StatelessWidget {
   );
 }
 
-/// What the opponent just said, as a speech bubble pointing at them.
+/// What the opponent just said, as a speech bubble pointing at them. Typed
+/// out at the coach's pace.
 class OpponentSpeech extends StatelessWidget {
   const OpponentSpeech({super.key, required this.opponent, required this.text});
 
@@ -52,11 +54,10 @@ class OpponentSpeech extends StatelessWidget {
       edge: opponent.accent,
       shadowDepth: 0,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Text(
-        text,
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
+      child: PxTypewriter(
+        text: text,
         style: AppType.bodyPrimary(size: AppType.minBody, height: 1.25),
+        charsPerSecond: 60,
       ),
     );
   }

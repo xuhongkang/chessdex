@@ -43,6 +43,9 @@ class SpokenLine {
   int get hashCode => Object.hash(ply, text, speaker);
 }
 
+/// Both clocks as they read after a move, as the site showed them.
+typedef ClockPair = ({String white, String black});
+
 /// A finished game that can be replayed, exported as PGN, or shared as a
 /// link. The link carries the whole game, so no server is involved.
 class GameRecord {
@@ -63,6 +66,7 @@ class GameRecord {
     this.dialogue = const [],
     this.grades = const [],
     this.tactics = const [],
+    this.clocks = const [],
     this.review,
     this.source = GameSource.local,
   });
@@ -100,6 +104,14 @@ class GameRecord {
   /// The tactic each ply landed, if any (empty for older or imported games).
   final List<TacticKind?> tactics;
 
+  /// The clocks at each position (index 0 before the first move); empty for
+  /// untimed, older or imported games.
+  final List<ClockPair> clocks;
+
+  /// The clocks at [ply], if the game kept them.
+  ClockPair? clocksAt(int ply) =>
+      ply >= 0 && ply < clocks.length ? clocks[ply] : null;
+
   /// The coach's takeaway, when there was one.
   final String? review;
   final GameSource source;
@@ -130,6 +142,7 @@ class GameRecord {
     dialogue: dialogue ?? this.dialogue,
     grades: grades,
     tactics: tactics,
+    clocks: clocks,
     review: review ?? this.review,
     source: source ?? this.source,
   );
@@ -167,6 +180,8 @@ class GameRecord {
     if (dialogue.isNotEmpty) 'd': [for (final l in dialogue) l.toJson()],
     if (grades.any((g) => g != null)) 'g': _gradesToString(grades),
     if (tactics.any((t) => t != null)) 'k': _tacticsToString(tactics),
+    if (clocks.isNotEmpty)
+      'q': [for (final c in clocks) '${c.white}|${c.black}'],
     if (review != null) 'v': review,
     's': source.name,
   };
@@ -201,6 +216,7 @@ class GameRecord {
         ],
         grades: _gradesFromString(j['g'] as String?, uci.length),
         tactics: _tacticsFromString(j['k'] as String?, uci.length),
+        clocks: _clocksFrom(j['q'], uci.length),
         review: j['v'] as String?,
         source:
             source ??
@@ -359,6 +375,18 @@ List<String>? sanFromUci(List<String> uci) {
       'to': m.substring(2, 4),
       if (m.length > 4) 'promotion': m[4],
     });
+  }
+  return out;
+}
+
+/// Damaged or mismatched clocks read as none.
+List<ClockPair> _clocksFrom(Object? j, int plies) {
+  if (j is! List || j.length != plies + 1) return const [];
+  final out = <ClockPair>[];
+  for (final c in j) {
+    final parts = c is String ? c.split('|') : const <String>[];
+    if (parts.length != 2) return const [];
+    out.add((white: parts[0], black: parts[1]));
   }
   return out;
 }

@@ -18,6 +18,7 @@ const _glyphs = <List<String>>[
   ['X...X', 'X...X', 'X...X', 'XXXXX', '.XXX.'], // cup
   ['..X..', '.XXX.', 'XXXXX', '.XXX.', '..X..'], // diamond
   ['XXXXX', '..X..', '..X..', '..X..', '..X..'], // T
+  ['.XXX.', 'X...X', 'X...X', 'X...X', '.XXX.'], // ring
 ];
 
 const markGlyphSize = 5;

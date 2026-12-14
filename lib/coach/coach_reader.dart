@@ -1,3 +1,5 @@
+import 'package:chess/chess.dart' as ch;
+
 import 'package:chessdex/engine/stockfish_analyst.dart';
 import 'package:chessdex/game/game_phase.dart';
 import 'package:chessdex/objectives/position_heuristics.dart';
@@ -171,7 +173,8 @@ List<CoachPoint> coachPoints({
       out.add(
         const CoachPoint(
           'calm',
-          'Several plans work here. No rush: improve your worst piece.',
+          'Several plans work here. No rush: Aagaard\'s question, which '
+              'piece is worst? Improve it.',
           30,
         ),
       );
@@ -468,12 +471,87 @@ CoachPoint? slipPoint({
   return null;
 }
 
+/// The move at [ply] of the game, described from the position before it.
+String? _moveAt(List<String> uciMoves, int ply, String uci) {
+  if (ply >= uciMoves.length || uciMoves[ply] != uci) return null;
+  final board = ch.Chess();
+  for (final m in uciMoves.take(ply)) {
+    final ok = board.move({
+      'from': m.substring(0, 2),
+      'to': m.substring(2, 4),
+      if (m.length > 4) 'promotion': m.substring(4),
+    });
+    if (!ok) return null;
+  }
+  return describeMove(board.fen, uci);
+}
+
+/// [uci] from the position [fen], in words that follow "the turn where
+/// you": which piece, from where, and what it did. Null when [uci] isn't
+/// legal there.
+String? describeMove(String fen, String uci) {
+  final board = ch.Chess();
+  if (uci.length < 4 || !board.load(fen)) return null;
+  final from = uci.substring(0, 2);
+  final to = uci.substring(2, 4);
+  final move = board
+      .generate_moves()
+      .where(
+        (m) =>
+            m.fromAlgebraic == from &&
+            m.toAlgebraic == to &&
+            (uci.length < 5 || m.promotion?.name == uci.substring(4)),
+      )
+      .firstOrNull;
+  if (move == null) return null;
+  String name(ch.PieceType t) => switch (t) {
+    ch.PieceType.KNIGHT => 'knight',
+    ch.PieceType.BISHOP => 'bishop',
+    ch.PieceType.ROOK => 'rook',
+    ch.PieceType.QUEEN => 'queen',
+    ch.PieceType.KING => 'king',
+    _ => 'pawn',
+  };
+  final light = (from.codeUnitAt(0) + from.codeUnitAt(1)) % 2 == 1;
+  final piece = switch (move.piece) {
+    ch.PieceType.PAWN => '${from[0]}-pawn',
+    ch.PieceType.BISHOP =>
+      '${light ? 'light' : 'dark'}-squared bishop on $from',
+    final t => '${name(t)} on $from',
+  };
+  if (move.flags & ch.Chess.BITS_KSIDE_CASTLE != 0) return 'castled kingside';
+  if (move.flags & ch.Chess.BITS_QSIDE_CASTLE != 0) return 'castled queenside';
+  final promo = move.promotion == null
+      ? ''
+      : ' and made a ${name(move.promotion!)}';
+  if (move.captured case final taken?) {
+    return 'took their ${name(taken)} on $to with your $piece$promo';
+  }
+  if (move.piece == ch.PieceType.PAWN) {
+    return 'pushed your $piece to $to$promo';
+  }
+  return 'moved your $piece to $to';
+}
+
+/// Why a slip mattered, in plain words (no engine numbers).
+String _slipWhy(String? note) {
+  if (note == null) return '';
+  if (note.startsWith('Hangs the ')) {
+    return ', which left your ${note.substring(10)} undefended';
+  }
+  if (note == 'Allows mate in 1') return ', which let them mate next move';
+  return '';
+}
+
 /// The one takeaway from a finished game, for the results screen.
+/// [uciMoves] (the whole game from the start) lets it say which move went
+/// wrong in words rather than by number.
 CoachPoint gameReview({
   required List<(int, MoveInsight)> mine,
   required int readsMade,
   required int readsAgreed,
   required int tasksDone,
+  List<String> uciMoves = const [],
 }) {
   final blunders = [
     for (final (ply, i) in mine)
@@ -493,12 +571,13 @@ CoachPoint gameReview({
   final parts = <String>[];
   if (blunders.isNotEmpty) {
     final (ply, first) = blunders.first;
-    final n = ply ~/ 2 + 1;
-    final why = first.note == null ? '' : ' (${first.note!.toLowerCase()})';
+    final what = _moveAt(uciMoves, ply, first.uci);
+    final when = what == null ? '' : ' on the turn where you $what';
+    final why = _slipWhy(first.note);
     parts.add(
       blunders.length == 1
-          ? 'One big slip on move $n$why changed the game.'
-          : '${blunders.length} big slips, the first on move $n$why.',
+          ? 'One big slip changed the game$when$why.'
+          : '${blunders.length} big slips, the first$when$why.',
     );
   } else if (mistakes > 0) {
     parts.add(

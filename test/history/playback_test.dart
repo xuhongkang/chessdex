@@ -3,9 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/practice/practice_opponents.dart';
 import 'package:chessdex/history/famous_games.dart';
 import 'package:chessdex/history/game_history.dart';
 import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/ui/arcade/px_dialog.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 import 'package:chessdex/ui/feedback/feedback_intent.dart';
 import 'package:chessdex/ui/screens/playback_screen.dart';
@@ -80,12 +83,168 @@ void main() {
     await pump(tester, PlaybackScreen(history: history, id: 'talk'));
     expect(find.byKey(const ValueKey('playback-coach')), findsOneWidget);
     expect(find.text('GM VOLKOV'), findsOneWidget);
-    // Opened at the end: the latest line shows.
-    expect(find.text('Theory. Good.'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('playback-opponent')), findsNothing);
+    // Opened at the end: the latest line types out a letter at a time.
+    final bubble = find.descendant(
+      of: find.byKey(const ValueKey('playback-coach')),
+      matching: find.byType(PxTypewriter),
+    );
+    expect(tester.widget<PxTypewriter>(bubble).text, 'Theory. Good.');
+    expect(
+      find.descendant(of: bubble, matching: find.text('Theory. Good.')),
+      findsOneWidget,
+      reason: 'only the hidden full line, while it types',
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.descendant(of: bubble, matching: find.text('Theory. Good.')),
+      findsNWidgets(2),
+    );
     await tester.tap(find.byKey(const ValueKey('coach-line-0')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(plyLabel(tester), '0/4');
-    expect(find.text('Hmph. Another game.'), findsNWidgets(2));
+    expect(tester.widget<PxTypewriter>(bubble).text, 'Hmph. Another game.');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a practice opponent talks in their own box under the coach', (
+    tester,
+  ) async {
+    final history = GameHistory(persist: false);
+    final game = GameRecord.fromPgn('1. e4 e5 2. Nf3 Nc6', id: 'both')!;
+    const opp = PracticeOpponent.tony;
+    await history.save(
+      GameRecord(
+        id: game.id,
+        playedAt: game.playedAt,
+        white: 'You',
+        black: opp.title,
+        opponent: opp.name,
+        result: '*',
+        playerWhite: true,
+        uci: game.uci,
+        san: game.san,
+        coach: 'GM Volkov',
+        dialogue: const [
+          SpokenLine(1, 'Hmph. Another game.'),
+          SpokenLine(2, 'Bring it on.', speaker: Speaker.opponent),
+          SpokenLine(3, 'Theory. Good.'),
+        ],
+      ),
+    );
+    await pump(tester, PlaybackScreen(history: history, id: 'both'));
+    final coachBox = find.byKey(const ValueKey('playback-coach'));
+    final oppBox = find.byKey(const ValueKey('playback-opponent'));
+    expect(coachBox, findsOneWidget);
+    expect(oppBox, findsOneWidget);
+    expect(
+      tester.getTopLeft(oppBox).dy,
+      greaterThan(tester.getBottomLeft(coachBox).dy),
+    );
+    String said(Finder box) => tester
+        .widget<PxTypewriter>(
+          find.descendant(of: box, matching: find.byType(PxTypewriter)),
+        )
+        .text;
+    expect(said(coachBox), 'Theory. Good.');
+    expect(said(oppBox), 'Bring it on.');
+    expect(
+      find.descendant(of: oppBox, matching: find.text(opp.title.toUpperCase())),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('ply-1')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const ValueKey('playback-opponent-waiting')),
+      findsOneWidget,
+    );
+    expect(said(coachBox), 'Hmph. Another game.');
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  test('the clocks after each move are saved with the game', () async {
+    final h = await SessionHarness.start();
+    await h.emit(const ClocksEvent(white: '3:00', black: '3:00'));
+    await h.play(['e4']);
+    await h.emit(const ClocksEvent(white: '3:02', black: '3:00'));
+    await h.play(['e5']);
+    await h.emit(const ClocksEvent(white: '3:02', black: '2:51'));
+    await h.emit(const ClocksEvent(white: '3:01', black: '2:51'));
+    await h.play(['Nf3']);
+    await h.emit(const GameOverEvent(result: 'You won on time'));
+    expect(h.session.record!.clocks, const [
+      (white: '3:00', black: '3:00'),
+      // The increment after the move counts; later ticks do not.
+      (white: '3:02', black: '3:00'),
+      (white: '3:02', black: '2:51'),
+      (white: '3:01', black: '2:51'),
+    ]);
+    await h.dispose();
+  });
+
+  test('untimed games save no clocks', () async {
+    final h = await SessionHarness.start();
+    await h.emit(const ClocksEvent(white: '∞', black: '∞'));
+    await h.play(['e4', 'e5']);
+    await h.emit(const GameOverEvent(result: 'You won on time'));
+    expect(h.session.record!.clocks, isEmpty);
+    await h.dispose();
+  });
+
+  testWidgets('the replay shows both clocks at each move, and no waiting '
+      'lines', (tester) async {
+    final history = GameHistory(persist: false);
+    final game = GameRecord.fromPgn('1. e4 e5 2. Nf3 Nc6', id: 'timed')!;
+    const wait = PracticeOpponent.tony;
+    final waitLine = wait.lines(CoachCue.thinking).first;
+    await history.save(
+      GameRecord(
+        id: game.id,
+        playedAt: game.playedAt,
+        white: 'You',
+        black: wait.title,
+        opponent: wait.name,
+        result: '*',
+        playerWhite: true,
+        uci: game.uci,
+        san: game.san,
+        clocks: const [
+          (white: '5:00', black: '5:00'),
+          (white: '4:47', black: '5:00'),
+          (white: '4:47', black: '4:31'),
+          (white: '4:40', black: '4:31'),
+          (white: '4:40', black: '4:29'),
+        ],
+        dialogue: [
+          const SpokenLine(1, 'Nice and central.', speaker: Speaker.opponent),
+          SpokenLine(2, waitLine, speaker: Speaker.opponent),
+        ],
+      ),
+    );
+    await pump(tester, PlaybackScreen(history: history, id: 'timed'));
+    String strip(String side) => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('pb-strip-$side')),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((t) => t.data)
+        .join(' ');
+    expect(strip('w'), contains('4:40'));
+    expect(strip('b'), contains('4:29'));
+    // Black's last move took two seconds.
+    expect(strip('b'), contains('2s'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(strip('b'), contains('4:31'));
+    expect(strip('b'), contains('29s'));
+    expect(find.text(waitLine), findsNothing);
+    expect(find.text('Nice and central.'), findsWidgets);
     await tester.pump(const Duration(seconds: 1));
   });
 
@@ -136,23 +295,27 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     }
     await tester.pump();
-    const m = FeedbackIntent.move;
+    const p = FeedbackIntent.movePawn;
+    const n = FeedbackIntent.moveKnight;
+    const b = FeedbackIntent.moveBishop;
+    const k = FeedbackIntent.moveKing;
     const x = FeedbackIntent.capture;
     expect(sounds, [
-      m,
-      m,
-      m,
-      m,
-      m,
-      m,
-      m,
-      m,
+      p,
+      p,
+      n,
+      p,
+      b,
+      b,
+      n,
+      p,
       x,
-      x,
-      x,
+      FeedbackIntent.captureHeavy,
+      // Bxf7+ takes a pawn, but the check is what is heard.
       FeedbackIntent.check,
-      m,
-      m,
+      k,
+      // Mate is left to the knight; the result has its own sound.
+      n,
     ]);
 
     // Back steps play the move being taken back.
@@ -160,17 +323,17 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    expect(sounds, [m, m, x]);
+    expect(sounds, [n, k, x]);
 
     // A jump is one plain move; autoplay sounds every step.
     sounds.clear();
     await tester.sendKeyEvent(LogicalKeyboardKey.home);
-    expect(sounds, [m]);
+    expect(sounds, [FeedbackIntent.move]);
     sounds.clear();
     await tester.tap(find.byKey(const ValueKey('pb-play')));
     await tester.pump(const Duration(milliseconds: 950));
     await tester.pump(const Duration(milliseconds: 950));
-    expect(sounds, [m, m]);
+    expect(sounds, [p, p]);
     await tester.tap(find.byKey(const ValueKey('pb-play')));
     await tester.pump();
   });

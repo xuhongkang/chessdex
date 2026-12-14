@@ -40,7 +40,15 @@ class MaterialStrip extends StatelessWidget {
             builder: (context) {
               return Row(
                 children: [
-                  Text('MATERIAL', style: AppType.label()),
+                  Flexible(
+                    child: Text(
+                      'MATERIAL',
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: AppType.label(),
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: LayoutBuilder(
@@ -74,10 +82,7 @@ class MaterialStrip extends StatelessWidget {
                   const SizedBox(width: Px.unit * 2),
                   if (AppSettings.instance.positionGrade)
                     _GradeBadge(
-                      tracker: session.accuracyHidden
-                          ? null
-                          : session.accuracy.tracker,
-                      hidden: session.accuracyHidden,
+                      tracker: session.accuracy.tracker,
                       points: 'W${snap.whitePoints} B${snap.blackPoints}',
                     )
                   else
@@ -111,15 +116,10 @@ Color gradeLetterColor(PositionGrade g) => switch (g) {
 /// with the change: a small pop for one step, a shimmer and bigger jump for
 /// two, a burst for three or more; drops shake, harder the further they go.
 class _GradeBadge extends StatefulWidget {
-  const _GradeBadge({
-    required this.tracker,
-    required this.hidden,
-    required this.points,
-  });
+  const _GradeBadge({required this.tracker, required this.points});
 
-  /// Null until a move has been scored, or while [hidden].
+  /// Null until a move has been scored.
   final AccuracyTracker? tracker;
-  final bool hidden;
   final String points;
 
   @override
@@ -131,9 +131,8 @@ class _GradeBadgeState extends State<_GradeBadge> {
   int _change = 0;
   int _changes = 0;
 
-  PositionGrade? _gradeOf(_GradeBadge w) => w.hidden || w.tracker == null
-      ? null
-      : PositionGrade.fromAccuracy(w.tracker!.score);
+  PositionGrade? _gradeOf(_GradeBadge w) =>
+      w.tracker == null ? null : PositionGrade.fromAccuracy(w.tracker!.score);
 
   @override
   void didUpdateWidget(_GradeBadge old) {
@@ -158,15 +157,9 @@ class _GradeBadgeState extends State<_GradeBadge> {
   @override
   Widget build(BuildContext context) {
     final t = widget.tracker;
-    final grade = widget.hidden
-        ? null
-        : PositionGrade.fromAccuracy(t?.score ?? AccuracyTracker.start);
-    final color = grade == null
-        ? AppColors.surfaceElevated
-        : gradeLetterColor(grade);
-    final about = widget.hidden
-        ? 'Accuracy shows after the game (Settings to see it live)'
-        : t == null
+    final grade = PositionGrade.fromAccuracy(t?.score ?? AccuracyTracker.start);
+    final color = gradeLetterColor(grade);
+    final about = t == null
         ? 'Accuracy starts at B and moves once you leave the book'
         : 'Accuracy ${t.score.round()}: '
               'recent ${t.form.round()}, game ${t.game.round()}';
@@ -177,12 +170,8 @@ class _GradeBadgeState extends State<_GradeBadge> {
       color: color,
       alignment: Alignment.center,
       child: Text(
-        grade?.letter ?? '-',
-        style: AppType.display(
-          size: 16,
-          color: grade == null ? AppColors.textSecondary : PixelPalette.ink,
-          height: 1,
-        ),
+        grade.letter,
+        style: AppType.display(size: 16, color: PixelPalette.ink, height: 1),
       ),
     );
     final key = ValueKey('grade-change-$_changes');

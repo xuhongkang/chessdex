@@ -135,6 +135,20 @@ class PieceTracker {
     );
   }
 
+  /// The piece that arrived on [to] from [from] is already there (it was
+  /// dragged): it lands without sliding.
+  void settle(String from, String to) {
+    pieces = [
+      for (final p in pieces)
+        p.square == to && p.from == from
+            ? TrackedPiece(id: p.id, key: p.key, square: p.square)
+            : p,
+    ];
+  }
+
+  /// King-move distance between two squares.
+  static int distance(String a, String b) => _distance(a, b);
+
   static int _distance(String a, String b) {
     final df = (a.codeUnitAt(0) - b.codeUnitAt(0)).abs();
     final dr = (a.codeUnitAt(1) - b.codeUnitAt(1)).abs();

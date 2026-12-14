@@ -397,7 +397,7 @@ class _GoalsPanelState extends State<GoalsPanel> {
               Row(
                 children: [
                   Flexible(
-                    flex: 0,
+                    flex: 2,
                     child: Text(
                       'OBJECTIVES',
                       maxLines: 1,

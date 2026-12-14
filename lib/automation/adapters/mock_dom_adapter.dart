@@ -176,7 +176,7 @@ class MockDomAdapter implements ChessPlatformAdapter {
     _playing = false;
     _emit(const SearchingEvent());
 
-    _chess.reset();
+    _resetBoard();
     if (_unlimited) {
       _whiteMs = 0;
       _blackMs = 0;
@@ -218,7 +218,7 @@ class MockDomAdapter implements ChessPlatformAdapter {
       if (_thinkingGen == gen) {
         _clearThinking();
         if (_playing &&
-            !_chess.game_over &&
+            !_gameOver &&
             _chess.turn == ch.Color.BLACK &&
             gen == _replyGen) {
           _playSafeFallback();
@@ -251,13 +251,7 @@ class MockDomAdapter implements ChessPlatformAdapter {
       throw StateError('Invalid UCI: $uci');
     }
 
-    final from = uci.substring(0, 2);
-    final to = uci.substring(2, 4);
-    final promo = uci.length > 4 ? uci[4] : null;
-    final move = <String, String>{'from': from, 'to': to, 'promotion': ?promo};
-
-    final ok = _chess.move(move);
-    if (!ok) {
+    if (!_applyUci(uci)) {
       throw StateError('Illegal move: $uci');
     }
     final started = _turnStartedAt;
@@ -269,7 +263,7 @@ class MockDomAdapter implements ChessPlatformAdapter {
     _emitMoves();
     _emitClocks();
 
-    if (_chess.game_over) {
+    if (_gameOver) {
       _finishGame();
       return;
     }
@@ -321,13 +315,13 @@ class MockDomAdapter implements ChessPlatformAdapter {
       _emitMoves();
       _emitClocks();
 
-      if (_chess.game_over) {
+      if (_gameOver) {
         _finishGame();
       }
     } finally {
       if (_playing &&
           gen == _replyGen &&
-          !_chess.game_over &&
+          !_gameOver &&
           _chess.turn == ch.Color.BLACK) {
         _playSafeFallback();
       }
@@ -336,11 +330,7 @@ class MockDomAdapter implements ChessPlatformAdapter {
     }
   }
 
-  List<String> _historyUci() => [
-    for (final m in _chess.getHistory({'verbose': true}))
-      if (m is Map && m['from'] != null && m['to'] != null)
-        '${m['from']}${m['to']}${m['promotion'] ?? ''}',
-  ];
+  List<String> _historyUci() => List.of(_ucis);
 
   /// The engine's move, or null when it errors or runs past [limit].
   Future<String?> _search(
@@ -367,17 +357,52 @@ class MockDomAdapter implements ChessPlatformAdapter {
     }
   }
 
+  /// Plays [uci], keeping the move lists and position counts as it goes
+  /// (the chess package rebuilds both from the whole game on every ask).
   bool _applyUci(String uci) {
     if (uci.length < 4) return false;
     final from = uci.substring(0, 2);
     final to = uci.substring(2, 4);
     final promo = uci.length > 4 ? uci[4] : null;
-    return _chess.move(<String, String>{
-      'from': from,
-      'to': to,
-      'promotion': ?promo,
-    });
+    for (final m in _chess.generate_moves()) {
+      if (m.fromAlgebraic != from ||
+          m.toAlgebraic != to ||
+          (m.promotion != null && m.promotion!.name != promo)) {
+        continue;
+      }
+      final san = _chess.move_to_san(m);
+      _chess.move(m);
+      _sans.add(san);
+      _ucis.add('$from$to${m.promotion?.name ?? ''}');
+      final key = _positionKey;
+      _seen[key] = (_seen[key] ?? 0) + 1;
+      return true;
+    }
+    return false;
   }
+
+  final _sans = <String>[];
+  final _ucis = <String>[];
+  final _seen = <String, int>{};
+
+  String get _positionKey => _chess.fen.split(' ').take(4).join(' ');
+
+  void _resetBoard() {
+    _chess.reset();
+    _sans.clear();
+    _ucis.clear();
+    _seen
+      ..clear()
+      ..[_positionKey] = 1;
+  }
+
+  /// Mate, stalemate, dead material, the fifty-move rule or a threefold
+  /// repetition.
+  bool get _gameOver =>
+      _chess.generate_moves().isEmpty ||
+      _chess.insufficient_material ||
+      _chess.half_moves >= 100 ||
+      (_seen[_positionKey] ?? 0) >= 3;
 
   /// Last resort when the engine can't answer: mate if there is one,
   /// otherwise the move that wins the most material without leaving a
@@ -393,7 +418,7 @@ class MockDomAdapter implements ChessPlatformAdapter {
     _creditIncrement(movedWhite: false);
     _emitMoves();
     _emitClocks();
-    if (_chess.game_over) _finishGame();
+    if (_gameOver) _finishGame();
   }
 
   void _creditIncrement({required bool movedWhite}) {
@@ -408,28 +433,10 @@ class MockDomAdapter implements ChessPlatformAdapter {
   }
 
   void _emitMoves() {
-    final verbose = _chess.getHistory({'verbose': true});
-    final sans = <String>[];
-    final ucis = <String>[];
-    for (final m in verbose) {
-      if (m is Map) {
-        final san = m['san']?.toString();
-        final from = m['from']?.toString();
-        final to = m['to']?.toString();
-        final promo = m['promotion']?.toString() ?? '';
-        if (san != null) sans.add(san);
-        if (from != null && to != null) ucis.add('$from$to$promo');
-      }
-    }
-    // Fallback if verbose shape differs.
-    if (sans.isEmpty) {
-      final history = _chess.getHistory();
-      sans.addAll(history.map((e) => e.toString()));
-    }
     _emit(
       MovesEvent(
-        moves: sans,
-        uciMoves: ucis,
+        moves: List.of(_sans),
+        uciMoves: List.of(_ucis),
         fen: _chess.fen,
         url: 'practice://local',
       ),

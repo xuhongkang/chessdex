@@ -41,7 +41,7 @@ void main() {
 
   test('quiet move, capture, check', () async {
     await h.play(['e4']);
-    expect(heard, [FeedbackIntent.move]);
+    expect(heard, [FeedbackIntent.movePawn]);
 
     await h.play(['d5']);
     await h.play(['exd5']);
@@ -49,9 +49,22 @@ void main() {
 
     heard.clear();
     await h.play(['e5', 'Bb5+']);
-    // Two plies at once: last move classified, plus the check.
-    expect(heard, [FeedbackIntent.move, FeedbackIntent.check]);
+    // Two plies at once: only the last is heard, and a check drowns out
+    // the bishop's own sound.
+    expect(heard, [FeedbackIntent.check]);
   });
+
+  test(
+    'each piece has its own move sound; taking a rook or queen is heavy',
+    () async {
+      await h.play(['Nf3']);
+      expect(heard.last, FeedbackIntent.moveKnight);
+      await h.play(['d5', 'g3', 'Qd6', 'Bg2', 'Qb4', 'O-O', 'Qxb2']);
+      heard.clear();
+      await h.play(['Bxb2']);
+      expect(heard, [FeedbackIntent.captureHeavy]);
+    },
+  );
 
   test('castling and en passant', () async {
     await h.play(['e4', 'a6', 'e5', 'a5', 'Nf3', 'a4', 'Bc4', 'h6']);
@@ -68,7 +81,7 @@ void main() {
     await h.play(['f3', 'e5', 'g4']);
     heard.clear();
     await h.play(['Qh4#']);
-    expect(heard, [FeedbackIntent.move]);
+    expect(heard, [FeedbackIntent.moveQueen]);
 
     await h.emit(const GameOverEvent(result: 'Black wins'));
     expect(heard.last, FeedbackIntent.gameLose);

@@ -174,6 +174,50 @@ void main() {
     ]);
   });
 
+  test('waiting lines are rare, rotate, and leave when they move', () {
+    for (final o in PracticeOpponent.values) {
+      final lines = o.lines(CoachCue.thinking);
+      expect(lines.length, inInclusiveRange(5, 10), reason: o.name);
+      expect(lines.toSet().length, lines.length, reason: o.name);
+      for (final l in lines) {
+        expect(l, isNot(contains('...')), reason: l);
+        expect(l, isNot(contains('…')), reason: l);
+      }
+    }
+
+    const who = PracticeOpponent.tony;
+    final pool = OpponentDirector.waitingLines(who);
+    final heard = <String>[];
+    var thinks = 0;
+    for (var game = 0; game < 8; game++) {
+      final d = OpponentDirector(random: math.Random(game))..begin(who);
+      final opening = d.current;
+      // They think long on every one of their moves in a 60-ply game.
+      for (var ply = 1; ply < 60; ply += 2) {
+        thinks++;
+        d.thinking(ply);
+        final line = d.waiting;
+        if (line != null) {
+          heard.add(line.text);
+          expect(d.current, same(line));
+        }
+        d.doneThinking();
+        expect(d.waiting, isNull);
+        if (line != null) expect(d.current, isNull);
+      }
+      expect(d.history.where((l) => l.cue == CoachCue.thinking), isEmpty);
+      expect(d.history.first, same(opening));
+    }
+    expect(heard.length, lessThan(thinks / 6), reason: 'rare');
+    expect(heard.length, greaterThanOrEqualTo(8), reason: 'not silent');
+    // In order through the shuffled pool, never twice in a row, every line
+    // used before any comes back.
+    for (var i = 0; i < heard.length; i++) {
+      expect(heard[i], pool[i % pool.length]);
+    }
+    expect(PracticeProgress.instance.waitsSaid(who), heard.length);
+  });
+
   test('your blunder gets their reaction, in their words', () {
     final d = OpponentDirector(random: math.Random(1))
       ..begin(PracticeOpponent.rooke);

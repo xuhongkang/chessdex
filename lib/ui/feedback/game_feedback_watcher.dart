@@ -69,10 +69,10 @@ class GameFeedbackWatcher {
       _emit(FeedbackIntent.move);
       return;
     }
-    _emit(moveSound(_placement, uci));
-    if (session.chess.in_check && !session.chess.in_checkmate) {
-      _emit(FeedbackIntent.check);
-    }
+    final chess = session.chess;
+    _emit(
+      moveSound(_placement, uci, gives: chess.in_check && !chess.in_checkmate),
+    );
   }
 
   void _checkLowTime() {
@@ -88,25 +88,40 @@ class GameFeedbackWatcher {
   }
 }
 
-/// The sound for [uci] played from a board laid out as [before] (see
-/// [boardPlacement]): promote, castle, capture or a plain move. Live play
-/// and playback share it.
-FeedbackIntent moveSound(Map<String, String> before, String uci) {
+/// The one sound for [uci] played from a board laid out as [before] (see
+/// [boardPlacement]): promote, check (when it [gives] one), castle,
+/// capture (heavier for a rook or queen), else the moving piece's own.
+/// Live play and playback share it.
+FeedbackIntent moveSound(
+  Map<String, String> before,
+  String uci, {
+  bool gives = false,
+}) {
   if (uci.length < 4) return FeedbackIntent.move;
   final from = uci.substring(0, 2);
   final to = uci.substring(2, 4);
   final mover = before[from];
+  final taken = before[to];
   final isPawn = mover?.endsWith('P') ?? false;
   final isKing = mover?.endsWith('K') ?? false;
-  final capture = before.containsKey(to) || (isPawn && from[0] != to[0]);
+  final capture = taken != null || (isPawn && from[0] != to[0]);
   final castle = isKing && (from.codeUnitAt(0) - to.codeUnitAt(0)).abs() == 2;
-  return uci.length > 4
-      ? FeedbackIntent.promote
-      : castle
-      ? FeedbackIntent.castle
-      : capture
-      ? FeedbackIntent.capture
-      : FeedbackIntent.move;
+  if (uci.length > 4) return FeedbackIntent.promote;
+  if (gives) return FeedbackIntent.check;
+  if (castle) return FeedbackIntent.castle;
+  if (capture) {
+    final heavy = taken != null && (taken.endsWith('Q') || taken.endsWith('R'));
+    return heavy ? FeedbackIntent.captureHeavy : FeedbackIntent.capture;
+  }
+  return switch (mover?.substring(1)) {
+    'P' => FeedbackIntent.movePawn,
+    'N' => FeedbackIntent.moveKnight,
+    'B' => FeedbackIntent.moveBishop,
+    'R' => FeedbackIntent.moveRook,
+    'Q' => FeedbackIntent.moveQueen,
+    'K' => FeedbackIntent.moveKing,
+    _ => FeedbackIntent.move,
+  };
 }
 
 /// Maps a site/engine result string to win / lose / draw for the player.

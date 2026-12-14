@@ -45,11 +45,23 @@ class PracticeProgress extends ChangeNotifier {
     return after != before ? after : null;
   }
 
+  /// Waiting lines each opponent has said so far, across games: their next
+  /// one picks up the rotation where the last game left it.
+  final Map<PracticeOpponent, int> _waits = {};
+
+  int waitsSaid(PracticeOpponent o) => _waits[o] ?? 0;
+
+  void saidWait(PracticeOpponent o) {
+    _waits[o] = waitsSaid(o) + 1;
+    _save();
+  }
+
   @visibleForTesting
   void reset([Iterable<PracticeOpponent> beaten = const []]) {
     _beaten
       ..clear()
       ..addAll(beaten);
+    _waits.clear();
     notifyListeners();
   }
 
@@ -62,6 +74,13 @@ class PracticeProgress extends ChangeNotifier {
         for (final name in (m['beaten'] as List? ?? const [])) {
           if (PracticeOpponent.byName(name as String?) case final o?) {
             _beaten.add(o);
+          }
+        }
+        final waits = m['waits'];
+        if (waits is Map) {
+          for (final e in waits.entries) {
+            final o = PracticeOpponent.byName(e.key as String?);
+            if (o != null && e.value is int) _waits[o] = e.value as int;
           }
         }
       }
@@ -80,6 +99,7 @@ class PracticeProgress extends ChangeNotifier {
       await file.writeAsString(
         jsonEncode({
           'beaten': [for (final o in _beaten) o.name],
+          'waits': {for (final e in _waits.entries) e.key.name: e.value},
         }),
       );
     } catch (e) {

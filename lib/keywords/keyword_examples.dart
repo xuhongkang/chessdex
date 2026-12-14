@@ -9,7 +9,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
     mode: KeywordBoardMode.demo,
     demoFen:
         'rnbq1rk1/pppnbppp/4p3/3pP3/3P3P/2NB1N2/PPP2PP1/R1BQK2R b KQ - 0 7',
-    demoCaption: 'Greek gift: with h4 backing up Ng5, Bxh7+, Ng5+ and Qh5 throw three pieces at the king.',
+    demoCaption: 'Greek gift (Greco, 1619): with h4 backing up Ng5, Bxh7+, Ng5+ and Qh5 throw three pieces at the king.',
     highlightSquares: {'h7', 'g8'},
     arrows: [
       BoardArrow(from: 'd3', to: 'h7', color: ArrowTone.threat),
@@ -115,7 +115,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
   'rook': KeywordBoardEffect(
     mode: KeywordBoardMode.demo,
     demoFen: 'r7/6k1/8/P7/8/8/6K1/R7 w - - 0 1',
-    demoCaption: 'Rooks belong behind passed pawns: White\'s rook pushes the a-pawn; Black\'s rook in front is stuck.',
+    demoCaption: 'Tarrasch: rooks belong behind passed pawns. White\'s rook pushes the a-pawn; Black\'s rook in front is stuck.',
     highlightSquares: {'a1', 'a8'},
     arrows: [
       BoardArrow(from: 'a1', to: 'a4', color: ArrowTone.plan),
@@ -235,7 +235,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
   'rank': KeywordBoardEffect(
     mode: KeywordBoardMode.demo,
     demoFen: '6k1/pR3ppp/8/8/8/8/5PPP/6K1 w - - 0 1',
-    demoCaption: 'Rook on the 7th: it eats pawns from the side and keeps the king stuck on the back rank.',
+    demoCaption: 'Rook on the 7th (Nimzowitsch): it eats pawns from the side and keeps the king stuck on the back rank.',
     highlightSquares: {'a7', 'b7', 'c7', 'd7', 'e7', 'f7', 'g7', 'h7'},
     arrows: [
       BoardArrow(from: 'b7', to: 'a7', color: ArrowTone.threat),
@@ -339,7 +339,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
   'weak': KeywordBoardEffect(
     mode: KeywordBoardMode.demo,
     demoFen: 'r1bq1rk1/pp2bppp/2n1p3/3n4/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 3 10',
-    demoCaption: 'Isolated queen pawn: no pawn can ever defend d4. Black blockades it on d5 and piles on.',
+    demoCaption: 'Isolated queen pawn: no pawn can ever defend d4. Black blockades it on d5 (Nimzowitsch) and piles on.',
     highlightSquares: {'d4'},
     arrows: [
       BoardArrow(from: 'c6', to: 'd4', color: ArrowTone.threat),
@@ -435,5 +435,30 @@ const keywordExamples = <String, KeywordBoardEffect>{
       BoardArrow(from: 'b6', to: 'b8', color: ArrowTone.route),
       BoardArrow(from: 'c6', to: 'c8', color: ArrowTone.route),
     ],
+  ),
+  'counterplay': KeywordBoardEffect(
+    mode: KeywordBoardMode.demo,
+    demoFen: '6k1/5ppp/8/8/1P6/8/r4PPP/1R4K1 w - - 0 30',
+    demoCaption: 'Counterplay: White has the passed b-pawn, but Black\'s rook on the 2nd rank hits f2 and must be answered first.',
+    highlightSquares: {'f2', 'b4'},
+    arrows: [BoardArrow(from: 'a2', to: 'f2', color: ArrowTone.threat)],
+  ),
+  'island': KeywordBoardEffect(
+    mode: KeywordBoardMode.demo,
+    demoFen: '4k3/pp3ppp/4p3/8/3P4/8/PP3PPP/4K3 w - - 0 30',
+    demoCaption: 'Pawn islands: White has three (a-b, d, f-h), Black two. The lone d-pawn needs a piece to guard it.',
+    highlightSquares: {'d4'},
+  ),
+  'zugzwang': KeywordBoardEffect(
+    mode: KeywordBoardMode.demo,
+    demoFen: '8/8/8/3k4/2pP4/2K5/8/8 w - - 0 50',
+    demoCaption: 'Mutual zugzwang: whichever king must move steps away from its pawn, and the other king takes it.',
+    highlightSquares: {'c4', 'd4'},
+  ),
+  'opposition': KeywordBoardEffect(
+    mode: KeywordBoardMode.demo,
+    demoFen: '8/8/8/4k3/8/4K3/4P3/8 w - - 0 50',
+    demoCaption: 'Opposition: the kings face each other with one square between. White is to move, so Black holds it and White\'s king must give way.',
+    highlightSquares: {'e3', 'e5'},
   ),
 };

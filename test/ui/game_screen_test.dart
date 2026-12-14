@@ -31,6 +31,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     bool book = false,
+    bool safety = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -38,6 +39,7 @@ void main() {
 
     final h = (await tester.runAsync(() => SessionHarness.start(book: book)))!;
     addTearDown(() => tester.runAsync(h.dispose));
+    h.session.safetyOff = !safety;
     final controller = AppController(
       bridge: WebViewBridge(),
       credentials: CredentialStore(),
@@ -97,6 +99,46 @@ void main() {
     await tester.pump();
     expect(h.adapter.played, ['g1f3']);
     expect(find.byKey(const ValueKey('move-entry')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Fundamentals asks "Is it safe?" before a move goes out', (
+    tester,
+  ) async {
+    final h = await pumpGame(tester, const Size(390, 844), safety: true);
+    h.session.objectives.trained = const [Objective.fundamentals];
+    await tester.runAsync(() => h.play(['e4', 'e5', 'Nf3', 'Nc6']));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    Future<void> enter(List<LogicalKeyboardKey> keys) async {
+      await type(tester, [...keys, LogicalKeyboardKey.enter]);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    const ng5 = [
+      LogicalKeyboardKey.keyN,
+      LogicalKeyboardKey.keyG,
+      LogicalKeyboardKey.digit5,
+    ];
+    await enter(ng5);
+    expect(find.byKey(const ValueKey('safety-check')), findsOneWidget);
+    expect(find.textContaining('knight on g5'), findsOneWidget);
+    expect(find.textContaining('Qxg5'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('safety-back')));
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(h.adapter.played, isEmpty);
+    expect(find.byKey(const ValueKey('safety-check')), findsNothing);
+
+    await enter(ng5);
+    await tester.tap(find.byKey(const ValueKey('safety-stop')));
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(h.adapter.played, ['f3g5']);
+    expect(h.session.safetyOff, isTrue);
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -217,35 +259,32 @@ void main() {
     tester,
   ) async {
     final h = await pumpGame(tester, const Size(1440, 900));
-    middlegame(h, const [Objective.maneuvering]);
+    middlegame(h, const [Objective.control]);
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(
-      find.byKey(const ValueKey('quick-check-maneuvering')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('quick-check-control')), findsOneWidget);
     expect(find.textContaining('How open is the center?'), findsOneWidget);
     // Actions mode: the pending check replaces the objective cards.
     expect(find.byKey(const ValueKey('actions-mode')), findsOneWidget);
-    expect(find.byKey(const ValueKey('objective-maneuvering')), findsNothing);
+    expect(find.byKey(const ValueKey('objective-control')), findsNothing);
     expect(find.text('OBJECTIVES'), findsOneWidget);
 
     // The answer stays in task mode and plays out in stages: what you said,
     // what the board says, a tip, then the task it leads to.
-    await tester.tap(find.byKey(const ValueKey('quick-maneuvering-open')));
+    await tester.tap(find.byKey(const ValueKey('quick-control-open')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(const ValueKey('quick-check-maneuvering')), findsNothing);
+    expect(find.byKey(const ValueKey('quick-check-control')), findsNothing);
     expect(find.byKey(const ValueKey('actions-mode')), findsOneWidget);
-    expect(find.byKey(const ValueKey('objective-maneuvering')), findsNothing);
+    expect(find.byKey(const ValueKey('objective-control')), findsNothing);
     expect(find.text('YOU SAID OPEN'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('BOARD SAYS CLOSED'), findsOneWidget);
-    expect(find.byKey(const ValueKey('feedback-tip-maneuvering')), findsOne);
-    expect(find.byKey(const ValueKey('feedback-next-maneuvering')), findsOne);
-    final s = h.session.objectives.stateOf(Objective.maneuvering);
-    expect(s.tasks.map((t) => t.id), contains(TaskId.fixBadBishop));
+    expect(find.byKey(const ValueKey('feedback-tip-control')), findsOne);
+    expect(find.byKey(const ValueKey('feedback-next-control')), findsOne);
+    final s = h.session.objectives.stateOf(Objective.control);
+    expect(s.tasks.map((t) => t.id), contains(TaskId.aimGoodBishop));
 
-    await tester.tap(find.byKey(const ValueKey('feedback-ok-maneuvering')));
+    await tester.tap(find.byKey(const ValueKey('feedback-ok-control')));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const ValueKey('actions-mode')), findsNothing);
     expect(
@@ -253,19 +292,18 @@ void main() {
       findsOneWidget,
     );
 
-    // The follow-up builds on the board's read, not the same question, and
-    // answering it flips the branch and its tasks.
-    await tester.tap(
-      find.byKey(const ValueKey('objective-reread-maneuvering')),
-    );
+    // The follow-up is a different question, from the next lens in turn.
+    await tester.tap(find.byKey(const ValueKey('objective-reread-control')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('Is the center still locked?'), findsOne);
+    final next = s.prompt!;
+    expect(next.question, isNot('How open is the center?'));
+    expect(find.textContaining(next.question), findsOne);
     expect(find.textContaining('How open is the center?'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('quick-maneuvering-closed')));
+    final pick = next.options.first.id;
+    await tester.tap(find.byKey(ValueKey('quick-control-$pick')));
     await tester.pump(const Duration(seconds: 3));
-    expect(find.textContaining('BOARD AGREES'), findsOneWidget);
-    expect(s.branch, 'closed');
-    expect(s.tasks.map((t) => t.id), contains(TaskId.occupyOutpost));
+    expect(s.due, isFalse);
+    expect(s.read, pick);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -274,23 +312,20 @@ void main() {
     tester,
   ) async {
     final h = await pumpGame(tester, const Size(1440, 900));
-    middlegame(h, const [Objective.maneuvering]);
+    middlegame(h, const [Objective.control]);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byKey(const ValueKey('quick-maneuvering-open')));
+    await tester.tap(find.byKey(const ValueKey('quick-control-open')));
     await tester.pump(const Duration(seconds: 3));
-    expect(
-      find.byKey(const ValueKey('objective-verdict-maneuvering')),
-      findsOne,
-    );
-    expect(find.byKey(const ValueKey('feedback-timer-maneuvering')), findsOne);
+    expect(find.byKey(const ValueKey('objective-verdict-control')), findsOne);
+    expect(find.byKey(const ValueKey('feedback-timer-control')), findsOne);
 
     await tester.pump(const Duration(seconds: 16));
     await tester.pump(const Duration(milliseconds: 600));
     expect(
-      find.byKey(const ValueKey('objective-verdict-maneuvering')),
+      find.byKey(const ValueKey('objective-verdict-control')),
       findsNothing,
     );
-    expect(find.byKey(const ValueKey('objective-maneuvering')), findsOne);
+    expect(find.byKey(const ValueKey('objective-control')), findsOne);
     expect(h.session.objectives.actions, isEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -299,23 +334,18 @@ void main() {
     tester,
   ) async {
     final h = await pumpGame(tester, const Size(390, 844));
-    middlegame(h, const [Objective.maneuvering, Objective.attacking]);
+    middlegame(h, const [Objective.control, Objective.pressure]);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(h.session.objectives.dueCheck, Objective.maneuvering);
+    expect(h.session.objectives.dueCheck, Objective.control);
     // On phones the check sits above the tabs, whatever tab is open.
     await tester.tap(find.text('MOVES'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      find.byKey(const ValueKey('quick-check-maneuvering')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('quick-check-control')), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const ValueKey('quick-check-later-maneuvering')),
-    );
+    await tester.tap(find.byKey(const ValueKey('quick-check-later-control')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(const ValueKey('quick-check-maneuvering')), findsNothing);
-    expect(h.session.objectives.dueCheck, Objective.attacking);
+    expect(find.byKey(const ValueKey('quick-check-control')), findsNothing);
+    expect(h.session.objectives.dueCheck, Objective.pressure);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 5));
   });

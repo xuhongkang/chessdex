@@ -12,6 +12,7 @@ import 'package:chessdex/board/notation_input.dart';
 import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/game/game_session.dart';
 import 'package:chessdex/keywords/keyword_definition.dart';
+import 'package:chessdex/objectives/safety_check.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
 import 'package:chessdex/ui/arcade/px_controls.dart';
 import 'package:chessdex/ui/arcade/px_dialog.dart';
@@ -70,6 +71,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   @override
   void dispose() {
+    if (_bound?.askSafety == _askSafety) _bound?.askSafety = null;
     _watcher?.dispose();
     _disarm?.cancel();
     _keys.dispose();
@@ -78,9 +80,21 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   void _bind(GameSession session) {
     if (_bound == session) return;
+    if (_bound?.askSafety == _askSafety) _bound?.askSafety = null;
     _watcher?.dispose();
     _bound = session;
     _watcher = GameFeedbackWatcher(session);
+    session.askSafety = _askSafety;
+  }
+
+  /// The Fundamentals move check: what the move allows, before it goes out.
+  Future<SafetyAnswer> _askSafety(SafetyCheck check) async {
+    if (!mounted) return SafetyAnswer.play;
+    final answer = await showPxDialog<SafetyAnswer>(
+      context: context,
+      builder: (context) => _SafetyDialog(check: check),
+    );
+    return answer ?? SafetyAnswer.back;
   }
 
   void _openSettings(GameSession session) {
@@ -571,7 +585,7 @@ class _Hud extends StatelessWidget {
   if (top) {
     final who = s.opponentVoice.opponent?.title ?? 'Stockfish';
     final name = practice
-        ? (s.opponentThinking ? '$who...' : who)
+        ? (s.opponentThinking ? '$who · thinking' : who)
         : (white ? 'White' : 'Black');
     return (
       label: name,
@@ -648,8 +662,8 @@ class _WideLayout extends StatelessWidget {
   final Widget? entry;
 
   static const double _column = 340;
-  static const double _twoColumn = 300;
-  static const double _singleColumnMin = 640;
+  static const double _twoColumn = 270;
+  static const double _singleColumnMin = 720;
 
   Widget _bookOrLesson() => session.outOfBook
       ? _LessonBox(session: session)
@@ -669,12 +683,13 @@ class _WideLayout extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: LayoutBuilder(
         builder: (context, c) {
-          // The board is height-bound; when spare width (or a slightly
+          // The board is height-bound; when spare width (or a somewhat
           // smaller board) buys a second column, objectives and book moves
-          // both get full height.
+          // both get full height. Two columns are worth a board about a
+          // quarter smaller.
           const gap = 12.0;
           final twoWide = c.maxWidth - 16 - (_twoColumn * 2 + gap);
-          final twoColumns = twoWide >= c.maxHeight * 0.9;
+          final twoColumns = twoWide >= c.maxHeight * 0.72;
           final board = twoColumns
               ? (twoWide < c.maxHeight ? twoWide : c.maxHeight)
               : c.maxHeight;
@@ -691,6 +706,9 @@ class _WideLayout extends StatelessWidget {
             const SizedBox(height: 8),
           ];
           return Row(
+            key: ValueKey(
+              twoColumns ? 'layout-two-columns' : 'layout-one-column',
+            ),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: _BoardStage(session: session)),
@@ -859,6 +877,10 @@ class _OpponentSlot extends StatelessWidget {
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topLeft,
+                  children: [...previous, ?current],
+                ),
                 child: line == null
                     ? Text(
                         '${o.title.toUpperCase()} · ${o.role}',
@@ -868,7 +890,7 @@ class _OpponentSlot extends StatelessWidget {
                         style: AppType.label(color: o.accent),
                       )
                     : OpponentSpeech(
-                        key: ValueKey('opponent-line-${voice.history.length}'),
+                        key: ObjectKey(line),
                         opponent: o,
                         text: line.text,
                       ),
@@ -995,6 +1017,89 @@ class _NarrowLayout extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks "Is it safe?" before a Fundamentals move: their checks, their
+/// captures, and what the move leaves to be won.
+class _SafetyDialog extends StatelessWidget {
+  const _SafetyDialog({required this.check});
+
+  final SafetyCheck check;
+
+  static String _list(List<String> items) {
+    if (items.isEmpty) return 'none';
+    const shown = 4;
+    if (items.length <= shown) return items.join(', ');
+    return '${items.take(shown).join(', ')} and ${items.length - shown} more';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(String head, List<String> items, Color accent) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$head  ',
+              style: AppType.label(
+                size: AppType.minCaption,
+                color: items.isEmpty ? AppColors.textSecondary : accent,
+              ),
+            ),
+            TextSpan(text: _list(items), style: pxDialogBody()),
+          ],
+        ),
+      ),
+    );
+    return PxDialogFrame(
+      key: const ValueKey('safety-check'),
+      title: 'Is it safe?',
+      accent: AppColors.accentGreen,
+      maxWidth: 520,
+      actions: [
+        PxButton(
+          key: const ValueKey('safety-back'),
+          title: 'Back',
+          dense: true,
+          expand: false,
+          onPressed: () => Navigator.of(context).pop(SafetyAnswer.back),
+        ),
+        PxButton(
+          key: const ValueKey('safety-stop'),
+          title: 'Stop asking',
+          dense: true,
+          expand: false,
+          onPressed: () => Navigator.of(context).pop(SafetyAnswer.playAndStop),
+        ),
+        PxButton(
+          key: const ValueKey('safety-play'),
+          title: 'Play ${check.san}',
+          primary: true,
+          dense: true,
+          expand: false,
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(SafetyAnswer.play),
+        ),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('After ${check.san}, what can they do?', style: pxDialogBody()),
+          line('CHECKS', check.checks, AppColors.danger),
+          line('CAPTURES', check.captures, AppColors.accentHot),
+          line('LEFT TO BE WON', check.loose, AppColors.danger),
+          const SizedBox(height: 12),
+          Text(
+            'Stop asking plays the move and turns this check off until '
+            'the game ends.',
+            style: AppType.bodySecondary(size: AppType.minBody),
+          ),
         ],
       ),
     );

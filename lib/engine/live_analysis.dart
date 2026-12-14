@@ -113,7 +113,7 @@ class LiveAnalysis extends ChangeNotifier {
     _wantKey = k;
     final end = _terminal(fen);
     if (end != null) {
-      _evals[k] = end;
+      _remember(k, end);
       notifyListeners();
     }
     unawaited(_kick());
@@ -202,8 +202,17 @@ class LiveAnalysis extends ChangeNotifier {
       null => cp!,
     };
     final whiteToMove = k.split(' ')[1] == 'w';
-    _evals[k] = LiveEval(whiteToMove ? stm : -stm, depth);
+    _remember(k, LiveEval(whiteToMove ? stm : -stm, depth));
     notifyListeners();
+  }
+
+  /// Evaluations kept across games; the oldest go first past this.
+  static const keep = 4096;
+
+  void _remember(String k, LiveEval e) {
+    _evals.remove(k);
+    if (_evals.length >= keep) _evals.remove(_evals.keys.first);
+    _evals[k] = e;
   }
 
   /// Finished positions need no search.

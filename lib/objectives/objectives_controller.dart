@@ -17,6 +17,32 @@ import 'package:chessdex/tactics/move_insight.dart';
 
 typedef MarkedTask = ({Objective objective, LiveTask task});
 
+/// One lens of an objective: its branch, the player's reads, its memory.
+class LensState {
+  LensState(this.lens);
+
+  final Lens lens;
+  String branch = '';
+
+  /// The branch the player's answers steer to (null: the board's).
+  String? steer;
+
+  /// The latest answer to the lens's own question (the king read for
+  /// fundamentals, the structure read for maneuvering).
+  String? mainRead;
+  String? mainAtRead;
+
+  /// The board's read right now, and the ply its answer last changed.
+  BoardRead? board;
+  int boardSince = 0;
+
+  /// Answered at least once this game.
+  bool answered = false;
+  final TaskMemory memory = {};
+
+  BranchDef get branchDef => lens.def.branch(branch);
+}
+
 /// Live state of one objective in the current game.
 class ObjectiveState {
   ObjectiveState(this.objective);
@@ -30,20 +56,14 @@ class ObjectiveState {
   /// What the board said when the player answered.
   BoardRead? boardAtRead;
 
-  /// The latest answer to the objective's own question (the king read for
-  /// fundamentals, the structure read for maneuvering).
-  String? mainRead;
-
-  /// The branch the player's answers steer to (null: the board's).
-  String? steer;
-
   /// A task the player chose to do first.
   String? focus;
 
-  /// The prompt waiting for an answer while [due].
+  /// The prompt waiting for an answer while [due], and its lens.
   CheckPrompt? prompt;
+  Lens? promptLens;
 
-  /// Times each prompt was asked this game, and the last one.
+  /// Times each prompt was asked this game (by lens and id), and the last.
   final Map<String, int> asked = {};
   String? lastPrompt;
 
@@ -57,12 +77,6 @@ class ObjectiveState {
   /// When a task last arrived or was completed (higher is more recent).
   int activity = 0;
 
-  String? _mainAtRead;
-
-  /// The board's read right now, and the ply its answer last changed.
-  BoardRead? board;
-  int _boardSince = 0;
-
   /// Ply of the last ask (answered or let lapse).
   int? askedPly;
   int? dueSince;
@@ -74,7 +88,15 @@ class ObjectiveState {
 
   bool awake = false;
   String sleep = '';
-  String branch = '';
+
+  /// The lens in front: the last one read, else the stage's first.
+  Lens lens = Lens.fundamentals;
+  bool _pinned = false;
+  Lens? _readLens;
+  int _rotation = 0;
+  final Map<Lens, LensState> lenses = {};
+
+  LensState lensState(Lens l) => lenses.putIfAbsent(l, () => LensState(l));
 
   /// Visible tasks (at most [ObjectivesController.maxTasks]).
   List<LiveTask> tasks = const [];
@@ -88,15 +110,19 @@ class ObjectiveState {
   /// Tasks completed this game.
   int done = 0;
 
-  final TaskMemory memory = {};
   final Map<String, int> _doneAt = {};
   final Set<String> _seenOpen = {};
   final Set<String> _counted = {};
 
-  BranchDef get branchDef => objective.def.branch(branch);
+  String get branch => lensState(lens).branch;
+  BranchDef get branchDef => lensState(lens).branchDef;
+
+  /// The board's read of the lens in front.
+  BoardRead? get board => lensState(lens).board;
 
   /// The branch came from the board, not from a read.
-  bool get boardBranch => steer == null && objective != Objective.fundamentals;
+  bool get boardBranch =>
+      !_pinned && lensState(lens).steer == null && lens != Lens.fundamentals;
 
   /// Plies since the last answer (null before the first one).
   int? sinceRead(int plies) => readPly == null ? null : plies - readPly!;
@@ -112,8 +138,18 @@ class ObjectivesController extends ChangeNotifier {
   /// Tasks shown per objective card.
   static const maxTasks = 3;
 
+  /// The endgame is short on clock and on things to watch, so it shows
+  /// fewer tasks and asks fewer quick checks: at most this many tasks a
+  /// card, checks half as often, never sooner than [endgameGap] plies after
+  /// the last one, and gone after [endgameLapse] plies unanswered.
+  static const endgameTasks = 2;
+  static const endgameGap = 10;
+  static const endgameLapse = 4;
+
+  bool get _endgame => _phase == GamePhase.endgame;
+
   /// Plies a finished task stays on screen before handing over.
-  static const flashPlies = 3;
+  static const flashPlies = 2;
 
   /// Plies an unanswered quick check waits before it lapses.
   static const lapsePlies = 8;
@@ -324,6 +360,7 @@ class ObjectivesController extends ChangeNotifier {
     _chess = null;
     _plies = 0;
     _lastAnswerPly = null;
+    _lastOpenPly = null;
     _phase = GamePhase.opening;
     store.lastGameId = gameId;
     await store.save();
@@ -350,6 +387,7 @@ class ObjectivesController extends ChangeNotifier {
     _phase = phase;
     _chess = chess;
     _plies = uciMoves.length;
+    _uciMoves = List.unmodifiable(uciMoves);
     final gain = pendingCaptureGain(chess.fen);
     final playerToMove = (chess.turn == ch.Color.WHITE) == playerIsWhite;
     settledDelta =
@@ -358,6 +396,8 @@ class ObjectivesController extends ChangeNotifier {
     _recompute();
     notifyListeners();
   }
+
+  List<String> _uciMoves = const [];
 
   ObjectiveContext? get context {
     final chess = _chess;
@@ -369,6 +409,7 @@ class ObjectivesController extends ChangeNotifier {
       playerIsWhite: _playerIsWhite,
       phase: _phase,
       plies: _plies,
+      uciMoves: _uciMoves,
       settledDelta: settledDelta,
       level: level,
       trap: trapThreatens ? activeTrap : null,
@@ -386,11 +427,13 @@ class ObjectivesController extends ChangeNotifier {
           _plies - (s.feedback?.ply ?? _plies) >= feedbackPlies) {
         s.feedbackOpen = false;
       }
-      s.awake = objectiveAwake(c, x);
-      s.sleep = s.awake ? '' : sleepNote(c, x);
-      final board = readBoard(c, x);
-      if (board.answer != s.board?.answer) s._boardSince = _plies;
-      s.board = board;
+      final uses = c.lenses(_phase);
+      final live = [
+        for (final u in uses)
+          if (objectiveAwake(u.lens, x)) u,
+      ];
+      s.awake = live.isNotEmpty;
+      s.sleep = s.awake ? '' : sleepNote(uses.first.lens, x);
       if (!s.awake) {
         s.due = false;
         s.tasks = const [];
@@ -398,51 +441,100 @@ class ObjectivesController extends ChangeNotifier {
         s.hidden = 0;
         continue;
       }
-      final branch = branchFor(c, x, s.steer, s.board!);
-      if (branch != s.branch) {
-        s.memory.clear();
-        s.branch = branch;
-        s.focus = null;
+      final front =
+          live.where((u) => u.lens == s._readLens).firstOrNull ?? live.first;
+      s
+        ..lens = front.lens
+        .._pinned = front.pin != null;
+      final all = <LiveTask>[];
+      final keys = <String>{};
+      for (final u in live) {
+        final ls = s.lensState(u.lens);
+        final board = readBoard(u.lens, x);
+        if (board.answer != ls.board?.answer) ls.boardSince = _plies;
+        ls.board = board;
+        if (u.lens == Lens.endgame && u.pin != 'mate' && mateKind(x) != null) {
+          continue;
+        }
+        final branch = u.pin ?? branchFor(u.lens, x, ls.steer, board);
+        if (branch != ls.branch) {
+          ls.memory.clear();
+          ls.branch = branch;
+          if (u == front) s.focus = null;
+        }
+        for (final t in tasksFor(
+          u.lens,
+          branch,
+          x,
+          ls.memory,
+          read: ls.mainRead,
+        )) {
+          if (keys.add(t.key)) all.add(t);
+        }
       }
-      _ledger(s, tasksFor(c, branch, x, s.memory, read: s.mainRead));
-      if (s.due && s.prompt != null) {
-        s.prompt = buildPrompt(c, s.prompt!.id, x, tasks: s.tasks) ?? s.prompt;
+      _ledger(s, all);
+      if (s.due && s.prompt != null && s.promptLens != null) {
+        s.prompt =
+            buildPrompt(s.promptLens!, s.prompt!.id, x, tasks: s.tasks) ??
+            s.prompt;
       }
     }
     _schedule(x);
   }
 
-  /// The next prompt for [s]: never the same one twice in a row, and the
-  /// least asked first. Maneuvering builds on the last structure read: the
-  /// board's when it disagreed with yours.
+  /// Lenses of [s] that can ask now, in stage order.
+  List<LensUse> _askable(ObjectiveState s, ObjectiveContext x) => [
+    for (final u in s.objective.lenses(_phase))
+      if (checkRelevant(u.lens, x)) u,
+  ];
+
+  /// The next prompt for [s]: lenses take turns, never the same prompt twice
+  /// in a row, and the least asked first. Maneuvering builds on the last
+  /// structure read: the board's when it disagreed with yours.
   CheckPrompt? _nextPrompt(ObjectiveState s, ObjectiveContext x) {
-    final c = s.objective;
-    final basis = s._mainAtRead != null && s._mainAtRead != s.mainRead
-        ? s._mainAtRead
-        : s.mainRead;
+    final uses = _askable(s, x);
+    if (uses.isEmpty) return null;
     final open =
         s.tasks.where((t) => !t.done && !t.watch).length +
         s.tasks.where((t) => t.status == TaskStatus.alert).length;
-    final ids = promptIds(
-      c,
-      x,
-      answered: s.lastPrompt != null,
-      basis: basis,
-      openTasks: open,
-    );
-    final ranked = [...ids]
-      ..sort((a, b) {
-        final byCount = (s.asked[a] ?? 0).compareTo(s.asked[b] ?? 0);
-        return byCount != 0 ? byCount : ids.indexOf(a) - ids.indexOf(b);
-      });
-    if (ranked.length > 1 && ranked.first == s.lastPrompt) {
-      ranked.add(ranked.removeAt(0));
+    for (var i = 0; i < uses.length; i++) {
+      final at = (s._rotation + i) % uses.length;
+      final u = uses[at];
+      final ls = s.lensState(u.lens);
+      final basis = ls.mainAtRead != null && ls.mainAtRead != ls.mainRead
+          ? ls.mainAtRead
+          : ls.mainRead;
+      final ids = [
+        for (final id in promptIds(
+          u.lens,
+          x,
+          answered: ls.answered,
+          basis: basis,
+          openTasks: open,
+        ))
+          if (u.pin == null || id != 'main') id,
+      ];
+      String key(String id) => '${u.lens.name}.$id';
+      final ranked = [...ids]
+        ..sort((a, b) {
+          final byCount = (s.asked[key(a)] ?? 0).compareTo(
+            s.asked[key(b)] ?? 0,
+          );
+          return byCount != 0 ? byCount : ids.indexOf(a) - ids.indexOf(b);
+        });
+      if (ranked.length > 1 && key(ranked.first) == s.lastPrompt) {
+        ranked.add(ranked.removeAt(0));
+      }
+      for (final id in ranked) {
+        final p = buildPrompt(u.lens, id, x, tasks: s.tasks);
+        if (p == null) continue;
+        s
+          ..promptLens = u.lens
+          .._rotation = at + 1;
+        return p;
+      }
     }
-    for (final id in ranked) {
-      final p = buildPrompt(c, id, x, tasks: s.tasks);
-      if (p != null) return p;
-    }
-    return buildPrompt(c, 'main', x);
+    return null;
   }
 
   /// Tracks completions: a task counts once when it turns done after being
@@ -474,10 +566,13 @@ class ObjectivesController extends ChangeNotifier {
           t,
     ];
     final ok = all.where((t) => t.status == TaskStatus.ok);
-    final pick = <LiveTask>{...live.take(maxTasks)};
-    for (final t in ok) {
-      if (pick.length >= maxTasks) break;
-      pick.add(t);
+    final shown = _endgame ? endgameTasks : maxTasks;
+    final pick = <LiveTask>{...live.take(shown)};
+    if (!_endgame) {
+      for (final t in ok) {
+        if (pick.length >= shown) break;
+        pick.add(t);
+      }
     }
     s.tasks = [
       for (final t in all)
@@ -485,7 +580,7 @@ class ObjectivesController extends ChangeNotifier {
       for (final t in all)
         if (pick.contains(t) && t.key != s.focus) t,
     ];
-    s.hidden = (live.length - maxTasks).clamp(0, live.length);
+    s.hidden = (live.length - shown).clamp(0, live.length);
     s.armed = [...live, ...ok];
   }
 
@@ -494,9 +589,10 @@ class ObjectivesController extends ChangeNotifier {
     for (final c in trained) {
       final s = stateOf(c);
       if (!s.due) continue;
-      if (!checksEnabled || !checkRelevant(c, x)) {
+      if (!checksEnabled || _askable(s, x).isEmpty) {
         s.due = false;
-      } else if (_plies - (s.dueSince ?? _plies) >= lapsePlies) {
+      } else if (_plies - (s.dueSince ?? _plies) >=
+          (_endgame ? endgameLapse : lapsePlies)) {
         s.due = false;
         s.askedPly = _plies;
       } else {
@@ -506,11 +602,13 @@ class ObjectivesController extends ChangeNotifier {
     if (!checksEnabled) return;
     final last = _lastAnswerPly;
     if (last != null && _plies - last < 2) return;
+    final opened = _lastOpenPly;
+    if (_endgame && opened != null && _plies - opened < endgameGap) return;
     for (final c in trained) {
       final s = stateOf(c);
-      if (!checkRelevant(c, x)) continue;
+      if (_askable(s, x).isEmpty) continue;
       if (s.snoozedUntil != null && _plies < s.snoozedUntil!) continue;
-      final reason = _askReason(s);
+      final reason = _askReason(s, x);
       if (reason == null) continue;
       final prompt = _nextPrompt(s, x);
       if (prompt == null) continue;
@@ -519,22 +617,36 @@ class ObjectivesController extends ChangeNotifier {
         ..dueSince = _plies
         ..dueReason = reason
         ..prompt = prompt;
+      _lastOpenPly = _plies;
       return;
     }
   }
 
-  String? _askReason(ObjectiveState s) {
-    final def = s.objective.def.check;
+  /// Ply the last quick check opened, for any objective.
+  int? _lastOpenPly;
+
+  String? _askReason(ObjectiveState s, ObjectiveContext x) {
+    final c = s.objective;
     final asked = s.askedPly;
-    if (asked == null) return firstAskReason(s.objective);
-    if (def.everyPlies == 0) return null;
+    if (asked == null) {
+      final first = _askable(s, x).firstOrNull;
+      return first == null ? null : firstAskReason(first.lens);
+    }
     final since = _plies - asked;
-    if (since >= def.everyPlies) return 'A few moves on: read it again.';
+    var every = _endgame ? c.everyPlies * 2 : c.everyPlies;
+    if (c == Objective.counter && level == CoachLevel.advanced) {
+      every += c.everyPlies ~/ 2;
+    }
+    if (since >= every) return 'A few moves on: read it again.';
+    if (_endgame) return null;
     // A changed board asks early, once the change has held for a move
     // (reads near a threshold would otherwise flip back and forth).
-    final then = s._mainAtRead;
-    final now = s.board?.answer;
-    final held = _plies - s._boardSince >= 2;
+    final read = s._readLens;
+    if (read == null) return null;
+    final ls = s.lensState(read);
+    final then = ls.mainAtRead;
+    final now = ls.board?.answer;
+    final held = _plies - ls.boardSince >= 2;
     if (s.read != null &&
         since >= minGap &&
         held &&
@@ -550,13 +662,18 @@ class ObjectivesController extends ChangeNotifier {
     final s = stateOf(c);
     final x = context;
     _lastAnswerPly = _plies;
+    final lens = s.promptLens ?? s.lens;
+    final ls = s.lensState(lens);
     final asked = s.prompt;
     final prompt = asked == null
-        ? (x == null ? null : buildPrompt(c, 'main', x))
+        ? (x == null ? null : buildPrompt(lens, 'main', x))
         : (x == null
               ? asked
-              : buildPrompt(c, asked.id, x, tasks: s.tasks) ?? asked);
-    final board = prompt?.board ?? s.board;
+              : buildPrompt(lens, asked.id, x, tasks: s.tasks) ?? asked);
+    final board = prompt?.board ?? ls.board;
+    final pinned =
+        x != null &&
+        c.lenses(_phase).any((u) => u.lens == lens && u.pin != null);
     s
       ..read = option
       ..readPly = _plies
@@ -564,13 +681,20 @@ class ObjectivesController extends ChangeNotifier {
       ..due = false
       ..snoozedUntil = null
       ..prompt = null
+      ..promptLens = null
       ..boardAtRead = board
-      .._mainAtRead = s.board?.answer;
+      .._readLens = lens;
+    ls
+      ..mainAtRead = ls.board?.answer
+      ..answered = true;
     if (prompt != null) {
-      s.asked[prompt.id] = (s.asked[prompt.id] ?? 0) + 1;
-      s.lastPrompt = prompt.id;
-      if (prompt.main) s.mainRead = option;
-      if (prompt.steer[option] case final branch?) s.steer = branch;
+      final key = '${lens.name}.${prompt.id}';
+      s.asked[key] = (s.asked[key] ?? 0) + 1;
+      s.lastPrompt = key;
+      if (prompt.main) ls.mainRead = option;
+      if (!pinned) {
+        if (prompt.steer[option] case final branch?) ls.steer = branch;
+      }
       if (prompt.focus) s.focus = option;
       final agrees = board?.agrees(option);
       s.feedback = CheckFeedback(
@@ -614,7 +738,7 @@ class ObjectivesController extends ChangeNotifier {
   /// Opens an objective's quick check on demand (tapping its read).
   void askNow(Objective c) {
     final x = context;
-    if (x == null || !checkRelevant(c, x)) return;
+    if (x == null || _askable(stateOf(c), x).isEmpty) return;
     for (final s in states.values) {
       s.due = false;
       s.feedbackOpen = false;
@@ -676,20 +800,13 @@ int _sidePoints(ch.Chess chess, ch.Color color) {
 }
 
 /// The objectives a game trains when no coach is picked.
-const defaultObjectives = [Objective.maneuvering, Objective.attacking];
+const defaultObjectives = [Objective.pressure, Objective.control];
 
-/// Objectives for a game: the coach's own, or a pair that fits the level.
+/// Objectives for a game: the coach's own, or a set that fits the level.
 List<Objective> objectivesFor(CoachId? coach, CoachLevel level) =>
     coach?.objectives ??
     switch (level) {
-      CoachLevel.beginner => const [
-        Objective.fundamentals,
-        Objective.pieceSafety,
-      ],
+      CoachLevel.beginner => const [Objective.fundamentals],
       CoachLevel.club => defaultObjectives,
-      CoachLevel.advanced => const [
-        Objective.maneuvering,
-        Objective.space,
-        Objective.defending,
-      ],
+      CoachLevel.advanced => const [Objective.control, Objective.counter],
     };

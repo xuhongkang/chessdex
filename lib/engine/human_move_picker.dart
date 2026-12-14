@@ -18,104 +18,188 @@ class EngineCandidate {
   String toString() => '$uci($score)';
 }
 
-/// How a player of a given rating chooses among the engine's candidates.
+/// How a player of a given rating chooses a move.
 ///
-/// Strength comes from two places, like a person: how deep they see
-/// ([depth], [multiPv]) and how consistently they pick the best of what
-/// they see ([temperature], [cap]). Low ratings see little and pick
-/// loosely; high ratings see far and almost always pick the top move.
-/// [slipChance] is the odd real mistake, bounded by [slipCap] and never
-/// two close together (see [slipGap]).
+/// People don't err at random. They see the position to some depth
+/// ([sight]) and never play a move that already looks bad from there; what
+/// they get wrong is what lies beyond it (a tactic a few moves deeper) and
+/// which of the fine-looking moves is really best ([temperature]). Only
+/// weak players overlook material they could see ([visible]). And they
+/// follow through: if a piece was just taken and taking back looks right,
+/// they take back.
+///
+/// A deeper check still stops a move that walks into mate, throws one
+/// away, or loses more than [guard]; even a beginner doesn't drop the game
+/// in one move every game.
 class HumanStyle {
   const HumanStyle({
-    required this.depth,
+    required this.sight,
     required this.multiPv,
     required this.temperature,
-    required this.cap,
-    required this.slipChance,
-    required this.slipCap,
+    required this.visible,
+    required this.guard,
   });
 
   factory HumanStyle.forElo(int elo) {
     final t = ((elo - 250) / 2250).clamp(0.0, 1.0);
     final u = 1 - t;
-    final cap = (30 + 570 * math.pow(u, 1.4)).round();
     return HumanStyle(
-      depth: (2 + 16 * t).round(),
-      multiPv: (4 + 6 * u).round(),
-      temperature: 8 + 240 * math.pow(u, 1.6).toDouble(),
-      cap: cap,
-      slipChance: 0.12 * math.pow(u, 1.5).toDouble(),
-      slipCap: cap * 3,
+      sight: elo < 1400 ? 1 : 1 + (elo - 1300) ~/ 200,
+      multiPv: (5 + 5 * u).round(),
+      temperature: 30 + 300 * math.pow(u, 1.5).toDouble(),
+      visible: (60 + 500 * u * u).round(),
+      guard: (500 + 1100 * u).round(),
     );
   }
 
-  /// Search depth (plies) and how many root moves are scored.
-  final int depth;
+  /// How far ahead they see (plies), and how many moves they weigh.
+  final int sight;
   final int multiPv;
 
-  /// Spread of the choice, in centipawns: a move [temperature] worse than
-  /// the best is picked e (≈2.7) times less often.
+  /// Spread among moves that look fine, in centipawns: a move
+  /// [temperature] worse is picked e (≈2.7) times less often.
   final double temperature;
 
-  /// Moves losing more than this (cp) are not considered on a normal move.
-  final int cap;
+  /// Most a move may look worse than the best they see (cp) and still be
+  /// played: a pawn or so for a strong player, a piece for a beginner.
+  final int visible;
 
-  /// Chance per move of a real mistake, and how big it may be.
-  final double slipChance;
-  final int slipCap;
+  /// Most a move may lose against the deeper check (cp).
+  final int guard;
 
-  /// Moves after a slip before another one is allowed.
-  static const slipGap = 6;
+  /// Depth of the check that bounds the worst mistakes.
+  static const checkDepth = 10;
+
+  /// How much worse (as they see it) taking back may look and still be
+  /// what they play.
+  static const followThrough = 40;
+
+  /// Whether a move scoring [score] in the deeper check may stand when that
+  /// check's best is [best].
+  bool allows({required int best, required int score}) {
+    const m = EngineCandidate.mateScore - 10000;
+    if (score <= -m && best > -m) return false;
+    if (best >= m && score < m) return false;
+    return best - score <= guard;
+  }
 
   @override
   String toString() =>
-      'HumanStyle(depth $depth, multipv $multiPv, '
-      'T ${temperature.toStringAsFixed(0)}, cap $cap, '
-      'slip ${(slipChance * 100).toStringAsFixed(1)}% ≤$slipCap)';
+      'HumanStyle(sight $sight, multipv $multiPv, '
+      'T ${temperature.toStringAsFixed(0)}, visible $visible, guard $guard)';
 }
 
-/// Picks a move from [candidates] the way a player with [style] would.
-/// [canSlip] is false right after a slip. Returns the move and whether it
-/// was a slip (beyond [HumanStyle.cap]).
-({String uci, bool slip}) pickHumanMove(
+/// One search's result: its MultiPV lines and the engine's own pick.
+typedef EngineSearch = ({List<EngineCandidate> lines, String? best});
+
+/// Chooses a move the way a player with [style] would, running the
+/// searches it needs through [search] (a full UCI `go` command; the
+/// position is already set). [last] is the move just played against them;
+/// [moveTime] bounds the deeper check.
+Future<String?> playHumanMove({
+  required HumanStyle style,
+  required math.Random rng,
+  required Future<EngineSearch> Function(String go) search,
+  String? last,
+  int moveTime = 1000,
+}) async {
+  final seen = await search('go depth ${style.sight}');
+  final check = await search(
+    'go depth ${HumanStyle.checkDepth} movetime $moveTime',
+  );
+  if (seen.lines.isEmpty) return check.best ?? seen.best;
+  final choice =
+      takeBack(seen.lines, last) ??
+      pickFrom(
+        seen.lines,
+        temperature: style.temperature,
+        cap: style.visible,
+        rng: rng,
+      );
+  if (check.lines.isEmpty) return choice.uci;
+  var score = check.lines
+      .where((c) => c.uci == choice.uci)
+      .map((c) => c.score)
+      .firstOrNull;
+  if (score == null) {
+    final only = await search(
+      'go depth ${HumanStyle.checkDepth} searchmoves ${choice.uci}',
+    );
+    score = only.lines.firstOrNull?.score;
+  }
+  final best = check.lines.map((c) => c.score).reduce(math.max);
+  if (score == null || style.allows(best: best, score: score)) {
+    return choice.uci;
+  }
+  return pickFrom(
+    check.lines,
+    temperature: style.temperature,
+    cap: style.visible,
+    rng: rng,
+  ).uci;
+}
+
+/// Taking the piece that just moved, when that looks about as good as
+/// anything they see.
+EngineCandidate? takeBack(List<EngineCandidate> seen, String? last) {
+  if (last == null || last.length < 4) return null;
+  final square = last.substring(2, 4);
+  final best = seen.map((c) => c.score).reduce(math.max);
+  return seen
+      .where(
+        (c) =>
+            c.uci.length >= 4 &&
+            c.uci.substring(2, 4) == square &&
+            best - c.score <= HumanStyle.followThrough,
+      )
+      .firstOrNull;
+}
+
+/// Picks from [candidates] the way [style] would on its own lines.
+String pickHumanMove(
   List<EngineCandidate> candidates,
   HumanStyle style,
-  math.Random rng, {
-  bool canSlip = true,
+  math.Random rng,
+) => pickFrom(
+  candidates,
+  temperature: style.temperature,
+  cap: style.visible,
+  rng: rng,
+).uci;
+
+/// A softmax pick: moves within [cap] of the best, a move [temperature]
+/// worse picked e times less often. A mate for the mover is never thrown
+/// away for a non-mate, and a move into a forced mate is never picked
+/// while something else is not.
+EngineCandidate pickFrom(
+  List<EngineCandidate> candidates, {
+  required double temperature,
+  required int cap,
+  required math.Random rng,
 }) {
   assert(candidates.isNotEmpty);
   final sorted = [...candidates]..sort((a, b) => b.score - a.score);
   final best = sorted.first.score;
-  if (sorted.length == 1) return (uci: sorted.first.uci, slip: false);
-
-  final slipping = canSlip && rng.nextDouble() < style.slipChance;
-  final limit = slipping ? style.slipCap : style.cap;
-  // A mate for us is never thrown away for a non-mate, and a move that
-  // walks into a forced mate is never "normal".
+  if (sorted.length == 1) return sorted.first;
+  const m = EngineCandidate.mateScore - 10000;
   final pool = [
     for (final c in sorted)
-      if (best - c.score <= limit &&
-          !(best >= EngineCandidate.mateScore - 10000 &&
-              c.score < EngineCandidate.mateScore - 10000) &&
-          !(c.score <= -EngineCandidate.mateScore + 10000 &&
-              best > -EngineCandidate.mateScore + 10000))
+      if (best - c.score <= cap &&
+          !(best >= m && c.score < m) &&
+          !(c.score <= -m && best > -m))
         c,
   ];
-  if (pool.length <= 1) return (uci: sorted.first.uci, slip: false);
-
+  if (pool.length <= 1) return sorted.first;
   final weights = [
-    for (final c in pool) math.exp(-(best - c.score) / style.temperature),
+    for (final c in pool) math.exp(-(best - c.score) / temperature),
   ];
   final total = weights.fold<double>(0, (a, b) => a + b);
   var r = rng.nextDouble() * total;
   for (var i = 0; i < pool.length; i++) {
     r -= weights[i];
-    if (r <= 0) {
-      return (uci: pool[i].uci, slip: best - pool[i].score > style.cap);
-    }
+    if (r <= 0) return pool[i];
   }
-  return (uci: pool.last.uci, slip: best - pool.last.score > style.cap);
+  return pool.last;
 }
 
 /// Folds UCI `info` lines into the deepest complete set of MultiPV

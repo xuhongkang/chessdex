@@ -83,6 +83,36 @@ void main() {
     expect(newer.tactics, [null, null, null, null]);
   });
 
+  test('the clocks after every move are kept, and mismatched ones dropped', () {
+    final g = _game();
+    final timed = GameRecord(
+      id: g.id,
+      playedAt: g.playedAt,
+      white: g.white,
+      black: g.black,
+      result: g.result,
+      uci: g.uci,
+      san: g.san,
+      clocks: const [
+        (white: '5:00', black: '5:00'),
+        (white: '4:58', black: '5:00'),
+        (white: '4:58', black: '4:51'),
+        (white: '4:40', black: '4:51'),
+        (white: '4:40', black: '4:49'),
+      ],
+    );
+    final back = GameRecord.fromJson(timed.toJson())!;
+    expect(back.clocks, timed.clocks);
+    expect(back.clocksAt(0), (white: '5:00', black: '5:00'));
+    expect(back.clocksAt(3)?.white, '4:40');
+    expect(back.clocksAt(5), isNull);
+    expect(GameRecord.fromShared(timed.shareLink())!.clocks, timed.clocks);
+    expect(g.toJson().containsKey('q'), isFalse);
+    expect(g.clocksAt(0), isNull);
+    final short = timed.toJson()..['q'] = ['5:00|5:00', '4:58|5:00'];
+    expect(GameRecord.fromJson(short)!.clocks, isEmpty);
+  });
+
   test('long games still make short links', () {
     final immortal = famousById('century')!.record;
     expect(immortal.shareLink().length, lessThan(1200));

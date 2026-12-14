@@ -35,16 +35,66 @@ class AccuracyTracker {
   double _count = _priorMoves;
   int moves = 0;
 
-  void add(double accuracy) {
+  /// Winning chances given up in total, and moves that gave up next to
+  /// none (under [cleanLoss]).
+  double _lossSum = 0;
+  int _clean = 0;
+  static const double cleanLoss = 2;
+
+  /// [loss] overrides the winning chances counted as given up (by default
+  /// read back from [accuracy]) for [bleed] and [waste] only.
+  void add(double accuracy, {double? loss}) {
     form += _formWeight * (accuracy - form);
     _inverseSum += 1 / math.max(accuracy, _floor);
     _count++;
     moves++;
+    loss ??= lossFor(accuracy);
+    _lossSum += loss;
+    if (loss < cleanLoss) _clean++;
   }
 
   /// Whole-game accuracy so far.
   double get game => _count / _inverseSum;
 
+  /// Average winning chances given up per move.
+  double get bleed => moves == 0 ? 0 : _lossSum / moves;
+
+  /// [bleed] weighted by the share of moves that gave something up. Random
+  /// moves score 5 to 40; club players who lose badly mostly stay under 4.
+  double get waste => moves == 0 ? 0 : bleed * (1 - _clean / moves);
+
+  /// The game was lost (or is lost on the board): however clean the rest
+  /// was, the letter stays at [lossCap] or below (a C), since the moves
+  /// that lost it decided it.
+  bool lost = false;
+
+  /// Highest score a lost game shows (the top of the C band).
+  static const double lossCap = 69;
+
+  /// Highest score for play no better than random moves (an F).
+  static const double randomCap = 39;
+
+  /// Play indistinguishable from random moves, measured on simulated games
+  /// (random moves against Stockfish at 1320 to 2400, club-strength losses
+  /// as the control). A lost game: chances bled away on most moves, or a
+  /// collapse within ten scored moves. Otherwise only waste far
+  /// past any real game counts, so one early blunder never reads as F.
+  bool get erratic {
+    if (lost) {
+      return waste >= 4.5 || (moves <= 10 && bleed >= 6);
+    }
+    return moves >= 10 && waste >= 10;
+  }
+
   /// What the letter shows.
-  double get score => 0.6 * form + 0.4 * game;
+  double get score {
+    final s = 0.6 * form + 0.4 * game;
+    if (erratic) return math.min(s, randomCap);
+    return lost ? math.min(s, lossCap) : s;
+  }
 }
+
+/// Winning chances given up by a move that scored [accuracy] (the inverse
+/// of [moveAccuracy]).
+double lossFor(double accuracy) =>
+    math.max(0.0, -math.log((accuracy + 3.1669) / 103.1668) / 0.04354);

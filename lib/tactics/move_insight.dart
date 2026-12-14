@@ -103,7 +103,7 @@ class MoveInsight {
     final (MoveGrade? g, String? n) = switch (lost) {
       >= 20 => (MoveGrade.blunder, bad ? note : _lostNote(lost)),
       >= 10 => (MoveGrade.mistake, bad ? note : _lostNote(lost)),
-      >= 5 => (MoveGrade.dubious, bad ? note : _lostNote(lost)),
+      >= dubiousLoss => (MoveGrade.dubious, bad ? note : _lostNote(lost)),
       _ when bad => (null, null),
       _ when lost >= 3 => (null, null),
       _ => (grade, note),
@@ -118,8 +118,16 @@ class MoveInsight {
     );
   }
 
-  static String _lostNote(double lost) =>
-      'Gives up ${lost.round()}% of the winning chances';
+  /// Winning chances a move gives up to earn ?!. Measured on simulated club
+  /// games (Stockfish at 1350 to 1700), 6.5 instead of 5 keeps a bit over
+  /// half of them: the clearer slips, not every small drift.
+  static const dubiousLoss = 6.5;
+
+  static String _lostNote(double lost) => switch (lost) {
+    >= 20 => 'A big swing against you',
+    >= 10 => 'Makes your position clearly worse',
+    _ => 'Makes your position a little worse',
+  };
 
   String get to => uci.substring(2, 4);
 
@@ -815,7 +823,18 @@ class _Pos {
 /// Static evaluation in centipawns from White's side: material, piece
 /// placement, pawn structure, king safety, plus most of what the side to
 /// move can win right now by exchange. About a millisecond; no search.
+/// Remembered per position, so rescoring a whole game stays cheap.
 int evaluateFen(String fen) {
+  final hit = _evalMemo[fen];
+  if (hit != null) return hit;
+  if (_evalMemo.length >= _evalMemoSize) _evalMemo.remove(_evalMemo.keys.first);
+  return _evalMemo[fen] = _evaluate(fen);
+}
+
+const _evalMemoSize = 4096;
+final _evalMemo = <String, int>{};
+
+int _evaluate(String fen) {
   final game = ch.Chess();
   if (!game.load(fen)) return 0;
   if (game.in_checkmate) return game.turn == ch.Color.WHITE ? -10000 : 10000;

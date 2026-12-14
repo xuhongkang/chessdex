@@ -50,11 +50,23 @@ void main() {
     },
   );
 
-  test('online games keep the accuracy letter for the end', () async {
+  test('losing to mate ends the letter at C or below', () async {
     final h = await SessionHarness.start(platform: ChessPlatform.lichess);
-    expect(h.session.accuracyHidden, isTrue);
-    await h.emit(const GameOverEvent(result: '1-0'));
-    expect(h.session.accuracyHidden, isFalse);
+    await h.emit(const SideEvent(playerWhite: false));
+    await h.play(['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#']);
+    await h.emit(const GameOverEvent(result: 'White wins by checkmate'));
+    expect(
+      h.session.accuracyGrade!.index,
+      greaterThanOrEqualTo(PositionGrade.c.index),
+    );
+    await h.dispose();
+  });
+
+  test('online games grade moves and accuracy live', () async {
+    final h = await SessionHarness.start(platform: ChessPlatform.lichess);
+    await h.emit(const SideEvent(playerWhite: true));
+    await h.play(['e4', 'e5', 'Qh5', 'Nc6', 'Qxf7+']);
+    expect(h.session.insights[4]?.grade, isNotNull);
     await h.dispose();
   });
 

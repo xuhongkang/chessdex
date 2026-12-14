@@ -213,7 +213,7 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-        if (!state.due && c.def.check.everyPlies > 0 && objs.checksEnabled)
+        if (!state.due && objs.checksEnabled)
           Tooltip(
             message: 'Read it again now',
             child: PxPressable(
@@ -300,8 +300,8 @@ class QuickCheckBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final objs = session.objectives;
     final s = objs.stateOf(objective);
-    final question = s.prompt?.question ?? objective.def.check.question;
-    final options = s.prompt?.options ?? objective.def.check.options;
+    final question = s.prompt?.question ?? s.lens.def.check.question;
+    final options = s.prompt?.options ?? s.lens.def.check.options;
     final stacked = options.any((o) => o.label.length > 11);
     final accent = objectiveAccent(objective);
     Widget key(CheckOption o) => _CheckKey(

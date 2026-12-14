@@ -51,11 +51,7 @@ enum CoachId {
     title: 'Mr. Lee',
     role: 'Retired engineer, park regular',
     accent: PixelPalette.orange,
-    objectives: [
-      Objective.fundamentals,
-      Objective.pieceSafety,
-      Objective.defending,
-    ],
+    objectives: [Objective.control, Objective.counter],
     blurb:
         'Patient and soft-spoken. Has kept a notebook of every park game '
         'he has played for forty years.',
@@ -69,7 +65,7 @@ enum CoachId {
     title: 'Mia',
     role: 'Ex-school champion, now in college',
     accent: PixelPalette.red,
-    objectives: [Objective.pieceSafety, Objective.attacking],
+    objectives: [Objective.pressure],
     blurb:
         'Competitive, teasing, always on your side. Hates sloppy blunders '
         'more than losing.',
@@ -83,7 +79,7 @@ enum CoachId {
     title: 'Leo',
     role: 'Chess club classmate',
     accent: PixelPalette.sky,
-    objectives: [Objective.fundamentals, Objective.initiative],
+    objectives: [Objective.fundamentals],
     blurb: 'Watches too many chess videos. Excited about everything.',
     voice:
         'An excitable teen classmate who watches chess videos. Exclamation '
@@ -94,11 +90,7 @@ enum CoachId {
     title: 'Priya',
     role: 'Former state champion, now teaches',
     accent: PixelPalette.lime,
-    objectives: [
-      Objective.maneuvering,
-      Objective.pawnStructure,
-      Objective.coordination,
-    ],
+    objectives: [Objective.control],
     blurb: 'Warm but exacting. Wants a reason behind every move.',
     voice:
         'A warm, exacting chess teacher and former state champion. Direct '
@@ -110,7 +102,7 @@ enum CoachId {
     title: 'Viktor',
     role: 'Club rival',
     accent: PixelPalette.green,
-    objectives: [Objective.space, Objective.initiative, Objective.advantage],
+    objectives: [Objective.counter],
     blurb: 'Backhanded compliments. Secretly wants you to win.',
     voice: 'A smug club rival. Dry, backhanded, secretly rooting for you.',
   ),
@@ -119,11 +111,7 @@ enum CoachId {
     title: 'Dre',
     role: 'Blitz regular at the park',
     accent: PixelPalette.coin,
-    objectives: [
-      Objective.initiative,
-      Objective.attacking,
-      Objective.defending,
-    ],
+    objectives: [Objective.pressure, Objective.counter],
     blurb: 'Quick hands, quicker jokes. Lives for traps and sacrifices.',
     voice:
         'A confident, playful blitz player. Short punchy sentences, loves '
@@ -135,7 +123,7 @@ enum CoachId {
     title: 'Karim',
     role: 'Café owner who hosts chess night',
     accent: PixelPalette.white,
-    objectives: [Objective.maneuvering, Objective.advantage, Objective.endgame],
+    objectives: [Objective.pressure, Objective.control],
     blurb: 'Easygoing, laughs a lot, quietly brilliant at rook endings.',
     voice:
         'An easygoing café owner who hosts chess night. Relaxed, laughs '
@@ -147,11 +135,7 @@ enum CoachId {
     title: 'Coach Ruth',
     role: 'Retired club coach',
     accent: PixelPalette.cyan,
-    objectives: [
-      Objective.fundamentals,
-      Objective.pieceSafety,
-      Objective.coordination,
-    ],
+    objectives: [Objective.fundamentals],
     blurb: 'Fundamentals, checklists, calm. Proud of steady play.',
     voice: 'A calm retired club coach. Checklists and fundamentals.',
   ),
@@ -160,7 +144,7 @@ enum CoachId {
     title: 'GM Volkov',
     role: 'Retired grandmaster',
     accent: PixelPalette.mist,
-    objectives: [Objective.space, Objective.pawnStructure, Objective.endgame],
+    objectives: [Objective.pressure, Objective.control, Objective.counter],
     blurb: 'Grumpy, by the book, quotes old games. Praise is rare.',
     voice:
         'A grumpy, demanding retired grandmaster. Terse, dry, plain '
@@ -183,8 +167,8 @@ enum CoachId {
   final String role;
   final Color accent;
 
-  /// The objectives this coach trains: two or three, a set no other coach
-  /// shares. These are the game's objectives.
+  /// The objectives this coach trains (one to three): the game's
+  /// objectives. Coaches who share a set differ in voice.
   final List<Objective> objectives;
   final String blurb;
 
@@ -192,6 +176,9 @@ enum CoachId {
   final String voice;
 
   String get sprite => 'coach_$name';
+
+  /// What the objective set teaches, in one line.
+  String get style => objectiveStyle(objectives);
 
   static CoachId? byName(String? name) =>
       CoachId.values.where((c) => c.name == name).firstOrNull;
@@ -974,3 +961,22 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
     ],
   },
 };
+
+/// What training [set] together teaches, in one line.
+String objectiveStyle(List<Objective> set) {
+  final key = ([for (final o in set) o.index]..sort()).join();
+  return switch (key) {
+    '0' =>
+      'The basics, strictly: safe moves, quick development, simple endings.',
+    '1' => 'Pressure: make them answer your threats.',
+    '2' => 'Control: own the squares, improve your pieces.',
+    '3' => 'Counter: read their plan and turn it against them.',
+    '12' => 'Build and strike: improve everything, then break through.',
+    '23' =>
+      'The squeeze: restrict their pieces and kill their plans until they '
+          'crack.',
+    '13' => 'Sharp play: threats both ways, attacks and counterattacks.',
+    '123' => 'Universal: whatever the position asks for.',
+    _ => set.map((o) => o.label).join(' and '),
+  };
+}

@@ -62,32 +62,26 @@ void main() {
 
   test('naming the structure steers the objective to its plan', () {
     final x = ctx(carlsbad);
-    expect(
-      promptIds(Objective.pawnStructure, x, answered: false).first,
-      'named',
-    );
-    final p = buildPrompt(Objective.pawnStructure, 'named', x)!;
+    expect(promptIds(Lens.pawnStructure, x, answered: false).first, 'named');
+    final p = buildPrompt(Lens.pawnStructure, 'named', x)!;
     expect(p.options.map((o) => o.id), contains('carlsbad'));
     expect(p.options.last.id, 'none');
     expect(p.board.answer, 'carlsbad');
     expect(p.steer, {'carlsbad': 'minority'});
-    expect(
-      branchFor(Objective.pawnStructure, x, 'minority', p.board),
-      'minority',
-    );
+    expect(branchFor(Lens.pawnStructure, x, 'minority', p.board), 'minority');
     // Once the structure is gone, the plan goes with it.
     final start = ctx(
       'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     );
     expect(
-      branchFor(Objective.pawnStructure, start, 'minority', p.board),
+      branchFor(Lens.pawnStructure, start, 'minority', p.board),
       isNot('minority'),
     );
   });
 
   test('the minority attack asks for b4-b5 against c6', () {
     final t = tasksFor(
-      Objective.pawnStructure,
+      Lens.pawnStructure,
       'minority',
       ctx(carlsbad),
       {},
@@ -99,7 +93,7 @@ void main() {
 
   test('the isolated pawn owner prepares d4-d5', () {
     final t = tasksFor(
-      Objective.pawnStructure,
+      Lens.pawnStructure,
       'iqp',
       ctx(iqp),
       {},
@@ -107,7 +101,7 @@ void main() {
     expect(t.done, isFalse);
     expect(t.text, contains('d4-d5'));
     final vs = tasksFor(
-      Objective.pawnStructure,
+      Lens.pawnStructure,
       'vsIqp',
       ctx(iqp, white: false),
       {},
@@ -120,7 +114,7 @@ void main() {
     const greek =
         'r1bq1rk1/pp1nbppp/2p1p3/3pP3/3P4/2NB1N2/PP3PPP/R2QK2R w KQ - 0 10';
     final gift = tasksFor(
-      Objective.attacking,
+      Lens.attacking,
       'kingside',
       ctx(greek),
       {},
@@ -131,7 +125,7 @@ void main() {
     const dragon =
         'r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/2KR1B1R w - - 0 10';
     final lever = tasksFor(
-      Objective.attacking,
+      Lens.attacking,
       'kingside',
       ctx(dragon),
       {},

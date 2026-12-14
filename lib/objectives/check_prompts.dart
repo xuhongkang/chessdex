@@ -76,7 +76,7 @@ class CheckFeedback {
 /// read that counts (maneuvering); [answered] is false before the first
 /// answer this game.
 List<String> promptIds(
-  Objective c,
+  Lens c,
   ObjectiveContext x, {
   required bool answered,
   String? basis,
@@ -84,7 +84,7 @@ List<String> promptIds(
 }) {
   final r = x.r;
   switch (c) {
-    case Objective.pieceSafety:
+    case Lens.pieceSafety:
       final theirQueen = r.piecesOf(ch.Chess.QUEEN, mine: false).isNotEmpty;
       final fPawnHome = r.isType(
         weakFSquare(white: x.playerIsWhite),
@@ -107,35 +107,73 @@ List<String> promptIds(
         ],
         GamePhase.endgame => ['hanging', 'checks', 'fork', 'lastMove'],
       };
-    case Objective.maneuvering:
+    case Lens.maneuvering:
       if (!answered || basis == null) return ['structure'];
+      if (x.phase == GamePhase.endgame) {
+        return [
+          'improve',
+          if (r.bishops(mine: true).length == 1) 'bishopEnding',
+          if (_minorsMixed(r)) 'minorPiece',
+        ];
+      }
       final bishop = r.bishops(mine: true).isNotEmpty;
+      final minors = _minorsMixed(r);
       final files = x.h.openFiles.isNotEmpty;
       final chain = _chainWing(x) != null;
       return switch (basis) {
         'closed' => [
           'closedStill',
-          'minorPiece',
+          if (minors) 'minorPiece',
           if (chain) 'chainWing',
           if (bishop) 'bishopKind',
+          'improve',
         ],
+        // Open lines rarely close again, so nothing asks whether they did.
         'open' => [
-          'openStill',
           if (files) 'fileOwner',
           if (bishop) 'bishopKind',
-          'minorPiece',
+          if (minors) 'minorPiece',
+          'improve',
         ],
         _ => [
           'semiStill',
           if (files) 'fileOwner',
-          'minorPiece',
+          if (minors) 'minorPiece',
           if (chain) 'chainWing',
+          'improve',
         ],
       };
-    case Objective.pawnStructure:
+    case Lens.pawnStructure:
       return [
         if (readStructure(r) != null) 'named',
         'main',
+        if (answered && openTasks >= 2) 'focus',
+      ];
+    case Lens.counterplay:
+      final theirKingHome =
+          !r.castled(mine: false) && x.h.canCastleFor(!x.playerIsWhite);
+      return [
+        'main',
+        if (answered)
+          ...switch (x.phase) {
+            GamePhase.opening => [
+              'develop',
+              if (theirKingHome) 'castling',
+              'loose',
+            ],
+            GamePhase.middlegame => [
+              'islands',
+              'loose',
+              if (theirKingHome) 'castling',
+            ],
+            GamePhase.endgame => ['islands', 'loose'],
+          },
+        if (answered && openTasks >= 2) 'focus',
+      ];
+    case Lens.endgame:
+      return [
+        'main',
+        if (answered && _pawnEnding(r)) 'opposition',
         if (answered && openTasks >= 2) 'focus',
       ];
     default:
@@ -143,18 +181,34 @@ List<String> promptIds(
   }
 }
 
+/// A knight and a bishop both on the board, so comparing them means
+/// something.
+bool _minorsMixed(BoardReads r) =>
+    [
+      ...r.piecesOf(ch.Chess.KNIGHT, mine: true),
+      ...r.piecesOf(ch.Chess.KNIGHT, mine: false),
+    ].isNotEmpty &&
+    [...r.bishops(mine: true), ...r.bishops(mine: false)].isNotEmpty;
+
+bool _pawnEnding(BoardReads r) =>
+    r.officerCount == 0 &&
+    r.king(mine: true) != null &&
+    r.king(mine: false) != null;
+
 /// Builds [id] for [c] on the live board. [tasks] feeds the focus prompt.
 CheckPrompt? buildPrompt(
-  Objective c,
+  Lens c,
   String id,
   ObjectiveContext x, {
   List<LiveTask> tasks = const [],
 }) {
   if (id == 'main') return _main(c, x);
   if (id == 'focus') return _focus(tasks);
-  if (c == Objective.pieceSafety) return _safety(id, x);
-  if (c == Objective.maneuvering) return _maneuver(id, x);
-  if (c == Objective.pawnStructure && id == 'named') return _named(x);
+  if (c == Lens.pieceSafety) return _safety(id, x);
+  if (c == Lens.maneuvering) return _maneuver(id, x);
+  if (c == Lens.pawnStructure && id == 'named') return _named(x);
+  if (c == Lens.counterplay) return _counter(id, x);
+  if (c == Lens.endgame && id == 'opposition') return _opposition(x);
   return null;
 }
 
@@ -174,7 +228,7 @@ CheckPrompt? _named(ObjectiveContext x) {
     others[x.plies % others.length],
     others[(x.plies + 1) % others.length],
   }.toList()..sort((a, b) => a.index.compareTo(b.index));
-  final plan = Objective.pawnStructure.def.branch(read.branch);
+  final plan = Lens.pawnStructure.def.branch(read.branch);
   return CheckPrompt(
     id: 'named',
     question: 'Which pawn structure is this?',
@@ -194,7 +248,7 @@ String _say(bool yes) => yes ? 'yes' : 'no';
 
 String _squares(Iterable<String> sqs) => sqs.isEmpty ? 'none' : sqs.join(', ');
 
-CheckPrompt _main(Objective c, ObjectiveContext x) {
+CheckPrompt _main(Lens c, ObjectiveContext x) {
   final def = c.def;
   final board = readBoard(c, x);
   return CheckPrompt(
@@ -235,8 +289,8 @@ CheckPrompt? _safety(String id, ObjectiveContext x) {
   final r = x.r;
   switch (id) {
     case 'lastMove':
-      final board = readBoard(Objective.pieceSafety, x);
-      final def = Objective.pieceSafety.def;
+      final board = readBoard(Lens.pieceSafety, x);
+      final def = Lens.pieceSafety.def;
       return CheckPrompt(
         id: id,
         question: def.check.question,
@@ -362,7 +416,7 @@ CheckPrompt? _safety(String id, ObjectiveContext x) {
                   'piece guarded.',
       );
     case 'direction':
-      final board = readBoard(Objective.defending, x);
+      final board = readBoard(Lens.defending, x);
       final king = r.king(mine: true);
       final home = king == null ? null : Wing.of(king).name;
       return CheckPrompt(
@@ -435,7 +489,7 @@ CheckPrompt _structure(
   List<String> labels,
   ObjectiveContext x,
 ) {
-  final board = readBoard(Objective.maneuvering, x);
+  final board = readBoard(Lens.maneuvering, x);
   return CheckPrompt(
     id: id,
     question: question,
@@ -483,12 +537,6 @@ CheckPrompt? _maneuver(String id, ObjectiveContext x) {
         'Loosening',
         'Still locked',
       ], x);
-    case 'openStill':
-      return _structure(id, 'Are the lines still open?', const [
-        'Still open',
-        'Half-open',
-        'Locked up',
-      ], x);
     case 'semiStill':
       return _structure(id, 'Which way is the center going?', const [
         'Opening',
@@ -496,7 +544,7 @@ CheckPrompt? _maneuver(String id, ObjectiveContext x) {
         'Locking',
       ], x);
     case 'minorPiece':
-      final s = readBoard(Objective.maneuvering, x).answer;
+      final s = readBoard(Lens.maneuvering, x).answer;
       return CheckPrompt(
         id: id,
         question: 'Knight or bishop: which is stronger here?',
@@ -576,10 +624,75 @@ CheckPrompt? _maneuver(String id, ObjectiveContext x) {
           _ => 'Nobody owns it yet. The first rook there usually keeps it.',
         },
       );
+    case 'improve':
+      final pieces = [
+        for (final sq in r.officers(mine: true))
+          if (!r.isType(sq, ch.Chess.QUEEN, mine: true))
+            (sq, r.scan.mobility(sq).length),
+      ]..sort((a, b) => a.$2.compareTo(b.$2));
+      if (pieces.length < 2) return null;
+      final shown = pieces.take(3).toList();
+      final worst = shown.first;
+      return CheckPrompt(
+        id: id,
+        question: 'Which piece would you improve first?',
+        options: [
+          for (final (sq, _) in shown) CheckOption(sq, '${r.nameAt(sq)} $sq'),
+        ],
+        board: BoardRead(
+          worst.$1,
+          [for (final (sq, n) in shown) '${r.nameAt(sq)} $sq: $n squares']
+              .join(' · '),
+          squares: {for (final (sq, _) in shown) sq},
+        ),
+        tipFor: (you, b) =>
+            'Aagaard: how can I improve this position? Find the worst piece and give '
+            'it a job: a post, a file, a diagonal. The way there can run '
+            'backward.',
+      );
+    case 'bishopEnding':
+      final b = r.bishops(mine: true).firstOrNull;
+      if (b == null) return null;
+      final pawns = r.piecesOf(ch.Chess.PAWN, mine: true);
+      final on = pawns.where((p) => isLightSquare(p) == b.light).length;
+      final holding = x.settledDelta <= -1;
+      final want = holding ? 'same' : 'other';
+      return CheckPrompt(
+        id: id,
+        question: holding
+            ? 'Holding this ending: which color should your pawns stand on?'
+            : 'In this ending, which color should your pawns stand on?',
+        options: const [
+          CheckOption('same', 'My bishop\'s color'),
+          CheckOption('other', 'The other color'),
+        ],
+        board: BoardRead(
+          want,
+          '$on of your ${pawns.length} pawns stand on your bishop\'s color',
+          squares: {b.square, ...pawns},
+        ),
+        tipFor: (you, bo) => holding
+            ? 'Defending, pawns on your bishop\'s color are pawns it can '
+                  'guard: the fortress idea.'
+            : 'Capablanca: pawns on the other color let your bishop roam and '
+                  'cover the squares your pawns can\'t. Any pawn fixed there '
+                  'needs a guard.',
+      );
     case 'bishopKind':
       final bishops = r.bishops(mine: true);
-      final bad = bishops.where((b) => b.kind == BishopKind.bad).firstOrNull;
-      final good = bishops.where((b) => b.kind == BishopKind.good).firstOrNull;
+      final bad = bishops.where((b) => b.kind.poor).firstOrNull;
+      final good = bishops.where((b) => b.kind.working).firstOrNull;
+      String why(BishopRead b) => switch (b.kind) {
+        BishopKind.granite => 'bites on granite at ${b.granite}',
+        BishopKind.active =>
+          '${b.sameColorCenter} center pawns on its color, but it has a '
+              'working diagonal',
+        BishopKind.bad =>
+          '${b.sameColorCenter} center pawns on its color and no working '
+              'diagonal',
+        BishopKind.good => 'its color is free of your center pawns',
+        BishopKind.neutral => 'reaches ${b.reach} squares forward',
+      };
       return CheckPrompt(
         id: id,
         question: 'Is your bishop good or bad?',
@@ -590,19 +703,26 @@ CheckPrompt? _maneuver(String id, ObjectiveContext x) {
         ],
         board: BoardRead(
           bad != null ? 'bad' : (good != null ? 'good' : 'neutral'),
-          [
-            for (final b in bishops)
-              'bishop ${b.square}: ${b.sameColorCenter} center pawns on its '
-                  'color',
-          ].join(' · '),
-          squares: {for (final b in bishops) b.square},
+          [for (final b in bishops) 'bishop ${b.square}: ${why(b)}']
+              .join(' · '),
+          squares: {
+            for (final b in bishops) b.square,
+            for (final b in bishops) ?b.granite,
+          },
         ),
         tipFor: (you, b) => switch (b ?? you) {
           'bad' =>
-            'Silman: your own center pawns sit on its color. Trade it, or '
-                'get it outside the chain.',
+            bad?.kind == BishopKind.granite
+                ? 'It bites on granite: its diagonal runs into a pawn their '
+                      'pawns protect. Reroute it, or break the chain.'
+                : 'Silman: your own center pawns sit on its color and block '
+                      'it. Trade it, or get it outside the chain.',
           'good' =>
-            'Its color is free of your pawns: aim it at their weak squares.',
+            good?.kind == BishopKind.active
+                ? 'Pawns on its color, but its diagonal works: a bad bishop '
+                      'only on paper. Keep that diagonal open.'
+                : 'Its color is free of your pawns: aim it at their weak '
+                      'squares.',
           _ =>
             'It\'s neither: one pawn move can make it good or bad. Choose '
                 'your pawn moves with it in mind.',
@@ -610,4 +730,138 @@ CheckPrompt? _maneuver(String id, ObjectiveContext x) {
       );
   }
   return null;
+}
+
+// ------------------------------------------------------------- counterplay
+
+CheckPrompt? _counter(String id, ObjectiveContext x) {
+  final r = x.r;
+  switch (id) {
+    case 'develop':
+      final mine = x.developed, theirs = x.theirDeveloped;
+      return CheckPrompt(
+        id: id,
+        question: 'Who is ahead in development?',
+        options: const [
+          CheckOption('mine', 'Me'),
+          CheckOption('even', 'Even'),
+          CheckOption('theirs', 'Them'),
+        ],
+        board: BoardRead(
+          mine > theirs ? 'mine' : (theirs > mine ? 'theirs' : 'even'),
+          'Minor pieces out: yours $mine, theirs $theirs',
+        ),
+        steer: const {'mine': 'tempo'},
+        tipFor: (you, b) => switch (b ?? you) {
+          'mine' =>
+            'Steinitz: a lead in development is temporary. Open lines toward their '
+                'king before they catch up.',
+          'theirs' =>
+            'Catch up first: develop and castle before you look for their '
+                'flaws.',
+          _ => 'Even: watch for the move that loses them a tempo.',
+        },
+      );
+    case 'castling':
+      final can = x.h.canCastleFor(!x.playerIsWhite);
+      final k = r.king(mine: false);
+      return CheckPrompt(
+        id: id,
+        question: 'Can their king still castle?',
+        options: _yesNo,
+        board: BoardRead(
+          _say(can),
+          can
+              ? 'Their king on $k keeps its castling rights'
+              : 'Their king on $k lost its castling rights',
+          squares: {?k},
+        ),
+        steer: const {'yes': 'king', 'no': 'king'},
+        tipFor: (you, b) => b == 'no'
+            ? 'A king stuck in the center is a target: open the center files '
+                  'while it sits there.'
+            : 'Keep it from castling: a check, or a piece on the square it '
+                  'crosses, buys you time.',
+      );
+    case 'islands':
+      final mine = r.islands(mine: true), theirs = r.islands(mine: false);
+      return CheckPrompt(
+        id: id,
+        question: 'Who has more pawn islands?',
+        options: const [
+          CheckOption('mine', 'Me'),
+          CheckOption('even', 'Even'),
+          CheckOption('theirs', 'Them'),
+        ],
+        board: BoardRead(
+          mine > theirs ? 'mine' : (theirs > mine ? 'theirs' : 'even'),
+          'Pawn islands: yours $mine, theirs $theirs',
+          squares: {
+            ...r.piecesOf(ch.Chess.PAWN, mine: true),
+            ...r.piecesOf(ch.Chess.PAWN, mine: false),
+          },
+        ),
+        steer: const {'theirs': 'pawns'},
+        tipFor: (you, b) =>
+            'Capablanca: fewer pawn islands is usually better, since each '
+            'island needs its own guard. Their extra islands are targets.',
+      );
+    case 'loose':
+      final loose = r.undefended(mine: false);
+      return CheckPrompt(
+        id: id,
+        question: 'Do they have a loose piece?',
+        options: _yesNo,
+        board: BoardRead(
+          _say(loose.isNotEmpty),
+          loose.isEmpty
+              ? 'Every piece of theirs is guarded'
+              : 'Unguarded: ${_squares(loose)}',
+          squares: loose.toSet(),
+        ),
+        steer: const {'yes': 'pieces'},
+        tipFor: (you, b) =>
+            'Nunn: loose pieces drop off. A double attack on two of them, or one '
+            'with a check, wins material.',
+      );
+  }
+  return null;
+}
+
+// --------------------------------------------------------------- endgame
+
+/// Kings on one file or rank with an odd number of squares between: the
+/// side not to move holds the opposition.
+CheckPrompt? _opposition(ObjectiveContext x) {
+  final r = x.r;
+  final k = r.king(mine: true), tk = r.king(mine: false);
+  if (k == null || tk == null) return null;
+  final df = (k.codeUnitAt(0) - tk.codeUnitAt(0)).abs();
+  final dr = (k.codeUnitAt(1) - tk.codeUnitAt(1)).abs();
+  final gap = df == 0 ? dr : (dr == 0 ? df : 0);
+  final facing = gap >= 2 && gap.isEven;
+  final playerToMove = (x.chess.turn == ch.Color.WHITE) == x.playerIsWhite;
+  final answer = !facing ? 'none' : (playerToMove ? 'theirs' : 'mine');
+  return CheckPrompt(
+    id: 'opposition',
+    question: 'Who has the opposition?',
+    options: const [
+      CheckOption('mine', 'Me'),
+      CheckOption('none', 'Nobody'),
+      CheckOption('theirs', 'Them'),
+    ],
+    board: BoardRead(
+      answer,
+      facing
+          ? 'Kings on $k and $tk face each other with ${gap - 1} squares '
+                'between; ${playerToMove ? 'you are' : 'they are'} to move'
+          : 'Kings on $k and $tk are not on one file or rank with an odd '
+                'gap',
+      squares: {k, tk},
+    ),
+    tipFor: (you, b) =>
+        'Kings facing with an odd number of squares between: the side NOT '
+        'to move holds the opposition, and the other king must give way. '
+        'With spare pawn moves you can hand the move back.',
+  );
 }

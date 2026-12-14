@@ -21,23 +21,35 @@ void main() {
     }
   });
 
-  test('each coach trains two or three objectives, a set no one else has', () {
-    final sets = {for (final c in CoachId.values) c: c.objectives.toSet()};
-    for (final a in CoachId.values) {
-      expect(a.objectives.length, inInclusiveRange(2, 3), reason: a.name);
-      expect(sets[a]!.length, a.objectives.length, reason: '${a.name} dupes');
-      for (final b in CoachId.values) {
-        if (a.index >= b.index) continue;
-        expect(
-          sets[a]!.containsAll(sets[b]!) && sets[b]!.containsAll(sets[a]!),
-          isFalse,
-          reason: '${a.name} and ${b.name} train the same objectives',
-        );
+  test('the cast fills the eight slots; only Fundamentals is shared', () {
+    final slots = <String, List<CoachId>>{};
+    for (final c in CoachId.values) {
+      expect(c.objectives, isNotEmpty, reason: c.name);
+      expect(c.objectives.toSet().length, c.objectives.length);
+      if (c.objectives.length > 1) {
+        expect(c.objectives, isNot(contains(Objective.fundamentals)));
       }
+      final key = ([for (final o in c.objectives) o.index]..sort()).join();
+      (slots[key] ??= []).add(c);
     }
-    for (final c in Objective.values) {
-      final users = CoachId.values.where((x) => x.objectives.contains(c));
-      expect(users.length, inInclusiveRange(2, 4), reason: c.name);
+    expect(slots.length, 8, reason: '$slots');
+    for (final e in slots.entries) {
+      if (e.key == '${Objective.fundamentals.index}') continue;
+      expect(e.value.length, 1, reason: '${e.value} share a slot');
+    }
+    for (final o in Objective.values) {
+      expect(
+        CoachId.values.where((c) => c.objectives.contains(o)),
+        isNotEmpty,
+        reason: o.name,
+      );
+    }
+    for (final c in CoachId.values) {
+      expect(
+        c.style,
+        isNot(c.objectives.map((o) => o.label).join(' and ')),
+        reason: '${c.name} has no written style',
+      );
     }
   });
 

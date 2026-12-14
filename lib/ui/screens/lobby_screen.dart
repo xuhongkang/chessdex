@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:chessdex/ui/widgets/settings_dialog.dart';
 import 'package:chessdex/coach/agnes_key_store.dart';
 import 'package:chessdex/coach/coach_cast.dart';
+import 'package:chessdex/coach/coach_pick.dart';
+import 'package:chessdex/objectives/objective_defs.dart';
 import 'package:chessdex/ui/arcade/px_icons.dart';
 import 'package:chessdex/ui/arcade/px_loader.dart';
 import 'package:chessdex/ui/arcade/px_pressable.dart';
@@ -336,7 +338,12 @@ class _ModeSelect extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 28),
-        _CoachSelect(key: sections.coach, pick: sections.coachPick),
+        _CoachSelect(
+          key: sections.coach,
+          pick: sections.coachPick,
+          session: session,
+          practice: practice,
+        ),
       ],
     );
   }
@@ -866,10 +873,31 @@ class _OpponentTile extends StatelessWidget {
   }
 }
 
-class _CoachSelect extends StatelessWidget {
-  const _CoachSelect({super.key, required this.pick});
+class _CoachSelect extends StatefulWidget {
+  const _CoachSelect({
+    super.key,
+    required this.pick,
+    required this.session,
+    required this.practice,
+  });
 
   final FocusNode pick;
+  final GameSession session;
+  final bool practice;
+
+  @override
+  State<_CoachSelect> createState() => _CoachSelectState();
+}
+
+class _CoachSelectState extends State<_CoachSelect> {
+  /// The objective the coach list is filtered by (null: every coach).
+  Objective? _filter;
+
+  bool get _recommend => recommendFundamentals(
+    practice: widget.practice,
+    beaten: PracticeProgress.instance.beaten,
+    profile: widget.session.profile,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -880,6 +908,7 @@ class _CoachSelect extends StatelessWidget {
       builder: (context, _) {
         maybeOfferAgnesKey(context);
         final picked = CoachId.lookup(settings.coach);
+        final recommend = _recommend;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -899,19 +928,40 @@ class _CoachSelect extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'A backseat character who chats about your game. Each coach '
-              'trains two or three objectives, a mix no other coach shares, '
-              'and they become your objectives for the game, with quick '
-              'checks and live tasks. Pick the coach whose objectives you '
-              'want to work on.',
+              'Pick what you want to train, then a coach who trains it. '
+              'Their objectives become yours for the game, with quick '
+              'checks and live tasks.',
               style: AppType.bodySecondary(size: AppType.minBody),
             ),
             const SizedBox(height: 12),
-            for (final c in [...CoachId.values, null]) ...[
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final o in Objective.values)
+                  _ObjectiveFilter(
+                    objective: o,
+                    selected: _filter == o,
+                    recommended: recommend && o == Objective.fundamentals,
+                    onPressed: () =>
+                        setState(() => _filter = _filter == o ? null : o),
+                  ),
+              ],
+            ),
+            if (_filter case final o?) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${o.label}: ${o.credited} ${o.blurb}',
+                key: const ValueKey('coach-filter-note'),
+                style: AppType.bodySecondary(size: AppType.minBody),
+              ),
+            ],
+            const SizedBox(height: 12),
+            for (final c in [...coachesFor(_filter), null]) ...[
               _CoachTile(
                 coach: c,
                 selected: picked == c,
-                focusNode: picked == c ? pick : null,
+                focusNode: picked == c ? widget.pick : null,
                 onPressed: () => settings.update(coach: c?.name ?? 'none'),
               ),
               const SizedBox(height: 8),
@@ -919,6 +969,65 @@ class _CoachSelect extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// An objective chip that filters the coach list, with a small
+/// RECOMMENDED tab in its top-right corner for newer players.
+class _ObjectiveFilter extends StatelessWidget {
+  const _ObjectiveFilter({
+    required this.objective,
+    required this.selected,
+    required this.recommended,
+    required this.onPressed,
+  });
+
+  final Objective objective;
+  final bool selected;
+  final bool recommended;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = objectiveAccent(objective);
+    final chip = Tooltip(
+      message: '${objective.credited}\n${objective.blurb}',
+      waitDuration: const Duration(milliseconds: 600),
+      child: PxChip(
+        key: ValueKey('coach-filter-${objective.name}'),
+        label: objective.chip,
+        leading: PxSprite(objectiveSprite(objective), size: 12),
+        selected: selected,
+        accent: accent,
+        focusOnHover: true,
+        onPressed: onPressed,
+      ),
+    );
+    if (!recommended) return chip;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        chip,
+        Positioned(
+          top: -6,
+          right: -4,
+          child: IgnorePointer(
+            child: Container(
+              key: const ValueKey('coach-filter-recommended'),
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              color: AppColors.accent,
+              child: Text(
+                'RECOMMENDED',
+                style: AppType.label(
+                  size: AppType.minCaption,
+                  color: PixelPalette.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

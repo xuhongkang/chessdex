@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:chess/chess.dart' as ch;
 
 import 'package:flutter/gestures.dart';
@@ -46,9 +48,16 @@ class _ChessBoardViewState extends State<ChessBoardView>
   final PieceTracker _tracker = PieceTracker();
   late final AnimationController _slide = AnimationController(
     vsync: this,
-    duration: AppMotion.pieceSlide,
+    duration: AppMotion.pieceSlide(1),
     value: 1,
   );
+
+  /// A move just dropped by hand (from, to): that piece is already where it
+  /// goes, so it lands without sliding.
+  (String, String)? _drop;
+
+  /// Pieces taken this move, still drawn until the capturer lands on them.
+  List<({String square, String key})> _ghosts = const [];
 
   late final Ticker _fxTicker = createTicker(_onFxTick);
   final ValueNotifier<Duration> _fxClock = ValueNotifier(Duration.zero);
@@ -145,6 +154,7 @@ class _ChessBoardViewState extends State<ChessBoardView>
     final key = view.fen.split(' ').first;
     final moves = _session.uciMoves.length;
     final placementChanged = key != _placementKey;
+    _landing = Duration.zero;
 
     if (placementChanged) {
       final incremental =
@@ -160,31 +170,13 @@ class _ChessBoardViewState extends State<ChessBoardView>
         animate: incremental,
       );
       _placementKey = key;
-      if (incremental && diff.moved) {
-        if (AppSettings.instance.animatePieces) {
-          _slide.forward(from: 0);
-        } else {
-          _slide.value = 1;
-        }
-      }
+      final drop = _drop;
+      _drop = null;
       if (incremental) {
-        for (final c in diff.captured) {
-          _addFx(
-            BoardFx(
-              BoardFxKind.poof,
-              _fxElapsed,
-              square: c.square,
-              color: c.key.startsWith('w')
-                  ? PixelPalette.white
-                  : PixelPalette.steel,
-            ),
-          );
-        }
-        if (diff.promotedAt != null) {
-          _addFx(
-            BoardFx(BoardFxKind.sparkle, _fxElapsed, square: diff.promotedAt),
-          );
-        }
+        _land(diff, drop);
+      } else {
+        _ghosts = const [];
+        _slide.value = 1;
       }
     }
 
@@ -192,14 +184,14 @@ class _ChessBoardViewState extends State<ChessBoardView>
     if (inCheck && (!_wasInCheck || placementChanged) && animate) {
       final king = _checkSquare();
       if (king != null) {
-        _addFx(BoardFx(BoardFxKind.check, _fxElapsed, square: king));
+        _addFx(BoardFxKind.check, square: king, delay: _landing);
       }
     }
     _wasInCheck = inCheck;
 
     final result = _session.gameResult;
     if (animate && result != null && _lastResult == null) {
-      _addFx(BoardFx(BoardFxKind.sweep, _fxElapsed));
+      _addFx(BoardFxKind.sweep, delay: _landing);
     }
     _lastResult = result;
     _wasDemo = demo;
@@ -215,6 +207,93 @@ class _ChessBoardViewState extends State<ChessBoardView>
     }
   }
 
+  /// When the move being shown lands (zero once it has).
+  Duration _landing = Duration.zero;
+
+  /// Starts the slide for the move just made and queues what happens when
+  /// it lands: dust under the mover, the hit on a capture, a ring on
+  /// castling's king and rook. A dragged piece is already on its square, so
+  /// it lands at once; tapped and opponent moves glide from where they were.
+  void _land(BoardDiff diff, (String, String)? drop) {
+    if (drop != null) _tracker.settle(drop.$1, drop.$2);
+    final sliders = [
+      for (final p in _tracker.pieces)
+        if (p.from != null) p,
+    ];
+    final animate = AppSettings.instance.animatePieces && sliders.isNotEmpty;
+    var reach = 0;
+    for (final p in sliders) {
+      reach = math.max(reach, PieceTracker.distance(p.from!, p.square));
+    }
+    final time = animate ? AppMotion.pieceSlide(reach) : Duration.zero;
+    _landing = time;
+    if (animate) {
+      _ghosts = diff.captured;
+      _slide
+        ..duration = time
+        ..forward(from: 0);
+    } else {
+      _ghosts = const [];
+      _slide.value = 1;
+    }
+
+    final landed = {
+      for (final p in sliders) p.square: p.key,
+      if (drop != null) drop.$2: ?_pieceOn(drop.$2),
+    };
+    for (final MapEntry(key: square, value: key) in landed.entries) {
+      _addFx(
+        BoardFxKind.land,
+        square: square,
+        color: PixelPalette.ink,
+        strength: _weight(key),
+        delay: time,
+      );
+    }
+    for (final c in diff.captured) {
+      _addFx(BoardFxKind.flash, square: c.square, delay: time);
+      _addFx(
+        BoardFxKind.poof,
+        square: c.square,
+        color: c.key.startsWith('w') ? PixelPalette.white : PixelPalette.steel,
+        delay: time,
+      );
+    }
+    final last = _session.uciMoves.lastOrNull ?? '';
+    final castled =
+        last.length >= 4 &&
+        (_pieceOn(last.substring(2, 4))?.endsWith('K') ?? false) &&
+        (last.codeUnitAt(0) - last.codeUnitAt(2)).abs() == 2;
+    if (castled) {
+      for (final square in landed.keys) {
+        _addFx(
+          BoardFxKind.ring,
+          square: square,
+          color: PixelPalette.coin,
+          delay: time,
+        );
+      }
+    }
+    if (diff.promotedAt case final at?) {
+      _addFx(BoardFxKind.sparkle, square: at, delay: time);
+    }
+  }
+
+  String? _pieceOn(String square) {
+    for (final p in _tracker.pieces) {
+      if (p.square == square) return p.key;
+    }
+    return null;
+  }
+
+  /// How hard a piece lands: pawns tap, kings and queens thump.
+  static double _weight(String key) => switch (key[1]) {
+    'P' => 0.6,
+    'N' || 'B' => 0.85,
+    'R' => 1,
+    _ => 1.15,
+  };
+
   void _announce(MoveInsight insight, int ply) {
     if (!AppSettings.instance.moveGrades) return;
     final tactic = insight.tactics.isEmpty ? null : insight.tactics.first;
@@ -223,12 +302,10 @@ class _ChessBoardViewState extends State<ChessBoardView>
       for (final t in tactic.targets) {
         if (t.isEmpty) continue;
         _addFx(
-          BoardFx(
-            BoardFxKind.target,
-            _fxElapsed,
-            square: t,
-            color: tacticColor(tactic.kind),
-          ),
+          BoardFxKind.target,
+          square: t,
+          color: tacticColor(tactic.kind),
+          delay: _landing,
         );
       }
     }
@@ -253,17 +330,31 @@ class _ChessBoardViewState extends State<ChessBoardView>
     return null;
   }
 
-  void _addFx(BoardFx fx) {
+  /// Queues an effect [delay] from now (the ticker only runs while one is
+  /// alive, so a fresh start counts from zero).
+  void _addFx(
+    BoardFxKind kind, {
+    String? square,
+    Color color = PixelPalette.white,
+    double strength = 1,
+    Duration delay = Duration.zero,
+  }) {
     if (!AppSettings.instance.boardEffects) return;
-    _effects = [..._effects.where((e) => e.alive(_fxElapsed)), fx];
     if (!_fxTicker.isActive) {
       _fxElapsed = Duration.zero;
-      _effects = [
-        for (final e in _effects)
-          BoardFx(e.kind, Duration.zero, square: e.square, color: e.color),
-      ];
-      _fxTicker.start();
+      _effects = const [];
     }
+    _effects = [
+      ..._effects.where((e) => e.alive(_fxElapsed)),
+      BoardFx(
+        kind,
+        _fxElapsed + delay,
+        square: square,
+        color: color,
+        strength: strength,
+      ),
+    ];
+    if (!_fxTicker.isActive) _fxTicker.start();
   }
 
   void _onFxTick(Duration elapsed) {
@@ -325,6 +416,9 @@ class _ChessBoardViewState extends State<ChessBoardView>
       _dragFrom = from;
       _dragLegal = _legalFrom(from);
       _suppressTap = true;
+      if (_session.selectedSquare != from) {
+        FeedbackSystem.instance.emit(FeedbackIntent.pieceLift);
+      }
     }
     setState(() => _dragPos = e.localPosition);
   }
@@ -352,8 +446,11 @@ class _ChessBoardViewState extends State<ChessBoardView>
       if (to != null && to != from) {
         if (!_dragLegal.contains(to)) {
           FeedbackSystem.instance.emit(FeedbackIntent.illegal);
+        } else if (_session.isPlayerToMove) {
+          _drop = (from, to);
         }
         _session.onDragDrop(from, to);
+        _drop = null;
       }
     }
     _clearPress();
@@ -377,7 +474,13 @@ class _ChessBoardViewState extends State<ChessBoardView>
     }
     if (_demo) return;
     final sq = geo.hit(d.localPosition);
-    if (sq != null) _session.onSquareTap(sq);
+    if (sq == null) return;
+    final held = _session.selectedSquare;
+    _session.onSquareTap(sq);
+    final picked = _session.selectedSquare;
+    if (picked != null && picked != held) {
+      FeedbackSystem.instance.emit(FeedbackIntent.pieceLift);
+    }
   }
 
   void _onLongPress(LongPressStartDetails d, BoardGeometry geo) {
@@ -686,30 +789,47 @@ class _ChessBoardViewState extends State<ChessBoardView>
       animation: _slide,
       builder: (context, _) {
         final t = AppMotion.slide.transform(_slide.value);
+        final size = _pieceSize(geo);
         return Stack(
           children: [
+            if (_slide.value < 1)
+              for (final g in _ghosts)
+                _at(geo, geo.rectOf(g.square), g.key, size, key: g.square),
             for (final p in _tracker.pieces)
-              if (p.square != _dragFrom) _positioned(geo, p, t),
+              if (p.square != _dragFrom) _positioned(geo, p, t, size),
           ],
         );
       },
     );
   }
 
-  Widget _positioned(BoardGeometry geo, TrackedPiece p, double t) {
+  Widget _positioned(BoardGeometry geo, TrackedPiece p, double t, double size) {
     final to = geo.rectOf(p.square);
     final from = p.from == null ? to : geo.rectOf(p.from!);
-    final r = Rect.lerp(from, to, t)!;
+    var r = Rect.lerp(from, to, t)!;
+    // Knights jump: a low arc instead of a slide.
+    if (p.from != null && p.key.endsWith('N') && t < 1) {
+      r = r.shift(Offset(0, -math.sin(math.pi * t) * geo.square * 0.28));
+    }
+    return _at(geo, r, p.key, size, key: p.id);
+  }
+
+  Widget _at(
+    BoardGeometry geo,
+    Rect r,
+    String sprite,
+    double size, {
+    required Object key,
+  }) {
     final px = geo.px;
-    final size = _pieceSize(geo);
-    final inset = ((to.width - size) / 2).roundToDouble();
+    final inset = ((r.width - size) / 2).roundToDouble();
     return Positioned(
-      key: ValueKey(p.id),
+      key: ValueKey(key),
       left: (r.left / px).round() * px + inset,
       top: (r.top / px).round() * px + inset,
       width: size,
       height: size,
-      child: PxSprite(p.key, size: size),
+      child: PxSprite(sprite, size: size),
     );
   }
 

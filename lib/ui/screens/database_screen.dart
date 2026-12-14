@@ -9,7 +9,9 @@ import 'package:chessdex/board/board_arrow.dart';
 import 'package:chessdex/board/board_lines.dart';
 import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/game/game_phase.dart';
 import 'package:chessdex/history/famous_games.dart';
+import 'package:chessdex/keywords/chess_people.dart';
 import 'package:chessdex/keywords/keyword_definition.dart';
 import 'package:chessdex/keywords/keyword_registry.dart';
 import 'package:chessdex/objectives/models.dart';
@@ -580,43 +582,117 @@ class _KeywordsSection extends StatefulWidget {
 class _KeywordsSectionState extends State<_KeywordsSection> {
   int _index = 0;
 
+  /// A person picked instead of a keyword.
+  ChessPerson? _person;
+
+  static const _personAccent = AppColors.accent;
+
+  void _showKeyword(int i) => setState(() {
+    _index = i;
+    _person = null;
+  });
+
+  void _pickKeyword(String id) {
+    final i = KeywordRegistry.all.indexWhere((k) => k.id == id);
+    if (i >= 0) _showKeyword(i);
+  }
+
+  Widget _personTag(ChessPerson p) => PxChip(
+    key: ValueKey('kw-person-${p.name}'),
+    label: p.name,
+    selected: _person == p,
+    accent: _personAccent,
+    onPressed: () => setState(() => _person = p),
+  );
+
+  Widget _keywordTag(String id) => PxChip(
+    key: ValueKey('kw-link-$id'),
+    label: id,
+    selected: false,
+    accent: AppColors.accentGreen,
+    onPressed: () => _pickKeyword(id),
+  );
+
+  Widget _links(String head, Color accent, List<Widget> tags) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 10),
+      Text(head, style: AppType.label(color: accent)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 8, children: tags),
+    ],
+  );
+
+  Widget _personPreview(ChessPerson p) => Column(
+    key: ValueKey('kw-person-card-${p.name}'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        p.full.toUpperCase(),
+        style: AppType.display(size: 16, color: _personAccent),
+      ),
+      const SizedBox(height: 6),
+      Text(p.known, style: _dim),
+      const SizedBox(height: 10),
+      Text('ABOUT', style: AppType.label(color: _personAccent)),
+      const SizedBox(height: 4),
+      Text(p.about, key: const ValueKey('kw-person-about'), style: _body),
+      const SizedBox(height: 10),
+      Text('IDEAS', style: AppType.label(color: _personAccent)),
+      const SizedBox(height: 4),
+      Text(p.ideas, key: const ValueKey('kw-person-ideas'), style: _body),
+      _links('KEYWORDS', AppColors.accentGreen, [
+        for (final k in p.keywords) _keywordTag(k),
+      ]),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final all = KeywordRegistry.all;
     final def = all[_index];
     final effect = def.example ?? KeywordBoardEffect.none;
+    final people = ChessPerson.behind(def.id);
 
-    final preview = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MiniBoard(
-          key: ValueKey('kw-board-${def.id}'),
-          fen: effect.demoFen ?? _startFen,
-          highlights: effect.highlightSquares,
-          arrows: effect.arrows,
-        ),
-        const SizedBox(height: 10),
-        Text(
-          def.id.toUpperCase(),
-          style: AppType.display(size: 16, color: AppColors.accentGreen),
-        ),
-        const SizedBox(height: 6),
-        Text(def.gloss, style: _body),
-        if (effect.demoCaption != null) ...[
+    final preview = switch (_person) {
+      final p? => _personPreview(p),
+      null => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MiniBoard(
+            key: ValueKey('kw-board-${def.id}'),
+            fen: effect.demoFen ?? _startFen,
+            highlights: effect.highlightSquares,
+            arrows: effect.arrows,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            def.id.toUpperCase(),
+            style: AppType.display(size: 16, color: AppColors.accentGreen),
+          ),
           const SizedBox(height: 6),
-          Text(effect.demoCaption!, style: _dim),
+          Text(def.gloss, style: _body),
+          if (effect.demoCaption != null) ...[
+            const SizedBox(height: 6),
+            Text(effect.demoCaption!, style: _dim),
+          ],
+          if (def.aliases.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('Also: ${def.aliases.join(', ')}', style: _dim),
+          ],
+          if (people.isNotEmpty)
+            _links('PEOPLE', _personAccent, [
+              for (final p in people) _personTag(p),
+            ]),
         ],
-        if (def.aliases.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text('Also: ${def.aliases.join(', ')}', style: _dim),
-        ],
-      ],
-    );
+      ),
+    };
 
     final list = <Widget>[
       Text(
         'Hover a keyword to preview it on the board. In games, these words '
-        'glow inside objective tasks.',
+        'glow inside objective tasks. Gold tags are the players and '
+        'teachers behind the ideas.',
         style: _dim,
       ),
       const SizedBox(height: 8),
@@ -626,13 +702,28 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
         children: [
           for (final (i, k) in all.indexed)
             MouseRegion(
-              onEnter: (_) => setState(() => _index = i),
+              onEnter: (_) => _showKeyword(i),
               child: PxChip(
+                key: ValueKey('kw-${k.id}'),
                 label: k.id,
-                selected: i == _index,
+                selected: _person == null && i == _index,
                 accent: AppColors.accentGreen,
-                onPressed: () => setState(() => _index = i),
+                onPressed: () => _showKeyword(i),
               ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Text('PEOPLE', style: AppType.label(color: _personAccent)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final p in ChessPerson.values)
+            MouseRegion(
+              onEnter: (_) => setState(() => _person = p),
+              child: _personTag(p),
             ),
         ],
       ),
@@ -652,11 +743,14 @@ class _ObjectivesSection extends StatelessWidget {
       key: const ValueKey('db-scroll'),
       children: [
         Text(
-          'Objectives are directions in learning: maneuvering, defending, '
-          'converting an edge. Each is made of tasks. A game trains two or three: your '
-          'coach\'s, or a pair that fits your level without one '
-          '(${defaultObjectives.map((c) => c.label.toLowerCase()).join(' and ')} '
-          'at club level). An objective follows a branch, picked by your quick '
+          'Objectives are what you train: Fundamentals, Pressure, Control '
+          'and Counter. Each keeps asking one question and looks at the '
+          'board through a few lenses that change with the stage of the '
+          'game: Pressure attacks and takes the initiative in the '
+          'middlegame, and pushes a passer in the endgame. A game trains '
+          'your coach\'s objectives, or a set that fits your level without '
+          'one (${defaultObjectives.map((c) => c.label.toLowerCase()).join(' and ')} '
+          'at club level). Each lens follows a branch, picked by your quick '
           'check, a one-click read that comes back every few moves, or by '
           'the board when you skip it. Each branch arms a few live tasks '
           'from the position. They tick themselves off, hand over to the '
@@ -681,26 +775,11 @@ class _ObjectiveDoc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final def = objective.def;
     final accent = objectiveAccent(objective);
     final coaches = [
       for (final c in CoachId.values)
         if (c.objectives.contains(objective)) c.title,
     ];
-    Widget field(String label, String text) => Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$label  ',
-              style: AppType.label(color: accent),
-            ),
-            TextSpan(text: text, style: _dim),
-          ],
-        ),
-      ),
-    );
     return PxBox(
       key: ValueKey('db-objective-${objective.name}'),
       fill: PixelPalette.ink,
@@ -725,44 +804,119 @@ class _ObjectiveDoc extends StatelessWidget {
                     height: 1.1,
                   ),
                 ),
+                Text(
+                  objective.credited,
+                  style: AppType.bodyPrimary(size: AppType.body),
+                ),
                 Text(objective.blurb, style: _body),
                 const SizedBox(height: 6),
                 Text(objective.theory, style: _dim),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Text('QUICK CHECK  ', style: AppType.label(color: accent)),
-                    Flexible(
-                      child: Text(
-                        def.check.question,
-                        style: AppType.bodyPrimary(size: AppType.body),
-                      ),
-                    ),
-                  ],
-                ),
                 const SizedBox(height: 4),
-                TagRow([
-                  for (final o in def.check.options)
-                    TagChip(o.label, color: accent),
-                ]),
-                field('ASKED', def.check.asks),
-                field('BOARD READS', def.check.boardReads),
-                field('WAKES', def.wakes),
-                field(
+                for (final p in GamePhase.values)
+                  _field(
+                    accent,
+                    p.label.toUpperCase(),
+                    objective.lenses(p).map((u) => u.lens.label).join(' · '),
+                  ),
+                _field(
+                  accent,
                   'COACHES',
                   coaches.isEmpty ? 'None yet' : coaches.join(', '),
                 ),
                 const SizedBox(height: 8),
-                for (final b in def.branches)
-                  _BranchDoc(
-                    key: ValueKey('db-branch-${objective.name}-${b.id}'),
-                    objective: objective,
-                    branch: b,
-                    accent: accent,
-                  ),
+                for (final l in objective.allLenses)
+                  _LensDoc(objective: objective, lens: l, accent: accent),
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _field(Color accent, String label, String text) => Padding(
+  padding: const EdgeInsets.only(top: 2),
+  child: Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: '$label  ',
+          style: AppType.label(color: accent),
+        ),
+        TextSpan(text: text, style: _dim),
+      ],
+    ),
+  ),
+);
+
+/// One lens of an objective: its own quick check, then its branches.
+class _LensDoc extends StatelessWidget {
+  const _LensDoc({
+    required this.objective,
+    required this.lens,
+    required this.accent,
+  });
+
+  final Objective objective;
+  final Lens lens;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final def = lens.def;
+    final pins = {
+      for (final p in GamePhase.values)
+        for (final u in objective.lenses(p))
+          if (u.lens == lens && u.pin != null) u.pin!,
+    };
+    final branches = pins.isEmpty
+        ? def.branches
+        : [
+            for (final b in def.branches)
+              if (pins.contains(b.id)) b,
+          ];
+    return Padding(
+      key: ValueKey('db-lens-${objective.name}-${lens.name}'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'LENS · ${lens.label.toUpperCase()}',
+            style: AppType.label(color: accent),
+          ),
+          Text(lens.blurb, style: _body),
+          if (pins.isEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Text('QUICK CHECK  ', style: AppType.label(color: accent)),
+                Flexible(
+                  child: Text(
+                    def.check.question,
+                    style: AppType.bodyPrimary(size: AppType.body),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            TagRow([
+              for (final o in def.check.options)
+                TagChip(o.label, color: accent),
+            ]),
+            _field(accent, 'ASKED', def.check.asks),
+            _field(accent, 'BOARD READS', def.check.boardReads),
+          ],
+          _field(accent, 'WAKES', def.wakes),
+          const SizedBox(height: 8),
+          for (final b in branches)
+            _BranchDoc(
+              key: ValueKey('db-branch-${objective.name}-${lens.name}-${b.id}'),
+              lens: lens,
+              branch: b,
+              accent: accent,
+            ),
         ],
       ),
     );
@@ -774,12 +928,12 @@ class _ObjectiveDoc extends StatelessWidget {
 class _BranchDoc extends StatelessWidget {
   const _BranchDoc({
     super.key,
-    required this.objective,
+    required this.lens,
     required this.branch,
     required this.accent,
   });
 
-  final Objective objective;
+  final Lens lens;
   final BranchDef branch;
   final Color accent;
 
@@ -804,7 +958,7 @@ class _BranchDoc extends StatelessWidget {
           Text(branch.theory, style: _body),
           for (final t in branch.tasks)
             Padding(
-              key: ValueKey('db-task-${objective.name}-${branch.id}-${t.name}'),
+              key: ValueKey('db-task-${lens.name}-${branch.id}-${t.name}'),
               padding: const EdgeInsets.only(top: 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1095,8 +1249,10 @@ class _GradesSection extends StatelessWidget {
           'with the best move — a pawn matters more in a level game than in '
           'one already won. It blends your recent form, which bounces back '
           'within a few good moves, with the whole game, which remembers a '
-          'real blunder. Book moves and forced moves are not scored. Online, '
-          'it shows after the game unless you turn it on in Settings.',
+          'real blunder. Book moves and forced moves are not scored, nor are '
+          'moves once the game is already lost, and a lost game ends at C '
+          'or below. Giving chances away move after move, the way random '
+          'moves do, is an F.',
           style: _dim,
         ),
         const SizedBox(height: 8),
@@ -1139,10 +1295,11 @@ class _CoachesSection extends StatelessWidget {
     return ListView(
       children: [
         Text(
-          'Pick a coach in the lobby by the objectives they train: two or '
-          'three directions in learning, a mix no other coach shares. Their '
-          'objectives are yours for the game. They chat a dozen times a game '
-          'at most, and you can hide them any time.',
+          'Pick an objective in the lobby, then a coach who trains it. Some '
+          'coaches train one objective, some a pair that makes a style of '
+          'play, and one trains all three of Pressure, Control and Counter. '
+          'Their objectives are yours for the game. They chat a dozen times '
+          'a game at most, and you can hide them any time.',
           style: _dim,
         ),
         const SizedBox(height: 12),
@@ -1170,8 +1327,10 @@ class _CoachesSection extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(c.blurb, style: _body),
                       const SizedBox(height: 4),
+                      Text(c.style, style: _body),
+                      const SizedBox(height: 4),
                       Text(
-                        'QUICK CHECKS  ${c.objectives.map((t) => t.def.check.question).join(' · ')}',
+                        'ASKS  ${c.objectives.map((t) => t.credited).join(' · ')}',
                         key: ValueKey('db-coach-checks-${c.name}'),
                         style: _dim,
                       ),
@@ -1352,9 +1511,10 @@ const _tipGroups = <(String, String, Color, List<String>)>[
     [
       'Open position: bishops and open files. Closed: knights, outposts and '
           'pawn breaks.',
-      'Defending is prophylaxis: ask what they want, then cover that square.',
+      'Defending is prophylaxis (Nimzowitsch): ask what they want '
+          '(Dvoretsky), then cover that square.',
       'Five moves into a plan with a piece still stuck? Fix that piece '
-          'first.',
+          'first (Aagaard: which piece is worst?).',
     ],
   ),
   (
@@ -1364,8 +1524,13 @@ const _tipGroups = <(String, String, Color, List<String>)>[
     [
       'A bishop stuck behind its own pawns is a bad bishop. Trade it or free '
           'it.',
+      'A bishop that bites on granite stares at a pawn their pawns protect. '
+          'Give it another diagonal or break the chain.',
+      'Pawns on a bishop\'s color only make it bad if it has no working '
+          'diagonal. A long diagonal that runs through their camp is power.',
       'A knight on the rim is dim. Bring it toward the center.',
-      'Rooks belong on open files, the 7th rank, or behind passed pawns.',
+      'Rooks belong on open files and the 7th rank (Nimzowitsch), or '
+          'behind passed pawns (Tarrasch).',
     ],
   ),
   (

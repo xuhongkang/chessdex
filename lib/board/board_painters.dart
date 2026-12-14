@@ -519,7 +519,7 @@ class ArrowPainter extends CustomPainter {
       old.preview?.to != preview?.to;
 }
 
-enum BoardFxKind { poof, check, sparkle, sweep, target }
+enum BoardFxKind { poof, check, sparkle, sweep, target, land, flash, ring }
 
 class BoardFx {
   BoardFx(
@@ -527,12 +527,18 @@ class BoardFx {
     this.start, {
     this.square,
     this.color = PixelPalette.white,
+    this.strength = 1,
   });
 
   final BoardFxKind kind;
+
+  /// May be ahead of the clock: the effect waits for a piece to land.
   final Duration start;
   final String? square;
   final Color color;
+
+  /// How heavy a landing is (a pawn taps, a king thumps).
+  final double strength;
 
   Duration get life => switch (kind) {
     BoardFxKind.poof => const Duration(milliseconds: 360),
@@ -540,6 +546,9 @@ class BoardFx {
     BoardFxKind.sparkle => const Duration(milliseconds: 600),
     BoardFxKind.sweep => const Duration(milliseconds: 800),
     BoardFxKind.target => const Duration(milliseconds: 1600),
+    BoardFxKind.land => const Duration(milliseconds: 220),
+    BoardFxKind.flash => const Duration(milliseconds: 180),
+    BoardFxKind.ring => const Duration(milliseconds: 340),
   };
 
   /// 0..1, quantized to sprite frames.
@@ -569,8 +578,14 @@ class FxPainter extends CustomPainter {
     final paint = Paint()..isAntiAlias = false;
     final px = math.max(1.0, geo.px.roundToDouble());
     for (final fx in effects) {
-      if (!fx.alive(now)) continue;
+      if (now < fx.start || !fx.alive(now)) continue;
       switch (fx.kind) {
+        case BoardFxKind.land:
+          _land(canvas, paint, fx, now, px);
+        case BoardFxKind.flash:
+          _flash(canvas, paint, fx, now);
+        case BoardFxKind.ring:
+          _ring(canvas, paint, fx, now, px);
         case BoardFxKind.poof:
           _poof(canvas, paint, fx, now, px);
         case BoardFxKind.check:
@@ -583,6 +598,57 @@ class FxPainter extends CustomPainter {
           _target(canvas, paint, fx, now, px);
       }
     }
+  }
+
+  /// Dust kicked out from under a piece as it lands: a few pixels spread
+  /// along the bottom of the square, more for heavier pieces.
+  void _land(Canvas canvas, Paint paint, BoardFx fx, Duration now, double px) {
+    final r = geo.rectOf(fx.square!);
+    final p = fx.progress(now, frames: 5);
+    final puffs = fx.strength >= 1 ? 3 : 2;
+    final s = (px * (fx.strength >= 1 ? 2 : 1)).roundToDouble();
+    final y = r.bottom - r.height * (0.12 + 0.1 * p);
+    paint.color = fx.color.withValues(alpha: 0.75 * (1 - p));
+    for (final side in const [-1.0, 1.0]) {
+      for (var i = 0; i < puffs; i++) {
+        final out = r.width * (0.18 + 0.12 * i + 0.22 * p * fx.strength);
+        final o = Offset(r.center.dx + side * out, y - i * px);
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset((o.dx / px).round() * px, (o.dy / px).round() * px),
+            width: s,
+            height: s,
+          ),
+          paint,
+        );
+      }
+    }
+  }
+
+  /// A capture's hit: the square blinks bright for a couple of frames.
+  void _flash(Canvas canvas, Paint paint, BoardFx fx, Duration now) {
+    final p = fx.progress(now, frames: 3);
+    canvas.drawRect(
+      geo.rectOf(fx.square!),
+      paint..color = fx.color.withValues(alpha: 0.45 * (1 - p)),
+    );
+  }
+
+  /// An outline closing in on the square (castling's king and rook).
+  void _ring(Canvas canvas, Paint paint, BoardFx fx, Duration now, double px) {
+    final r = geo.rectOf(fx.square!);
+    final p = fx.progress(now, frames: 6);
+    final grow = ((r.width * 0.28 * (1 - p)) / px).round() * px;
+    final box = r.inflate(grow);
+    final t = px * 2;
+    canvas.drawPath(
+      Path.combine(
+        PathOperation.difference,
+        pxNotchedRect(box, t),
+        pxNotchedRect(box.deflate(t), t),
+      ),
+      paint..color = fx.color.withValues(alpha: 1 - p * 0.7),
+    );
   }
 
   void _poof(Canvas canvas, Paint paint, BoardFx fx, Duration now, double px) {

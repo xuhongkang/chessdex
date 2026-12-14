@@ -42,7 +42,15 @@ class FeedbackSystem {
     FeedbackIntent.badgeEarn: 'sfx/badge.wav',
     FeedbackIntent.notify: 'sfx/notify.wav',
     FeedbackIntent.move: 'sfx/move.wav',
+    FeedbackIntent.movePawn: 'sfx/move_pawn.wav',
+    FeedbackIntent.moveKnight: 'sfx/move_knight.wav',
+    FeedbackIntent.moveBishop: 'sfx/move_bishop.wav',
+    FeedbackIntent.moveRook: 'sfx/move_rook.wav',
+    FeedbackIntent.moveQueen: 'sfx/move_queen.wav',
+    FeedbackIntent.moveKing: 'sfx/move_king.wav',
     FeedbackIntent.capture: 'sfx/capture.wav',
+    FeedbackIntent.captureHeavy: 'sfx/capture_heavy.wav',
+    FeedbackIntent.pieceLift: 'sfx/lift.wav',
     FeedbackIntent.check: 'sfx/check.wav',
     FeedbackIntent.castle: 'sfx/castle.wav',
     FeedbackIntent.promote: 'sfx/promote.wav',
@@ -67,6 +75,7 @@ class FeedbackSystem {
 
   static const _soft = {
     FeedbackIntent.keywordHover,
+    FeedbackIntent.pieceLift,
     FeedbackIntent.uiHover,
     FeedbackIntent.tick,
     FeedbackIntent.keywordBoardEngage,
@@ -82,7 +91,14 @@ class FeedbackSystem {
 
   static const _game = {
     FeedbackIntent.move,
+    FeedbackIntent.movePawn,
+    FeedbackIntent.moveKnight,
+    FeedbackIntent.moveBishop,
+    FeedbackIntent.moveRook,
+    FeedbackIntent.moveQueen,
+    FeedbackIntent.moveKing,
     FeedbackIntent.capture,
+    FeedbackIntent.captureHeavy,
     FeedbackIntent.check,
     FeedbackIntent.castle,
     FeedbackIntent.promote,

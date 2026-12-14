@@ -40,7 +40,7 @@ ObjectiveContext ctx(
   );
 }
 
-List<LiveTask> tasks(Objective c, String branch, ObjectiveContext x) =>
+List<LiveTask> tasks(Lens c, String branch, ObjectiveContext x) =>
     tasksFor(c, branch, x, {});
 
 void main() {
@@ -53,12 +53,51 @@ void main() {
       expect(start.space(mine: false), 0);
     });
 
-    test('bishops are judged by the color of their own center pawns', () {
-      final r = BoardReads(board(french), white: true);
-      final bishops = {for (final b in r.bishops(mine: true)) b.square: b};
-      // c3, d4, e5 all stand on dark squares.
-      expect(bishops['c1']!.kind, BishopKind.bad);
-      expect(bishops['f1']!.kind, BishopKind.good);
+    test('bishops are judged by their pawns and their diagonals', () {
+      final white = {
+        for (final b in BoardReads(
+          board(french),
+          white: true,
+        ).bishops(mine: true))
+          b.square: b,
+      };
+      // c3, d4, e5 stand on dark squares, but c1-h6 is open: bad on paper.
+      expect(white['c1']!.kind, BishopKind.active);
+      expect(white['f1']!.kind, BishopKind.good);
+      // d5 and e6 hem in c8, and it has no diagonal to work on.
+      final black = {
+        for (final b in BoardReads(
+          board(french),
+          white: false,
+        ).bishops(mine: true))
+          b.square: b,
+      };
+      expect(black['c8']!.kind, BishopKind.bad);
+    });
+
+    test('the Dragon bishop rakes the long diagonal: active, not bad', () {
+      // Yugoslav Attack: d6 and e7 share g7's color, but g7-a1 runs through
+      // the knights to b2.
+      const dragon =
+          'r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/R3KB1R w KQ - 4 9';
+      final g7 = BoardReads(
+        board(dragon),
+        white: false,
+      ).bishops(mine: true).firstWhere((b) => b.square == 'g7');
+      expect(g7.kind, BishopKind.active);
+      expect(g7.reach, greaterThanOrEqualTo(BoardReads.workingReach));
+    });
+
+    test('a bishop aimed at a pawn their pawns protect bites on granite', () {
+      // d4 is held by c3 and e3; g7 has two squares before it.
+      const london =
+          'rnbq1rk1/ppp1ppbp/3p1np1/8/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQ - 0 6';
+      final g7 = BoardReads(
+        board(london),
+        white: false,
+      ).bishops(mine: true).firstWhere((b) => b.square == 'g7');
+      expect(g7.kind, BishopKind.granite);
+      expect(g7.granite, 'd4');
     });
 
     test('outposts are holes their pawns can never reach, guarded by ours', () {
@@ -98,13 +137,13 @@ void main() {
 
   group('maneuvering', () {
     test('the board reads a locked center as closed, open files as open', () {
-      expect(readBoard(Objective.maneuvering, ctx(french)).answer, 'closed');
-      expect(readBoard(Objective.maneuvering, ctx(openCenter)).answer, 'open');
+      expect(readBoard(Lens.maneuvering, ctx(french)).answer, 'closed');
+      expect(readBoard(Lens.maneuvering, ctx(openCenter)).answer, 'open');
     });
 
     test('closed branch arms knight, break and space tasks', () {
       final ids = tasks(
-        Objective.maneuvering,
+        Lens.maneuvering,
         'closed',
         ctx(french),
       ).map((t) => t.id).toSet();
@@ -112,7 +151,7 @@ void main() {
       expect(ids, contains(TaskId.spaceWatch));
       expect(ids, isNot(contains(TaskId.longDiagonal)));
       final outpost = tasks(
-        Objective.maneuvering,
+        Lens.maneuvering,
         'closed',
         ctx(french),
       ).firstWhere((t) => t.id == TaskId.occupyOutpost);
@@ -121,13 +160,17 @@ void main() {
     });
 
     test('open branch arms bishop tasks; a bad bishop is named', () {
-      final open = tasks(Objective.maneuvering, 'open', ctx(french));
-      final bad = open.firstWhere((t) => t.id == TaskId.fixBadBishop);
-      expect(bad.text, contains('c1'));
-      expect(bad.done, isFalse);
+      final open = tasks(Lens.maneuvering, 'open', ctx(french));
       expect(open.map((t) => t.id), isNot(contains(TaskId.occupyOutpost)));
+      final bad = tasks(
+        Lens.maneuvering,
+        'open',
+        ctx(french, white: false),
+      ).firstWhere((t) => t.id == TaskId.fixBadBishop);
+      expect(bad.text, contains('c8'));
+      expect(bad.done, isFalse);
       final diag = tasks(
-        Objective.maneuvering,
+        Lens.maneuvering,
         'open',
         ctx(openCenter),
       ).firstWhere((t) => t.id == TaskId.longDiagonal);
@@ -136,22 +179,22 @@ void main() {
 
     test('the read picks the branch; without one the board does', () {
       final x = ctx(french);
-      final board = readBoard(Objective.maneuvering, x);
-      expect(branchFor(Objective.maneuvering, x, null, board), 'closed');
-      expect(branchFor(Objective.maneuvering, x, 'open', board), 'open');
+      final board = readBoard(Lens.maneuvering, x);
+      expect(branchFor(Lens.maneuvering, x, null, board), 'closed');
+      expect(branchFor(Lens.maneuvering, x, 'open', board), 'open');
     });
 
     test('a knight landing on the outpost completes the task', () {
       final mem = <String, Object?>{};
       final before = tasksFor(
-        Objective.maneuvering,
+        Lens.maneuvering,
         'closed',
         ctx(french),
         mem,
       ).firstWhere((t) => t.id == TaskId.occupyOutpost);
       expect(before.done, isFalse);
       final after = tasksFor(
-        Objective.maneuvering,
+        Lens.maneuvering,
         'closed',
         ctx('r1bqkbnr/pp3ppp/2nNp3/2ppP3/3P4/2P5/PP3PPP/RNBQKB1R b KQkq - 0 6'),
         mem,
@@ -163,7 +206,7 @@ void main() {
       final mem = <String, Object?>{};
       const boxed = '4k3/8/8/8/8/8/1P6/B3K3 w - - 0 1';
       final stuck = tasksFor(
-        Objective.maneuvering,
+        Lens.maneuvering,
         'open',
         ctx(boxed),
         mem,
@@ -172,7 +215,7 @@ void main() {
       expect(stuck.done, isFalse);
       const freed = '4k3/8/8/8/8/1P6/8/B3K3 w - - 0 1';
       final free = tasksFor(
-        Objective.maneuvering,
+        Lens.maneuvering,
         'open',
         ctx(freed),
         mem,
@@ -183,18 +226,15 @@ void main() {
 
   group('space', () {
     test('the board compares pawn territory', () {
-      expect(readBoard(Objective.space, ctx(bind)).answer, 'more');
-      expect(
-        readBoard(Objective.space, ctx(bind, white: false)).answer,
-        'less',
-      );
-      expect(readBoard(Objective.space, ctx(openCenter)).answer, 'even');
+      expect(readBoard(Lens.space, ctx(bind)).answer, 'more');
+      expect(readBoard(Lens.space, ctx(bind, white: false)).answer, 'less');
+      expect(readBoard(Lens.space, ctx(openCenter)).answer, 'even');
     });
 
     test('more space watches trades; cramped asks for one', () {
       final mem = <String, Object?>{};
       final keep = tasksFor(
-        Objective.space,
+        Lens.space,
         'more',
         ctx(bind),
         mem,
@@ -202,7 +242,7 @@ void main() {
       expect(keep.status, TaskStatus.ok);
       // A knight pair comes off.
       final traded = tasksFor(
-        Objective.space,
+        Lens.space,
         'more',
         ctx(
           'r1bq1rk1/ppp1npbp/3p2p1/3Pp3/2P1P3/2N5/PP2BPPP/R1BQ1RK1 w - - 0 10',
@@ -212,7 +252,7 @@ void main() {
       expect(traded.status, TaskStatus.alert);
 
       final cramped = tasks(
-        Objective.space,
+        Lens.space,
         'less',
         ctx(bind, white: false),
       ).firstWhere((t) => t.id == TaskId.tradeForAir);
@@ -227,11 +267,11 @@ void main() {
         '2r2rk1/pp3ppp/4p3/3pP1N1/3P1Q2/3B4/PP3PPP/R4RK1 w - - 0 18';
 
     test('the attack read follows their king', () {
-      expect(readBoard(Objective.attacking, ctx(kingside)).answer, 'kingside');
+      expect(readBoard(Lens.attacking, ctx(kingside)).answer, 'kingside');
     });
 
     test('a kingside attack counts pieces, routes, and the other wing', () {
-      final ts = tasks(Objective.attacking, 'kingside', ctx(kingside));
+      final ts = tasks(Lens.attacking, 'kingside', ctx(kingside));
       final mass = ts.firstWhere((t) => t.id == TaskId.massAttack);
       expect(mass.done, isTrue, reason: mass.text);
       final watch = ts.firstWhere((t) => t.id == TaskId.watchCounterplay);
@@ -241,10 +281,10 @@ void main() {
 
     test('defending reads where their pieces aim', () {
       expect(
-        readBoard(Objective.defending, ctx(kingside, white: false)).answer,
+        readBoard(Lens.defending, ctx(kingside, white: false)).answer,
         'kingside',
       );
-      expect(readBoard(Objective.defending, ctx(french)).answer, 'quiet');
+      expect(readBoard(Lens.defending, ctx(french)).answer, 'quiet');
     });
 
     test('entry squares: holes in your camp their pieces hit', () {
@@ -252,7 +292,7 @@ void main() {
       // black bishop on c8 already eyes it.
       const fianchetto = '2b1k3/8/8/8/8/6P1/5P1P/6K1 w - - 0 1';
       final cover = tasks(
-        Objective.defending,
+        Lens.defending,
         'kingside',
         ctx(fianchetto),
       ).firstWhere((t) => t.id == TaskId.coverEntry);
@@ -260,7 +300,7 @@ void main() {
       expect(cover.done, isFalse);
       const covered = '2b1k3/8/8/8/8/6P1/5P1P/5BK1 w - - 0 1';
       final done = tasks(
-        Objective.defending,
+        Lens.defending,
         'kingside',
         ctx(covered),
       ).firstWhere((t) => t.id == TaskId.coverEntry);
@@ -269,7 +309,7 @@ void main() {
 
     test('prophylaxis names their freeing break', () {
       final stop = tasks(
-        Objective.defending,
+        Lens.defending,
         'quiet',
         ctx(french),
       ).firstWhere((t) => t.id == TaskId.stopBreak);
@@ -282,10 +322,10 @@ void main() {
       const ready =
           'rnbqkbnr/pppp1ppp/8/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3';
       final x = ctx(ready, phase: GamePhase.opening, plies: 4);
-      expect(readBoard(Objective.fundamentals, x).answer, 'short');
-      expect(checkRelevant(Objective.fundamentals, x), isTrue);
+      expect(readBoard(Lens.fundamentals, x).answer, 'short');
+      expect(checkRelevant(Lens.fundamentals, x), isTrue);
       final castle = tasksFor(
-        Objective.fundamentals,
+        Lens.fundamentals,
         'develop',
         x,
         {},
@@ -297,13 +337,13 @@ void main() {
     test('opposition in a pawn ending', () {
       const facing = '8/8/4k3/8/4K3/4P3/8/8 b - - 0 1';
       final mine = tasks(
-        Objective.endgame,
+        Lens.endgame,
         'king',
         ctx(facing, phase: GamePhase.endgame),
       ).firstWhere((t) => t.id == TaskId.takeOpposition);
       expect(mine.done, isTrue);
       final theirs = tasks(
-        Objective.endgame,
+        Lens.endgame,
         'king',
         ctx(facing, white: false, phase: GamePhase.endgame),
       ).firstWhere((t) => t.id == TaskId.takeOpposition);
@@ -311,20 +351,17 @@ void main() {
     });
 
     test('endgame wakes only in the endgame', () {
-      expect(objectiveAwake(Objective.endgame, ctx(french)), isFalse);
+      expect(objectiveAwake(Lens.endgame, ctx(french)), isFalse);
       expect(
-        objectiveAwake(
-          Objective.endgame,
-          ctx(french, phase: GamePhase.endgame),
-        ),
+        objectiveAwake(Lens.endgame, ctx(french, phase: GamePhase.endgame)),
         isTrue,
       );
-      expect(objectiveAwake(Objective.attacking, ctx(french)), isTrue);
+      expect(objectiveAwake(Lens.attacking, ctx(french)), isTrue);
     });
   });
 
   LiveTask task(
-    Objective c,
+    Lens c,
     String branch,
     ObjectiveContext x,
     TaskId id, [
@@ -340,51 +377,41 @@ void main() {
 
     test('a piece they win by exchange is the read and the task', () {
       final x = ctx(loose, phase: GamePhase.opening, plies: 6);
-      expect(readBoard(Objective.pieceSafety, x).answer, 'piece');
-      final save = task(Objective.pieceSafety, 'piece', x, TaskId.saveLoose);
+      expect(readBoard(Lens.pieceSafety, x).answer, 'piece');
+      final save = task(Lens.pieceSafety, 'piece', x, TaskId.saveLoose);
       expect(save.done, isFalse);
       expect(save.squares, contains('e5'));
-      final watch = task(
-        Objective.pieceSafety,
-        'piece',
-        x,
-        TaskId.noLoosePieces,
-      );
+      final watch = task(Lens.pieceSafety, 'piece', x, TaskId.noLoosePieces);
       expect(watch.status, TaskStatus.alert);
     });
 
     test('untouched home pieces are not loose', () {
       final x = ctx(start, phase: GamePhase.opening, plies: 2);
       expect(
-        task(Objective.pieceSafety, 'nothing', x, TaskId.noLoosePieces).status,
+        task(Lens.pieceSafety, 'nothing', x, TaskId.noLoosePieces).status,
         TaskStatus.ok,
       );
       expect(
-        task(Objective.pieceSafety, 'nothing', x, TaskId.forkWatch).status,
+        task(Lens.pieceSafety, 'nothing', x, TaskId.forkWatch).status,
         TaskStatus.ok,
       );
       final later = ctx(start, phase: GamePhase.middlegame, plies: 2);
       expect(
-        task(Objective.pieceSafety, 'nothing', later, TaskId.lineWatch).status,
+        task(Lens.pieceSafety, 'nothing', later, TaskId.lineWatch).status,
         TaskStatus.ok,
       );
-      expect(readBoard(Objective.pieceSafety, x).answer, 'nothing');
+      expect(readBoard(Lens.pieceSafety, x).answer, 'nothing');
     });
 
     test('the opening watches queen checks; the middlegame swaps them out', () {
       const f3 =
           'rnbqkbnr/pppp1ppp/8/4p3/4P3/5P2/PPPP2PP/RNBQKBNR w KQkq - 0 3';
       final x = ctx(f3, phase: GamePhase.opening, plies: 3);
-      final queen = task(
-        Objective.pieceSafety,
-        'nothing',
-        x,
-        TaskId.queenChecks,
-      );
+      final queen = task(Lens.pieceSafety, 'nothing', x, TaskId.queenChecks);
       expect(queen.status, TaskStatus.alert);
       expect(queen.text, contains('h4'));
       final mid = tasksFor(
-        Objective.pieceSafety,
+        Lens.pieceSafety,
         'nothing',
         ctx(f3, phase: GamePhase.middlegame, plies: 3),
         {},
@@ -402,7 +429,7 @@ void main() {
         containsAll(['a1', 'e1']),
       );
       expect(
-        task(Objective.pieceSafety, 'fork', x, TaskId.forkWatch).status,
+        task(Lens.pieceSafety, 'fork', x, TaskId.forkWatch).status,
         TaskStatus.alert,
       );
     });
@@ -411,26 +438,21 @@ void main() {
       const fen = '3qk2r/8/8/8/3P3P/5N2/8/6K1 w - - 0 1';
       final x = ctx(fen, phase: GamePhase.middlegame, plies: 30);
       expect(x.r.overloaded(mine: true)['f3'], containsAll(['d4', 'h4']));
-      final t = task(
-        Objective.pieceSafety,
-        'overload',
-        x,
-        TaskId.relieveDefender,
-      );
+      final t = task(Lens.pieceSafety, 'overload', x, TaskId.relieveDefender);
       expect(t.done, isFalse);
       expect(t.squares, containsAll(['f3', 'd4', 'h4']));
     });
 
     test('questions follow the stage and never ask the same thing twice', () {
       final opening = promptIds(
-        Objective.pieceSafety,
+        Lens.pieceSafety,
         ctx(start, phase: GamePhase.opening, plies: 2),
         answered: true,
       );
       expect(opening, containsAll(['queenCheck', 'fork', 'weakSquare']));
       expect(opening, isNot(contains('overload')));
       final middle = promptIds(
-        Objective.pieceSafety,
+        Lens.pieceSafety,
         ctx(french, phase: GamePhase.middlegame, plies: 20),
         answered: true,
       );
@@ -438,23 +460,17 @@ void main() {
       expect(middle, isNot(contains('queenCheck')));
 
       final x = ctx(french, phase: GamePhase.middlegame, plies: 20);
-      expect(promptIds(Objective.maneuvering, x, answered: false), [
-        'structure',
-      ]);
+      expect(promptIds(Lens.maneuvering, x, answered: false), ['structure']);
       expect(
-        promptIds(Objective.maneuvering, x, answered: true, basis: 'closed'),
+        promptIds(Lens.maneuvering, x, answered: true, basis: 'closed'),
         contains('closedStill'),
       );
       expect(
-        promptIds(Objective.maneuvering, x, answered: true, basis: 'open'),
-        contains('openStill'),
+        promptIds(Lens.maneuvering, x, answered: true, basis: 'open'),
+        allOf(isNot(contains('openStill')), contains('minorPiece')),
       );
       for (final id in [...opening, ...middle]) {
-        expect(
-          buildPrompt(Objective.pieceSafety, id, x),
-          isNotNull,
-          reason: id,
-        );
+        expect(buildPrompt(Lens.pieceSafety, id, x), isNotNull, reason: id);
       }
     });
 
@@ -462,21 +478,16 @@ void main() {
       const f3 =
           'rnbqkbnr/pppp1ppp/8/4p3/4P3/5P2/PPPP2PP/RNBQKBNR w KQkq - 0 3';
       final x = ctx(f3, phase: GamePhase.opening, plies: 3);
-      final checks = task(Objective.pieceSafety, 'king', x, TaskId.coverChecks);
+      final checks = task(Lens.pieceSafety, 'king', x, TaskId.coverChecks);
       expect(checks.status, TaskStatus.alert);
       expect(checks.text, contains('1 check'));
       expect(checks.arrows.single.to, 'h4');
-      expect(readBoard(Objective.pieceSafety, x).answer, 'king');
+      expect(readBoard(Lens.pieceSafety, x).answer, 'king');
     });
 
     test('a rook lined up on the king through one piece is a pin waiting', () {
       const pin = '4r1k1/8/8/8/8/8/4B3/4K3 w - - 0 1';
-      final line = task(
-        Objective.pieceSafety,
-        'king',
-        ctx(pin),
-        TaskId.lineWatch,
-      );
+      final line = task(Lens.pieceSafety, 'king', ctx(pin), TaskId.lineWatch);
       expect(line.status, TaskStatus.alert);
       expect(line.squares, containsAll(['e8', 'e1']));
     });
@@ -487,7 +498,7 @@ void main() {
       const battery =
           'r1bq1rk1/ppp2ppp/2n2n2/3p4/3P4/2PQ1N2/PPB2PPP/RN3RK1 w - - 0 10';
       final t = task(
-        Objective.coordination,
+        Lens.coordination,
         'kingside',
         ctx(battery),
         TaskId.formBattery,
@@ -499,11 +510,11 @@ void main() {
     test('knights: off the rim, into the center', () {
       const rim = 'rnbqkbnr/pppppppp/8/8/8/N4N2/PPPPPPPP/R1BQKB1R w KQkq - 0 3';
       final x = ctx(rim, phase: GamePhase.opening);
-      final watch = task(Objective.coordination, 'center', x, TaskId.knightRim);
+      final watch = task(Lens.coordination, 'center', x, TaskId.knightRim);
       expect(watch.status, TaskStatus.alert);
       expect(watch.squares, {'a3'});
       expect(
-        task(Objective.coordination, 'center', x, TaskId.centralKnight).done,
+        task(Lens.coordination, 'center', x, TaskId.centralKnight).done,
         isFalse,
       );
 
@@ -511,11 +522,11 @@ void main() {
           'rnbqkb1r/pppp1ppp/5n2/4N3/4P3/8/PPPP1PPP/RNBQKB1R w - - 0 4';
       final y = ctx(central, phase: GamePhase.opening);
       expect(
-        task(Objective.coordination, 'center', y, TaskId.centralKnight).done,
+        task(Lens.coordination, 'center', y, TaskId.centralKnight).done,
         isTrue,
       );
       expect(
-        task(Objective.coordination, 'center', y, TaskId.knightRim).status,
+        task(Lens.coordination, 'center', y, TaskId.knightRim).status,
         TaskStatus.ok,
       );
       // For Black, d4 is the 5th rank: central.
@@ -523,7 +534,7 @@ void main() {
           'r1bqkbnr/pppp1ppp/8/4p3/3nP3/5N2/PPPP1PPP/RNBQKB1R w - - 0 4';
       expect(
         task(
-          Objective.coordination,
+          Lens.coordination,
           'center',
           ctx(blackKnight, white: false, phase: GamePhase.opening),
           TaskId.centralKnight,
@@ -536,7 +547,7 @@ void main() {
       const seventh = '6k1/1R3ppp/8/8/8/8/1r3PPP/6K1 w - - 0 30';
       expect(
         task(
-          Objective.coordination,
+          Lens.coordination,
           'kingside',
           ctx(seventh),
           TaskId.rookSeventh,
@@ -545,7 +556,7 @@ void main() {
       );
       expect(
         task(
-          Objective.coordination,
+          Lens.coordination,
           'kingside',
           ctx(seventh, white: false),
           TaskId.rookSeventh,
@@ -555,7 +566,7 @@ void main() {
       // Not in the opening.
       expect(
         tasks(
-          Objective.coordination,
+          Lens.coordination,
           'kingside',
           ctx(start, phase: GamePhase.opening),
         ).where((t) => t.id == TaskId.rookSeventh),
@@ -569,9 +580,9 @@ void main() {
     const wrecked = '4k3/pp3p1p/5p2/8/8/8/PPP2PPP/4K3 w - - 0 30';
 
     test('the read counts islands and weak pawns for each side', () {
-      expect(readBoard(Objective.pawnStructure, ctx(wrecked)).answer, 'better');
+      expect(readBoard(Lens.pawnStructure, ctx(wrecked)).answer, 'better');
       expect(
-        readBoard(Objective.pawnStructure, ctx(wrecked, white: false)).answer,
+        readBoard(Lens.pawnStructure, ctx(wrecked, white: false)).answer,
         'worse',
       );
     });
@@ -583,7 +594,7 @@ void main() {
       const broken = '4k3/pp3ppp/8/8/8/5P2/PPP2P1P/4K3 w - - 0 31';
       expect(
         task(
-          Objective.pawnStructure,
+          Lens.pawnStructure,
           'even',
           ctx(healthy),
           TaskId.keepStructure,
@@ -592,7 +603,7 @@ void main() {
         TaskStatus.ok,
       );
       final after = task(
-        Objective.pawnStructure,
+        Lens.pawnStructure,
         'even',
         ctx(broken),
         TaskId.keepStructure,
@@ -605,7 +616,7 @@ void main() {
     test('a majority asks to be rolled; a bare weak pawn asks for a guard', () {
       const majority = '4k3/pp3ppp/8/8/8/8/PPP2PPP/4K3 w - - 0 30';
       final roll = task(
-        Objective.pawnStructure,
+        Lens.pawnStructure,
         'even',
         ctx(majority),
         TaskId.useMajority,
@@ -615,7 +626,7 @@ void main() {
 
       const iqp = '4k3/pp3ppp/8/8/3P4/8/PP3PPP/4K3 w - - 0 30';
       final guard = task(
-        Objective.pawnStructure,
+        Lens.pawnStructure,
         'worse',
         ctx(iqp),
         TaskId.defendWeakPawn,
@@ -634,10 +645,10 @@ void main() {
 
     test('a development lead is the initiative', () {
       final x = ctx(lead, phase: GamePhase.opening, plies: 6);
-      expect(readBoard(Objective.initiative, x).answer, 'mine');
+      expect(readBoard(Lens.initiative, x).answer, 'mine');
       expect(
         readBoard(
-          Objective.initiative,
+          Lens.initiative,
           ctx(lead, white: false, phase: GamePhase.opening, plies: 6),
         ).answer,
         'theirs',
@@ -646,14 +657,14 @@ void main() {
 
     test('open the center while their king is in it', () {
       final shut = task(
-        Objective.initiative,
+        Lens.initiative,
         'mine',
         ctx(lead, phase: GamePhase.opening, plies: 6),
         TaskId.openCenterLead,
       );
       expect(shut.done, isFalse);
       final open = task(
-        Objective.initiative,
+        Lens.initiative,
         'mine',
         ctx(openE, phase: GamePhase.opening, plies: 8),
         TaskId.openCenterLead,
@@ -666,7 +677,7 @@ void main() {
       const loose =
           'r1bqkbnr/pppp1ppp/2n5/4N3/4P3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4';
       final t = task(
-        Objective.initiative,
+        Lens.initiative,
         'mine',
         ctx(loose, white: false, phase: GamePhase.opening, plies: 6),
         TaskId.makeThreat,
@@ -679,14 +690,14 @@ void main() {
       final mem = <String, Object?>{};
       final x = ctx(lead, white: false, phase: GamePhase.opening, plies: 6);
       expect(
-        task(Objective.initiative, 'theirs', x, TaskId.castleNow, mem).done,
+        task(Lens.initiative, 'theirs', x, TaskId.castleNow, mem).done,
         isFalse,
       );
       const castled =
           'rnbq1rk1/pppp1ppp/5n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQ - 6 6';
       final y = ctx(castled, white: false, phase: GamePhase.opening, plies: 10);
       expect(
-        task(Objective.initiative, 'theirs', y, TaskId.castleNow, mem).done,
+        task(Lens.initiative, 'theirs', y, TaskId.castleNow, mem).done,
         isTrue,
       );
     });
@@ -694,31 +705,25 @@ void main() {
 
   group('converting', () {
     test('settled material decides the read', () {
+      expect(readBoard(Lens.advantage, ctx(french, delta: 3)).answer, 'ahead');
       expect(
-        readBoard(Objective.advantage, ctx(french, delta: 3)).answer,
-        'ahead',
-      );
-      expect(
-        readBoard(Objective.advantage, ctx(french, delta: -2)).answer,
+        readBoard(Lens.advantage, ctx(french, delta: -2)).answer,
         'behind',
       );
-      expect(
-        readBoard(Objective.advantage, ctx(french, delta: 1)).answer,
-        'even',
-      );
+      expect(readBoard(Lens.advantage, ctx(french, delta: 1)).answer, 'even');
     });
 
     test('two weak pawns on different wings make the second weakness', () {
       const one = '4k3/p6p/8/8/8/8/PPP2PPP/4K3 w - - 0 30';
       final x = ctx(one, delta: 2);
       expect(
-        task(Objective.advantage, 'ahead', x, TaskId.secondWeakness).done,
+        task(Lens.advantage, 'ahead', x, TaskId.secondWeakness).done,
         isTrue,
       );
       const single = '4k3/pp5p/8/8/8/8/PPP2PPP/4K3 w - - 0 30';
       final y = ctx(single, delta: 2);
       expect(
-        task(Objective.advantage, 'ahead', y, TaskId.secondWeakness).done,
+        task(Lens.advantage, 'ahead', y, TaskId.secondWeakness).done,
         isFalse,
       );
     });
@@ -729,7 +734,7 @@ void main() {
       const after = '4k3/pp3ppp/8/8/8/8/PP3PPP/R3K3 w - - 0 31';
       expect(
         task(
-          Objective.advantage,
+          Lens.advantage,
           'ahead',
           ctx(before, delta: 3),
           TaskId.keepPawns,
@@ -739,7 +744,7 @@ void main() {
       );
       expect(
         task(
-          Objective.advantage,
+          Lens.advantage,
           'ahead',
           ctx(after, delta: 2),
           TaskId.keepPawns,
@@ -754,7 +759,7 @@ void main() {
       const ocb = '5bk1/5ppp/8/8/8/8/5PPP/5BK1 w - - 0 30';
       expect(
         task(
-          Objective.advantage,
+          Lens.advantage,
           'behind',
           ctx(ocb, delta: -2),
           TaskId.oppositeBishops,
@@ -764,7 +769,7 @@ void main() {
       const same = '2b3k1/5ppp/8/8/8/8/5PPP/5BK1 w - - 0 30';
       expect(
         task(
-          Objective.advantage,
+          Lens.advantage,
           'behind',
           ctx(same, delta: -2),
           TaskId.oppositeBishops,
@@ -776,7 +781,7 @@ void main() {
     test('a runner of theirs is counterplay', () {
       const runner = '6k1/8/8/8/2p5/8/5PPP/R5K1 w - - 0 30';
       final t = task(
-        Objective.advantage,
+        Lens.advantage,
         'ahead',
         ctx(runner, delta: 3),
         TaskId.killCounterplay,
@@ -790,7 +795,7 @@ void main() {
     const early =
         'rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2';
     final t = task(
-      Objective.fundamentals,
+      Lens.fundamentals,
       'develop',
       ctx(early, phase: GamePhase.opening, plies: 3),
       TaskId.queenHome,
@@ -802,12 +807,141 @@ void main() {
   test('a rook between their king and the passer cuts it off', () {
     const cut = '8/8/4k3/P7/8/8/8/2R1K3 w - - 0 50';
     final t = task(
-      Objective.endgame,
-      'rooks',
+      Lens.endgame,
+      'winning',
       ctx(cut, phase: GamePhase.endgame),
       TaskId.cutOffKing,
     );
     expect(t.done, isTrue);
+  });
+
+  group('textbook rules', () {
+    // Capablanca: in the ending, pawns off your bishop's color.
+    const blocked = '6k1/8/8/2p1p3/2P1P3/3B4/8/6K1 w - - 0 40';
+
+    test('fixed pawns on the bishop\'s color block it when not holding', () {
+      final t = task(
+        Lens.maneuvering,
+        'open',
+        ctx(blocked, phase: GamePhase.endgame),
+        TaskId.bishopGuardsPawns,
+      );
+      expect(t.done, isFalse);
+      expect(t.text, contains('Capablanca'));
+    });
+
+    test('holding, pawns on the bishop\'s color make a fortress', () {
+      final t = task(
+        Lens.maneuvering,
+        'open',
+        ctx(blocked, phase: GamePhase.endgame, delta: -2),
+        TaskId.bishopGuardsPawns,
+      );
+      expect(t.done, isTrue, reason: t.text);
+    });
+
+    test('an early queen counts as hit only by a developing piece', () {
+      const pawnHit =
+          'rnb1kbnr/ppp1pppp/8/3q4/2P5/8/PP1P1PPP/RNBQKBNR b KQkq - 0 3';
+      const knightHit =
+          'rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 3';
+      LiveTask hit(String fen) => task(
+        Lens.counterplay,
+        'tempo',
+        ctx(fen, phase: GamePhase.opening, plies: 5),
+        TaskId.hitEarlyQueen,
+      );
+      expect(hit(pawnHit).done, isFalse);
+      expect(hit(knightHit).done, isTrue);
+    });
+
+    test('a king on a key square of its passer', () {
+      const behind = '8/8/4k3/8/4P3/4K3/8/8 w - - 0 50';
+      final open = task(
+        Lens.endgame,
+        'level',
+        ctx(behind, phase: GamePhase.endgame),
+        TaskId.keySquares,
+      );
+      expect(open.done, isFalse);
+      expect(open.squares, containsAll(['d6', 'e6', 'f6']));
+      const ahead = '8/8/3K4/8/4P3/8/8/6k1 w - - 0 50';
+      expect(
+        task(
+          Lens.endgame,
+          'level',
+          ctx(ahead, phase: GamePhase.endgame),
+          TaskId.keySquares,
+        ).done,
+        isTrue,
+      );
+    });
+
+    test('opposite bishops with rooks on are no draw yet', () {
+      const rooks = '5bk1/r4ppp/8/8/8/8/R4PPP/5BK1 w - - 0 30';
+      final t = task(
+        Lens.advantage,
+        'behind',
+        ctx(rooks, delta: -2),
+        TaskId.oppositeBishops,
+      );
+      expect(t.done, isFalse);
+      expect(t.text, contains('heavy'));
+    });
+
+    test('the side not to move holds the opposition', () {
+      const toMove = '8/8/8/4k3/8/4K3/4P3/8 w - - 0 50';
+      const waiting = '8/8/8/4k3/8/4K3/4P3/8 b - - 0 50';
+      String? read(String fen) => buildPrompt(
+        Lens.endgame,
+        'opposition',
+        ctx(fen, phase: GamePhase.endgame),
+      )!.board.answer;
+      expect(read(toMove), 'theirs');
+      expect(read(waiting), 'mine');
+    });
+
+    test('a king in the open asks for a mating net that tightens', () {
+      const hunt = '5rr1/ppp2p1p/8/5k2/3Q4/6N1/PPP2PPP/4R1K1 b - - 0 20';
+      const tighter = '5rr1/ppp2p1p/R7/5k2/3Q4/6N1/PPP2PPP/6K1 b - - 0 21';
+      final mem = <String, Object?>{};
+      final first = task(
+        Lens.attacking,
+        'kingside',
+        ctx(hunt, plies: 40),
+        TaskId.mateNet,
+        mem,
+      );
+      expect(first.done, isFalse, reason: first.text);
+      expect(first.text, contains('mating net'));
+      final next = task(
+        Lens.attacking,
+        'kingside',
+        ctx(tighter, plies: 42),
+        TaskId.mateNet,
+        mem,
+      );
+      expect(next.done, isTrue, reason: next.text);
+    });
+
+    test('a sheltered king asks for no mating net', () {
+      expect(
+        tasks(
+          Lens.attacking,
+          'kingside',
+          ctx('2r2rk1/pp3ppp/4p3/3p4/3P4/3B4/PP3PPP/R4RK1 w - - 0 18'),
+        ).map((t) => t.id),
+        isNot(contains(TaskId.mateNet)),
+      );
+    });
+
+    test('counterplay asks about development in the opening', () {
+      final x = ctx(start, phase: GamePhase.opening, plies: 6);
+      expect(
+        promptIds(Lens.counterplay, x, answered: true),
+        containsAll(['main', 'develop', 'castling']),
+      );
+    });
   });
 
   test('every objective and branch reads any position without failing', () {
@@ -824,7 +958,7 @@ void main() {
       for (final white in const [true, false]) {
         for (final phase in GamePhase.values) {
           final x = ctx(fen, white: white, phase: phase);
-          for (final c in Objective.values) {
+          for (final c in Lens.values) {
             objectiveAwake(c, x);
             final read = readBoard(c, x);
             expect(read.facts, isNotEmpty, reason: '${c.name} $fen');
@@ -841,7 +975,7 @@ void main() {
   });
 
   test('every branch task has documentation and every objective a check', () {
-    for (final c in Objective.values) {
+    for (final c in Lens.values) {
       expect(c.def.check.options.length, inInclusiveRange(2, 4));
       expect(c.def.branches, isNotEmpty);
       for (final b in c.def.branches) {
@@ -854,8 +988,12 @@ void main() {
       expect(t.done, isNotEmpty);
     }
     final used = {
-      for (final c in Objective.values)
-        for (final b in c.def.branches) ...b.tasks,
+      for (final c in Lens.values)
+        for (final b in c.def.branches) ...[
+          ...b.tasks,
+          ...b.opening,
+          ...b.endgame,
+        ],
     };
     expect(used, containsAll(TaskId.values));
   });

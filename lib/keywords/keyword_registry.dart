@@ -152,7 +152,7 @@ abstract final class KeywordRegistry {
     ),
     KeywordDefinition(
       id: 'outpost',
-      gloss: 'A square enemy pawns can’t kick, guarded by yours.',
+      gloss: 'A square enemy pawns can’t kick, guarded by yours (Nimzowitsch).',
       aliases: ['outposts'],
       board: (c) {
         final h = analyzePosition(c);
@@ -173,7 +173,7 @@ abstract final class KeywordRegistry {
     ),
     KeywordDefinition(
       id: 'rank',
-      gloss: 'A horizontal (1–8). The 7th rank is often decisive.',
+      gloss: 'A horizontal (1–8). Nimzowitsch: the 7th rank is often decisive.',
       aliases: ['ranks'],
       board: (_) => const KeywordBoardEffect(
         mode: KeywordBoardMode.highlight,
@@ -235,7 +235,7 @@ abstract final class KeywordRegistry {
     ),
     KeywordDefinition(
       id: 'weak',
-      gloss: 'A soft spot: weak pawn, hole, or loose piece.',
+      gloss: 'A soft spot: weak pawn, weak square (Steinitz), or loose piece.',
       aliases: ['weakness', 'weaknesses'],
       board: (c) {
         final h = analyzePosition(c);
@@ -265,6 +265,28 @@ abstract final class KeywordRegistry {
     KeywordDefinition(
       id: 'tempo',
       gloss: 'A turn of time — forcing moves can gain tempi.',
+      aliases: ['tempi'],
+    ),
+    KeywordDefinition(
+      id: 'counterplay',
+      gloss: 'Active chances for the side that stands worse.',
+    ),
+    KeywordDefinition(
+      id: 'island',
+      gloss: 'Capablanca: a group of your pawns with none of yours beside it.',
+      aliases: ['islands', 'pawn-island', 'pawn-islands'],
+      board: (c) => _highlightPieces(c, {ch.Chess.PAWN}),
+    ),
+    KeywordDefinition(
+      id: 'zugzwang',
+      gloss: 'Any move worsens the position, yet a move must be made.',
+    ),
+    KeywordDefinition(
+      id: 'opposition',
+      gloss:
+          'Kings facing with one square between: the side not to move '
+          'holds it.',
+      board: (c) => _highlightPieces(c, {ch.Chess.KING}),
     ),
     KeywordDefinition(
       id: 'initiative',
@@ -276,7 +298,8 @@ abstract final class KeywordRegistry {
     ),
     KeywordDefinition(
       id: 'structure',
-      gloss: 'The pawn skeleton that dictates good plans.',
+      gloss:
+          'The pawn skeleton that dictates plans. Philidor: the soul of chess.',
       aliases: ['pawn-structure'],
       board: (c) => _highlightPieces(c, {ch.Chess.PAWN}),
     ),
@@ -288,7 +311,7 @@ abstract final class KeywordRegistry {
     ),
     KeywordDefinition(
       id: 'passed',
-      gloss: 'A pawn with no enemy pawns blocking or flanking its path.',
+      gloss: 'No enemy pawn blocks or flanks its path. Nimzowitsch: push it.',
       aliases: ['passer', 'passers'],
       board: (c) {
         final h = analyzePosition(c);

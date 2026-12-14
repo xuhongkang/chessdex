@@ -139,6 +139,10 @@ SOUNDS: dict[str, tuple] = {
         Note(0.012, 0.055, note_hz("D5"), "sine", 0.22, attack=0.004, release=0.9),
         Note(0, 0.08, note_hz("G3"), "tri", 0.25, attack=0.004, release=0.85),
     ], 0.4, 2200),
+    # A piece picked up: a soft rising pip.
+    "lift": ([
+        Note(0, 0.05, note_hz("C5"), "sine", 0.4, sweep=1.25, attack=0.006, release=0.85),
+    ], 0.22, 1800),
     "soft_engage": ([
         Note(0, 0.09, note_hz("C5"), "sine", 0.4, sweep=1.26, attack=0.015, release=0.8),
     ], 0.14, 1500),
@@ -171,21 +175,66 @@ SOUNDS: dict[str, tuple] = {
         Note(0, 0.03, 900, "noise", 0.35, sweep=0.5),
         Note(0, 0.05, note_hz("G4"), "tri", 0.6, sweep=0.7),
     ], 0.55),
+    # Quiet moves by piece: one wooden "thock", weighted to the piece. Pawns
+    # tick, knights hop then land, bishops glide in, rooks and queens land
+    # solid, the king sets down heaviest.
+    "move_pawn": ([
+        Note(0, 0.025, 1600, "noise", 0.3, sweep=0.5),
+        Note(0, 0.04, note_hz("A4"), "tri", 0.55, sweep=0.75),
+    ], 0.45),
+    "move_knight": ([
+        Note(0, 0.05, note_hz("E5"), "sine", 0.22, sweep=1.5, attack=0.005, release=0.8),
+        Note(0.045, 0.03, 1000, "noise", 0.35, sweep=0.5),
+        Note(0.045, 0.05, note_hz("D4"), "tri", 0.6, sweep=0.7),
+    ], 0.55),
+    "move_bishop": ([
+        Note(0, 0.06, 3000, "noise", 0.12, sweep=0.3, release=0.9),
+        Note(0.03, 0.03, 1100, "noise", 0.3, sweep=0.5),
+        Note(0.03, 0.05, note_hz("F4"), "tri", 0.6, sweep=0.72),
+    ], 0.5),
+    "move_rook": ([
+        Note(0, 0.035, 700, "noise", 0.4, sweep=0.5),
+        Note(0, 0.07, note_hz("C4"), "tri", 0.7, sweep=0.65),
+        Note(0, 0.05, note_hz("C3"), "tri", 0.3),
+    ], 0.6),
+    "move_queen": ([
+        Note(0, 0.035, 800, "noise", 0.35, sweep=0.5),
+        Note(0, 0.07, note_hz("B3"), "tri", 0.7, sweep=0.7),
+        Note(0.01, 0.12, note_hz("B5"), "pulse12", 0.1, release=0.9),
+    ], 0.6),
+    "move_king": ([
+        Note(0, 0.045, 500, "noise", 0.45, sweep=0.4),
+        Note(0, 0.1, note_hz("G3"), "tri", 0.75, sweep=0.6),
+        Note(0, 0.12, note_hz("G2"), "tri", 0.4, sweep=0.8),
+    ], 0.65),
     "capture": ([
         Note(0, 0.09, 1800, "noise", 0.55, sweep=0.2, release=0.7),
         Note(0, 0.08, note_hz("C5"), "pulse", 0.4, sweep=0.35),
         Note(0.02, 0.08, note_hz("C3"), "tri", 0.6, sweep=0.6),
     ], 0.65),
+    # Taking a rook or queen: a deeper crunch with a low boom under it.
+    "capture_heavy": ([
+        Note(0, 0.12, 1400, "noise", 0.6, sweep=0.15, release=0.75),
+        Note(0, 0.1, note_hz("A4"), "pulse", 0.35, sweep=0.3),
+        Note(0.015, 0.18, note_hz("A2"), "tri", 0.7, sweep=0.55, release=0.7),
+    ], 0.7),
+    # Check: the move lands, then a low tritone stabs twice over a rumble.
     "check": ([
-        Note(0, 0.07, note_hz("A5"), "pulse", 0.45),
-        Note(0.09, 0.07, note_hz("A5"), "pulse", 0.45),
-        Note(0, 0.16, note_hz("A3"), "tri", 0.4),
-    ], 0.55),
+        Note(0, 0.035, 600, "noise", 0.45, sweep=0.5),
+        Note(0, 0.06, note_hz("C4"), "tri", 0.5, sweep=0.7),
+        Note(0.03, 0.1, note_hz("F#3"), "pulse", 0.36),
+        Note(0.03, 0.1, note_hz("C4"), "pulse25", 0.28),
+        Note(0.15, 0.17, note_hz("F#3"), "pulse", 0.36, sweep=0.94, release=0.8),
+        Note(0.15, 0.17, note_hz("C4"), "pulse25", 0.28, sweep=0.94, release=0.8),
+        Note(0.03, 0.32, note_hz("C2"), "tri", 0.55, release=0.6),
+    ], 0.6),
+    # Castling: the king sets down, the rook slides past and lands beside it.
     "castle": ([
-        Note(0, 0.03, 900, "noise", 0.3, sweep=0.5),
-        Note(0, 0.05, note_hz("G4"), "tri", 0.6, sweep=0.7),
-        Note(0.07, 0.03, 900, "noise", 0.3, sweep=0.5),
-        Note(0.07, 0.05, note_hz("D5"), "tri", 0.6, sweep=0.7),
+        Note(0, 0.03, 800, "noise", 0.35, sweep=0.5),
+        Note(0, 0.06, note_hz("G3"), "tri", 0.65, sweep=0.65),
+        Note(0.05, 0.08, 2500, "noise", 0.12, sweep=0.3, release=0.9),
+        Note(0.1, 0.03, 1000, "noise", 0.3, sweep=0.5),
+        Note(0.1, 0.05, note_hz("C4"), "tri", 0.6, sweep=0.7),
     ], 0.55),
     "promote": (
         seq(["G4", "C5", "E5", "G5", "C6"], 0.04, "pulse25", hold=1.2)

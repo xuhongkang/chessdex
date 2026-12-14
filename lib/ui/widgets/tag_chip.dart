@@ -9,31 +9,17 @@ import 'package:chessdex/ui/theme/app_type.dart';
 /// a coach trains together never share a color.
 Color objectiveAccent(Objective c) => switch (c) {
   Objective.fundamentals => AppColors.accentGreen,
-  Objective.pieceSafety => PixelPalette.red,
-  Objective.maneuvering => PixelPalette.green,
-  Objective.coordination => PixelPalette.white,
-  Objective.space => PixelPalette.cyan,
-  Objective.pawnStructure => AppColors.accent,
-  Objective.initiative => AppColors.accent,
-  Objective.attacking => AppColors.accentHot,
-  Objective.defending => AppColors.accentBlue,
-  Objective.advantage => AppColors.accentHot,
-  Objective.endgame => PixelPalette.mist,
+  Objective.pressure => AppColors.accentHot,
+  Objective.control => AppColors.accent,
+  Objective.counter => PixelPalette.sky,
 };
 
 /// Pixel icons drawn in `tool/sprites/objectives.txt` (plus two relics).
 String objectiveSprite(Objective c) => switch (c) {
   Objective.fundamentals => 'relic_crown',
-  Objective.pieceSafety => 'obj_warning',
-  Objective.maneuvering => 'obj_route',
-  Objective.coordination => 'obj_chain',
-  Objective.space => 'obj_flag',
-  Objective.pawnStructure => 'obj_pawns',
-  Objective.initiative => 'obj_bolt',
-  Objective.attacking => 'obj_sword',
-  Objective.defending => 'obj_shield',
-  Objective.advantage => 'relic_scales',
-  Objective.endgame => 'obj_finish',
+  Objective.pressure => 'obj_sword',
+  Objective.control => 'obj_route',
+  Objective.counter => 'relic_lens',
 };
 
 /// The one tag format: upper-case label type, a 1px border, a tinted fill,

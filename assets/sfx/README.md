@@ -21,10 +21,13 @@ python3 tool/gen_sfx.py
 | `confirm.wav` | `questConfirm` |
 | `notify.wav` | `notify` |
 | `badge.wav` | `badgeEarn` |
-| `move.wav` | `move` |
+| `move.wav` | `move` (several moves at once, playback jumps) |
+| `move_pawn/knight/bishop/rook/queen/king.wav` | `movePawn` to `moveKing` (quiet move by piece) |
 | `capture.wav` | `capture` |
-| `check.wav` | `check` |
-| `castle.wav` | `castle` |
+| `capture_heavy.wav` | `captureHeavy` (a rook or queen taken) |
+| `check.wav` | `check` (low tritone stab; replaces the move's own sound) |
+| `castle.wav` | `castle` (king sets down, rook slides in) |
+| `lift.wav` | `pieceLift` (piece picked up by drag or tap) |
 | `promote.wav` | `promote` |
 | `game_start.wav` | `gameStart` |
 | `win.wav` / `lose.wav` / `draw.wav` | `gameWin` / `gameLose` / `gameDraw` |

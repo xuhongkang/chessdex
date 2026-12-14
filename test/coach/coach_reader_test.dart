@@ -106,11 +106,14 @@ void main() {
   });
 
   test('the game review picks out the first big slip', () {
+    // 1.e4 e5 2.Nf3 Nc6 3.Bc4 d6 4.Nxe5?? (the knight on f3 takes on e5).
+    const game = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'd7d6', 'f3e5'];
     final review = gameReview(
+      uciMoves: game,
       mine: [
-        (4, const MoveInsight(uci: 'e2e4', byWhite: true)),
+        (0, const MoveInsight(uci: 'e2e4', byWhite: true)),
         (
-          12,
+          6,
           const MoveInsight(
             uci: 'f3e5',
             byWhite: true,
@@ -123,10 +126,58 @@ void main() {
       readsAgreed: 1,
       tasksDone: 3,
     );
-    expect(review.text, contains('move 7'));
-    expect(review.text, contains('hangs the knight on e5'));
+    expect(
+      review.text,
+      contains(
+        'on the turn where you took their pawn on e5 with your knight on f3',
+      ),
+    );
+    expect(review.text, contains('left your knight on e5 undefended'));
+    expect(review.text, isNot(contains('move 4')));
+    expect(review.text, isNot(contains('%')));
     expect(review.text, contains('agreed with 1 of your 2 reads'));
     expect(review.text, contains('3 tasks done'));
+  });
+
+  test('moves are described by piece, not by number', () {
+    const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    expect(describeMove(start, 'e2e4'), 'pushed your e-pawn to e4');
+    expect(describeMove(start, 'g1f3'), 'moved your knight on g1 to f3');
+    const italian =
+        'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+    expect(
+      describeMove(italian, 'c4f7'),
+      'took their pawn on f7 with your light-squared bishop on c4',
+    );
+    expect(describeMove(italian, 'e1g1'), 'castled kingside');
+    expect(describeMove(italian, 'e2e5'), isNull);
+  });
+
+  test('a slip with no plain reason gives no engine numbers', () {
+    final review = gameReview(
+      mine: [
+        (
+          0,
+          const MoveInsight(
+            uci: 'e2e4',
+            byWhite: true,
+            grade: MoveGrade.blunder,
+            note: 'A big swing against you',
+          ),
+        ),
+      ],
+      uciMoves: const ['e2e4'],
+      readsMade: 0,
+      readsAgreed: 0,
+      tasksDone: 0,
+    );
+    expect(
+      review.text,
+      startsWith(
+        'One big slip changed the game on the turn where you pushed '
+        'your e-pawn to e4.',
+      ),
+    );
   });
 
   test('engine info lines parse into scored lines', () {
