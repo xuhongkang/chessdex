@@ -780,6 +780,7 @@ class GameSession extends ChangeNotifier {
   bool get checksSafety =>
       askSafety != null &&
       !safetyOff &&
+      uciMoves.length >= 2 &&
       objectives.trained.contains(Objective.fundamentals);
 
   Future<void> _tryPlayMove(String from, String to, {String? promotion}) async {

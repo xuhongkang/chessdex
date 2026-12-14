@@ -85,7 +85,7 @@ Future<void> _offerUpdate(
     context: context,
     barrierDismissible: false,
     builder: (context) => PxDialogFrame(
-      title: 'Downloading…',
+      title: 'Downloading',
       actions: const [],
       child: ValueListenableBuilder<double>(
         valueListenable: progress,
@@ -134,6 +134,12 @@ Future<void> _offerUpdate(
   if (!context.mounted) return;
   Navigator.of(context).pop(); // download dialog
 
+  final bundle = AppUpdater.replaceableMacBundle();
+  if (bundle != null) {
+    await _installMac(context, updater, update, file, bundle);
+    return;
+  }
+
   final open = await showPxDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -158,4 +164,94 @@ Future<void> _offerUpdate(
   if (open == true) {
     await updater.openAndQuit(file);
   }
+}
+
+Future<void> _installMac(
+  BuildContext context,
+  AppUpdater updater,
+  AppUpdate update,
+  File file,
+  Directory bundle,
+) async {
+  final go = await showPxDialog<bool>(
+    context: context,
+    barrierDismissible: true,
+    builder: (context) => PxDialogFrame(
+      title: 'Ready to install',
+      actions: [
+        PxButton(
+          title: 'Later',
+          dense: true,
+          expand: false,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        PxButton(
+          title: 'Install & restart',
+          primary: true,
+          dense: true,
+          expand: false,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+      child: Text(
+        'ChessDex ${update.remoteVersion} will replace this copy and reopen '
+        'in a few seconds.',
+        style: AppType.bodySecondary(size: AppType.minBody),
+      ),
+    ),
+  );
+  if (go != true || !context.mounted) return;
+
+  showPxDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => const PxDialogFrame(
+      title: 'Installing',
+      actions: [],
+      child: PxLoader(label: 'Installing'),
+    ),
+  );
+  try {
+    await updater.installMacAndRelaunch(file, bundle);
+  } catch (e) {
+    if (!context.mounted) return;
+    Navigator.of(context).pop(); // installing dialog
+    await _installFailed(context, update, '$e');
+  }
+}
+
+Future<void> _installFailed(
+  BuildContext context,
+  AppUpdate update,
+  String why,
+) async {
+  final page = await showPxDialog<bool>(
+    context: context,
+    barrierDismissible: true,
+    builder: (context) => PxDialogFrame(
+      title: 'Could not install',
+      actions: [
+        PxButton(
+          title: 'Close',
+          dense: true,
+          expand: false,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        PxButton(
+          title: 'Release page',
+          primary: true,
+          dense: true,
+          expand: false,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+      child: Text(
+        'The update did not install ($why). This copy still works. '
+        'Download ChessDex ${update.remoteVersion} from the release page '
+        'and drag it into Applications.',
+        style: AppType.bodySecondary(size: AppType.minBody),
+      ),
+    ),
+  );
+  if (page == true) await AppUpdater.openInBrowser(update.releasePage);
 }

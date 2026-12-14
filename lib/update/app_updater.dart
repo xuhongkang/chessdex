@@ -156,6 +156,128 @@ class AppUpdater {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     exit(0);
   }
+
+  /// The running `.app` bundle on macOS, when it can be replaced in place.
+  /// Null when running from a disk image, App Translocation, or a folder we
+  /// cannot write to.
+  static Directory? replaceableMacBundle() {
+    if (kIsWeb || !Platform.isMacOS) return null;
+    final bundle = bundleOf(Platform.resolvedExecutable);
+    if (bundle == null) return null;
+    if (bundle.startsWith('/Volumes/') ||
+        bundle.contains('/AppTranslocation/')) {
+      return null;
+    }
+    final parent = Directory(p.dirname(bundle));
+    final probe = File(p.join(parent.path, '.chessdex-write-test'));
+    try {
+      probe.writeAsStringSync('');
+      probe.deleteSync();
+    } catch (_) {
+      return null;
+    }
+    return Directory(bundle);
+  }
+
+  /// `/x/ChessDex.app/Contents/MacOS/ChessDex` → `/x/ChessDex.app`.
+  @visibleForTesting
+  static String? bundleOf(String executable) {
+    final macos = p.dirname(executable);
+    final contents = p.dirname(macos);
+    final bundle = p.dirname(contents);
+    if (p.basename(macos) != 'MacOS' ||
+        p.basename(contents) != 'Contents' ||
+        !bundle.endsWith('.app')) {
+      return null;
+    }
+    return bundle;
+  }
+
+  /// Copies the app out of [dmg] next to [bundle], then quits. A detached
+  /// helper waits for this process to exit, swaps the bundles (restoring the
+  /// old one on failure) and relaunches. Throws before quitting if anything
+  /// up to the swap fails, so the caller can fall back.
+  Future<Never> installMacAndRelaunch(File dmg, Directory bundle) async {
+    final parent = p.dirname(bundle.path);
+    final staged = p.join(parent, '.ChessDex-update.app');
+    final backup = p.join(parent, '.ChessDex-old.app');
+    final mount = await Directory.systemTemp.createTemp('chessdex-dmg');
+
+    Future<void> run(String cmd, List<String> args) async {
+      final r = await Process.run(cmd, args);
+      if (r.exitCode != 0) {
+        throw StateError('$cmd failed: ${'${r.stderr}'.trim()}');
+      }
+    }
+
+    await run('/usr/bin/hdiutil', [
+      'attach',
+      '-nobrowse',
+      '-readonly',
+      '-noautoopen',
+      '-mountpoint',
+      mount.path,
+      dmg.path,
+    ]);
+    try {
+      final app = mount
+          .listSync()
+          .whereType<Directory>()
+          .where((d) => d.path.endsWith('.app'))
+          .firstOrNull;
+      if (app == null) throw StateError('No app inside the disk image');
+      final stagedDir = Directory(staged);
+      if (stagedDir.existsSync()) stagedDir.deleteSync(recursive: true);
+      await run('/usr/bin/ditto', [app.path, staged]);
+    } finally {
+      await Process.run('/usr/bin/hdiutil', ['detach', mount.path, '-force']);
+      try {
+        mount.deleteSync();
+      } catch (_) {}
+    }
+    await Process.run('/usr/bin/xattr', [
+      '-dr',
+      'com.apple.quarantine',
+      staged,
+    ]);
+
+    final script = File(p.join(Directory.systemTemp.path, 'chessdex-swap.sh'));
+    script.writeAsStringSync(macSwapScript);
+    await Process.start('/bin/sh', [
+      script.path,
+      '$pid',
+      bundle.path,
+      staged,
+      backup,
+      dmg.path,
+    ], mode: ProcessStartMode.detached);
+    exit(0);
+  }
+
+  @visibleForTesting
+  static const macSwapScript = r'''
+PID="$1"; APP="$2"; NEW="$3"; OLD="$4"; DMG="$5"
+i=0
+while kill -0 "$PID" 2>/dev/null && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+rm -rf "$OLD"
+if mv "$APP" "$OLD" && mv "$NEW" "$APP"; then
+  rm -rf "$OLD" "$DMG"
+else
+  [ -d "$APP" ] || mv "$OLD" "$APP"
+  rm -rf "$NEW"
+fi
+open "$APP"
+''';
+
+  /// Opens [url] in the default browser (desktop only).
+  static Future<void> openInBrowser(Uri url) async {
+    final opener = Platform.isMacOS
+        ? 'open'
+        : Platform.isWindows
+        ? 'explorer'
+        : 'xdg-open';
+    await Process.run(opener, [url.toString()]);
+  }
 }
 
 class AppUpdate {

@@ -4,7 +4,8 @@ name: Release
 # publishes a GitHub release tagged v<version> with the builds attached.
 # Version is chosen automatically from the latest release (patch bump by
 # default; tick "big release" for a minor bump). The first release uses
-# the version in pubspec.yaml.
+# the version in pubspec.yaml. After publishing, the new version is
+# committed back to pubspec.yaml so local builds match the latest release.
 on:
   workflow_dispatch:
     inputs:
@@ -272,6 +273,22 @@ jobs:
             --title "ChessDex $VERSION" \
             --notes-file notes.md \
             --generate-notes
+
+      - name: Write version back to pubspec.yaml
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$GITHUB_REF_NAME"
+          git checkout -B "$GITHUB_REF_NAME" "origin/$GITHUB_REF_NAME"
+          sed -i -E "s/^version: .*/version: $VERSION+$BUILD_NUMBER/" pubspec.yaml
+          if git diff --quiet; then
+            echo "pubspec.yaml already at $VERSION"; exit 0
+          fi
+          git commit -am "Set version to $VERSION [skip ci]"
+          git push origin "$GITHUB_REF_NAME" \
+            || echo "::warning::Could not push the version bump; set pubspec.yaml to $VERSION by hand"
 
   site:
     name: Update site

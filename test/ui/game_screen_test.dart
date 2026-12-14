@@ -102,6 +102,25 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Fundamentals skips "Is it safe?" on the first move', (
+    tester,
+  ) async {
+    final h = await pumpGame(tester, const Size(390, 844), safety: true);
+    h.session.objectives.trained = const [Objective.fundamentals];
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await type(tester, const [
+      LogicalKeyboardKey.keyE,
+      LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.enter,
+    ]);
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('safety-check')), findsNothing);
+    expect(h.adapter.played, ['e2e4']);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Fundamentals asks "Is it safe?" before a move goes out', (
     tester,
   ) async {
