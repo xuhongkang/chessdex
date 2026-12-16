@@ -123,8 +123,12 @@ void main() {
     await pumpDb(tester, const Size(1440, 900), section: DbSection.keywords);
     await tester.tap(find.byKey(const ValueKey('kw-passed')));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('PEOPLE'), findsNWidgets(2));
-    final tarrasch = find.byKey(const ValueKey('kw-person-Tarrasch'));
+    // The dex frame leaves one of these below the fold; both are still built.
+    expect(find.text('PEOPLE', skipOffstage: false), findsNWidgets(2));
+    final tarrasch = find.byKey(
+      const ValueKey('kw-person-Tarrasch'),
+      skipOffstage: false,
+    );
     expect(tarrasch, findsNWidgets(2), reason: 'on the card and in the list');
 
     await tester.ensureVisible(tarrasch.first);
