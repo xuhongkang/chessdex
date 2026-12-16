@@ -4,8 +4,31 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:chessdex/i18n/i18n.dart';
+
+/// The system-prompt line telling the model to answer in [language] (the
+/// player's, by default). Null for English, where prompts need nothing more.
+/// Moves stay in English SAN: the app shows them in local letters.
+String? replyLanguageNote([AppLanguage? language]) {
+  final name = switch (language ?? I18n.instance.language) {
+    AppLanguage.en => null,
+    AppLanguage.zhHans => 'Simplified Chinese',
+    AppLanguage.zhHant => 'Traditional Chinese',
+    AppLanguage.fr => 'French',
+    AppLanguage.ru => 'Russian',
+    AppLanguage.es => 'Spanish',
+  };
+  if (name == null) return null;
+  return 'Reply in $name, in plain everyday $name, whatever language the '
+      'rest of this prompt is in. Keep square names as they are (like e4). '
+      'Write chess moves in standard algebraic notation with English piece '
+      'letters.';
+}
+
 /// Minimal Agnes AI chat client (OpenAI-compatible Chat Completions).
 /// Every failure returns null so callers fall back to built-in lines.
+/// The system prompt gets [replyLanguageNote] appended for a player who
+/// isn't reading English.
 class AgnesClient {
   AgnesClient({
     this.baseUrl = 'https://apihub.agnes-ai.com/v1',
@@ -24,6 +47,7 @@ class AgnesClient {
     int maxTokens = 90,
     double temperature = 0.8,
   }) async {
+    final language = replyLanguageNote();
     final client = HttpClient()..connectionTimeout = timeout;
     try {
       final req = await client
@@ -35,10 +59,14 @@ class AgnesClient {
       req.write(
         jsonEncode({
           'model': model,
-          'max_tokens': maxTokens,
+          // Chinese and Cyrillic text costs more tokens per word.
+          'max_tokens': language == null ? maxTokens : maxTokens * 2,
           'temperature': temperature,
           'messages': [
-            {'role': 'system', 'content': system},
+            {
+              'role': 'system',
+              'content': language == null ? system : '$system\n$language',
+            },
             {'role': 'user', 'content': user},
           ],
         }),

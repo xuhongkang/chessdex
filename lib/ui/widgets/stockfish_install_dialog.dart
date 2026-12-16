@@ -8,6 +8,7 @@ import 'package:chessdex/ui/arcade/px_controls.dart';
 import 'package:chessdex/ui/arcade/px_dialog.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Asks the user to install Stockfish the first time they open Practice.
 ///
@@ -23,17 +24,17 @@ Future<bool> ensureStockfishInstalled(BuildContext context) async {
     barrierDismissible: false,
     builder: (context) {
       return PxDialogFrame(
-        title: 'Install Stockfish?',
+        title: tr('Install Stockfish?'),
         accent: AppColors.accentBlue,
         actions: [
           PxButton(
-            title: 'Not now',
+            title: tr('Not now'),
             dense: true,
             expand: false,
             onPressed: () => Navigator.of(context).pop(false),
           ),
           PxButton(
-            title: 'Install',
+            title: tr('Install'),
             dense: true,
             expand: false,
             primary: true,
@@ -43,10 +44,13 @@ Future<bool> ensureStockfishInstalled(BuildContext context) async {
           ),
         ],
         child: Text(
-          'Practice needs the Stockfish chess engine. '
-          'ChessDex can download the official build once '
-          '(${StockfishInstaller.approximateSizeLabel}) and keep it on this device — '
-          'like a one-time update. You can play online platforms without it.',
+          tr(
+            'Practice needs the Stockfish chess engine. '
+            'ChessDex can download the official build once '
+            '({size}) and keep it on this device — '
+            'like a one-time update. You can play online platforms without it.',
+            {'size': StockfishInstaller.approximateSizeLabel},
+          ),
           style: pxDialogBody(),
         ),
       );
@@ -79,7 +83,7 @@ Future<bool> showStockfishInstallProgress(BuildContext context) async {
   if (!context.mounted) return success;
   if (!success) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? 'Stockfish install cancelled')),
+      SnackBar(content: Text(error ?? tr('Stockfish install cancelled'))),
     );
   }
   return success;
@@ -94,10 +98,10 @@ class _InstallProgressDialog extends StatefulWidget {
 }
 
 class _InstallProgressDialogState extends State<_InstallProgressDialog> {
-  StockfishInstallProgress _progress = const StockfishInstallProgress(
+  StockfishInstallProgress _progress = StockfishInstallProgress(
     receivedBytes: 0,
     totalBytes: null,
-    phase: 'Starting',
+    phase: tr('Starting'),
   );
   late final DateTime _started;
 
@@ -127,7 +131,7 @@ class _InstallProgressDialogState extends State<_InstallProgressDialog> {
   @override
   Widget build(BuildContext context) {
     return PxDialogFrame(
-      title: 'Installing',
+      title: tr('Installing'),
       accent: AppColors.accentBlue,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -142,7 +146,7 @@ class _InstallProgressDialogState extends State<_InstallProgressDialog> {
           const SizedBox(height: 16),
           PxProgressBar(value: _progress.fraction),
           const SizedBox(height: 12),
-          const PxLoader(label: 'Please wait', accent: AppColors.accentBlue),
+          PxLoader(label: tr('Please wait'), accent: AppColors.accentBlue),
         ],
       ),
     );

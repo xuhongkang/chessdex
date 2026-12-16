@@ -12,6 +12,7 @@ import 'package:chessdex/ui/feedback/feedback_intent.dart';
 import 'package:chessdex/ui/feedback/feedback_system.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/ui/widgets/tag_chip.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// The backseat coach: portrait, their latest line, and the objectives they
 /// train.
@@ -143,7 +144,7 @@ class _CoachPanelState extends State<CoachPanel> {
                           children: [
                             Expanded(
                               child: Text(
-                                who.title.toUpperCase(),
+                                who.shownName.toUpperCase(),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppType.label(color: who.accent),
@@ -218,9 +219,12 @@ class _HintButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: left > 0
-        ? 'Ask what your coach sees in the position ($left left).\n'
-              'They talk about the board, never about moves.'
-        : 'Your coach has shared all their thoughts this game',
+        ? tr(
+            'Ask what your coach sees in the position ({count} left).\n'
+            'They talk about the board, never about moves.',
+            {'count': left},
+          )
+        : tr('Your coach has shared all their thoughts this game'),
     child: PxPressable(
       key: const ValueKey('coach-hint'),
       onPressed: onPressed,
@@ -257,7 +261,7 @@ class _HideButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: 'Hide the coach for this game',
+    message: tr('Hide the coach for this game'),
     child: PxPressable(
       onPressed: onPressed,
       builder: (context, s) => Padding(

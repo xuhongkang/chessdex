@@ -444,7 +444,7 @@ class ArrowPainter extends CustomPainter {
     if (length < 1) return Path();
     final dir = delta / length;
     final ortho = Offset(-dir.dy, dir.dx);
-    final tip = to - dir * (sq * 0.12);
+    final tip = to;
     final shaftHalf = sq * 0.1;
     final headLen = math.min(sq * 0.4, (tip - from).distance * 0.5);
     final headHalf = sq * 0.3;

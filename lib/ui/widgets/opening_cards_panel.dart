@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/game/game_phase.dart';
 import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/i18n/notation.dart';
+import 'package:chessdex/i18n/opening_names.dart';
 import 'package:chessdex/objectives/models.dart';
 import 'package:chessdex/openings/book_stars.dart';
 import 'package:chessdex/openings/opening_repository.dart';
@@ -19,6 +21,7 @@ import 'package:chessdex/objectives/objectives_controller.dart';
 import 'package:chessdex/ui/widgets/objective_cards.dart';
 import 'package:chessdex/ui/widgets/tag_chip.dart';
 import 'package:chessdex/ui/widgets/interactive_keywords.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 Color phaseAccent(GamePhase phase) => switch (phase) {
   GamePhase.opening => AppColors.accentGreen,
@@ -44,7 +47,7 @@ class BookPanel extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.all(8),
             child: Text(
-              'Out of book. Your objectives keep tracking the position.',
+              tr('Out of book. Your objectives keep tracking the position.'),
               style: AppType.bodySecondary(size: AppType.minBody),
             ),
           );
@@ -162,7 +165,7 @@ class _MoveCard extends StatelessWidget {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    card.moveSan,
+                                    Notation.san(card.moveSan),
                                     style: AppType.display(
                                       size: 16,
                                       color: card.isMistake
@@ -177,18 +180,19 @@ class _MoveCard extends StatelessWidget {
                                       color: AppColors.accentBlue,
                                     ),
                                   if (card.isPunish)
-                                    const TagChip(
-                                      'CAUGHT YA',
+                                    TagChip(
+                                      tr('CAUGHT YA'),
                                       color: AppColors.accent,
                                     )
                                   else if (card.isTrap)
                                     TagChip(
-                                      avoid ? 'TRAP' : 'WARN',
+                                      avoid ? tr('TRAP') : tr('WARN'),
                                       color: tone,
                                     ),
                                   if (plan case final p?)
                                     TagChip(p.label, color: planColor(p)),
-                                  if (dim) Text('WAIT', style: AppType.label()),
+                                  if (dim)
+                                    Text(tr('WAIT'), style: AppType.label()),
                                 ],
                               ),
                               const SizedBox(height: 2),
@@ -214,23 +218,25 @@ class _MoveCard extends StatelessWidget {
               curve: AppMotion.snappy,
               duration: AppMotion.normal,
             );
-    final why = card.trap?.rationale ?? '';
+    final why = card.trap?.shownRationale ?? '';
     if (why.isEmpty) return body;
     return Tooltip(message: why, child: body);
   }
 
   static String _subtitle(OpeningCard card, bool avoid) {
-    final trapName = card.trap?.name ?? '';
+    final trapName = card.trap?.shownName ?? '';
     if (card.isPunish) {
-      return trapName.isEmpty ? 'Punishes the trap' : 'Springs $trapName';
+      return trapName.isEmpty
+          ? tr('Punishes the trap')
+          : tr('Springs {trap}', {'trap': trapName});
     }
     if (card.isMistake) {
       return trapName.isEmpty
-          ? 'Falls into a trap — study, don’t play it'
-          : 'Falls into $trapName';
+          ? tr('Falls into a trap — study, don’t play it')
+          : tr('Falls into {trap}', {'trap': trapName});
     }
-    if (avoid) return 'Trap — study, don’t blunder into it';
-    return card.name;
+    if (avoid) return tr('Trap — study, don’t blunder into it');
+    return OpeningNames.display(card.name);
   }
 }
 
@@ -252,7 +258,7 @@ class _StarToggleState extends State<_StarToggle> {
   Widget build(BuildContext context) {
     final on = widget.starred;
     return Tooltip(
-      message: on ? 'Unstar' : 'Star: always list this move first',
+      message: on ? tr('Unstar') : tr('Star: always list this move first'),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
@@ -350,7 +356,10 @@ class _GoalsPanelState extends State<GoalsPanel> {
                 when phase == GamePhase.opening) ...[
               _PlanCard(
                 plan: info.forSide(white),
-                title: objs.lastBookLine?.name,
+                title: switch (objs.lastBookLine?.name) {
+                  final name? => OpeningNames.display(name),
+                  null => null,
+                },
                 text: info.explain(white),
               ),
               const SizedBox(height: 8),
@@ -381,7 +390,9 @@ class _GoalsPanelState extends State<GoalsPanel> {
           if (objs.planPreview case final preview?) ...[
             _PlanCard(
               plan: preview.info.forSide(white),
-              title: 'IF YOU PLAY ${preview.san}',
+              title: tr('IF YOU PLAY {san}', {
+                'san': Notation.san(preview.san),
+              }),
               text: preview.info.explain(white),
               preview: true,
             ),
@@ -399,7 +410,7 @@ class _GoalsPanelState extends State<GoalsPanel> {
                   Flexible(
                     flex: 2,
                     child: Text(
-                      'OBJECTIVES',
+                      tr('OBJECTIVES'),
                       maxLines: 1,
                       softWrap: false,
                       overflow: TextOverflow.fade,
@@ -411,9 +422,9 @@ class _GoalsPanelState extends State<GoalsPanel> {
                     child: objs.tasksDone == 0
                         ? const SizedBox.shrink()
                         : Tooltip(
-                            message: 'Tasks completed this game',
+                            message: tr('Tasks completed this game'),
                             child: Text(
-                              '${objs.tasksDone} DONE',
+                              tr('{count} DONE', {'count': objs.tasksDone}),
                               key: const ValueKey('objectives-progress'),
                               textAlign: TextAlign.right,
                               maxLines: 1,
@@ -435,13 +446,17 @@ class _GoalsPanelState extends State<GoalsPanel> {
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    TagChip(phase.label, color: accent),
+                    TagChip(phase.display, color: accent),
                     if (acting) ...[
                       TagChip(
                             switch (pending) {
-                              0 => 'BOARD\'S ANSWER',
-                              1 => 'ACTION PENDING',
-                              _ => '$pending ACTIONS PENDING',
+                              0 => tr('BOARD\'S ANSWER'),
+                              1 => tr('ACTION PENDING'),
+                              _ => trn(
+                                pending,
+                                '{n} ACTION PENDING',
+                                '{n} ACTIONS PENDING',
+                              ),
                             },
                             key: const ValueKey('actions-mode'),
                             color: AppColors.accent,
@@ -481,9 +496,13 @@ class _GoalsPanelState extends State<GoalsPanel> {
                   ...preview,
                   Text(
                     pending > 0
-                        ? 'Your objectives come back once these are answered.'
-                        : 'Your objectives come back after "Got it" or your '
-                              'next move.',
+                        ? tr(
+                            'Your objectives come back once these are answered.',
+                          )
+                        : tr(
+                            'Your objectives come back after "Got it" or your '
+                            'next move.',
+                          ),
                     style: AppType.bodySecondary(size: AppType.minCaption),
                   ),
                 ],
@@ -503,13 +522,13 @@ class _GoalsPanelState extends State<GoalsPanel> {
                         TextSpan(
                           children: [
                             TextSpan(
-                              text: 'TRAP AHEAD  ',
+                              text: '${tr('TRAP AHEAD')}  ',
                               style: AppType.label(color: AppColors.accentHot),
                             ),
                             TextSpan(
                               text: trap.rationale.isEmpty
-                                  ? 'A known trap is one book move away.'
-                                  : trap.rationale,
+                                  ? tr('A known trap is one book move away.')
+                                  : trap.shownRationale,
                               style: AppType.bodySecondary(
                                 size: AppType.minBody,
                               ),
@@ -658,9 +677,11 @@ class _PopUpsToggle extends StatelessWidget {
     return PxPressable(
       key: const ValueKey('popups-toggle'),
       tooltip: on
-          ? 'Task pop-ups: quick checks appear here as you play. Tap to '
-                'turn them off.'
-          : 'Task pop-ups are off. Tap to turn them back on.',
+          ? tr(
+              'Task pop-ups: quick checks appear here as you play. Tap to '
+              'turn them off.',
+            )
+          : tr('Task pop-ups are off. Tap to turn them back on.'),
       onPressed: () {
         FeedbackSystem.instance.emit(
           on ? FeedbackIntent.questClose : FeedbackIntent.questConfirm,
@@ -683,7 +704,7 @@ class _PopUpsToggle extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              on ? 'ON' : 'OFF',
+              on ? tr('ON') : tr('OFF'),
               style: AppType.label(
                 color: on ? AppColors.textPrimary : AppColors.textSecondary,
               ),

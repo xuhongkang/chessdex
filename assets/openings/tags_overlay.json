@@ -162,7 +162,7 @@
     "tags": ["trappy", "positional"],
     "trap": {
       "for": "white",
-      "rationale": "Elephant Trap — White must not grab the 'free' queen after ...Qa5+ ideas.",
+      "rationale": "Elephant Trap family — the f6 knight only looks pinned. Count Bb4+ before grabbing material.",
       "severity": "avoid"
     }
   },
@@ -187,7 +187,7 @@
     "tags": ["trappy", "aggressive"],
     "trap": {
       "for": "black",
-      "rationale": "Legal's Mate family — loose bishop on h5 can drop the queen.",
+      "rationale": "Legal's Mate family — Nxe5 offers the queen. Taking it with the h5 bishop runs into mate.",
       "severity": "avoid"
     }
   },
@@ -195,7 +195,7 @@
     "tags": ["open_game", "trappy"],
     "trap": {
       "for": "white",
-      "rationale": "Fishing Pole motifs appear after ...Ng4 ideas — watch h-file attacks.",
+      "rationale": "Fishing Pole motifs — Black's Ng4 and h5 can open the h-file. Think twice before hxg4.",
       "severity": "warn"
     }
   }

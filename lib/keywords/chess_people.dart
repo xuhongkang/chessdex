@@ -1,3 +1,7 @@
+// i18n: content
+
+import 'package:chessdex/i18n/i18n.dart';
+
 /// A player, author or teacher whose idea ChessDex teaches. Every text that
 /// uses one of their ideas names them; the Database links each person to
 /// the keywords their ideas live under, and each keyword back to them.
@@ -197,27 +201,36 @@ enum ChessPerson {
   );
 
   const ChessPerson({
-    required this.name,
-    required this.full,
-    required this.known,
-    required this.about,
-    required this.ideas,
+    required this._name,
+    required this._full,
+    required this._known,
+    required this._about,
+    required this._ideas,
     required this.keywords,
   });
 
+  final String _name;
+  final String _full;
+  final String _known;
+  final String _about;
+  final String _ideas;
+
   /// The name texts credit them by.
-  final String name;
-  final String full;
+  String get name => tr(_name);
+
+  /// [name] in English, for keys and lookups.
+  String get nameEn => _name;
+  String get full => tr(_full);
 
   /// What they are known as, in a line.
-  final String known;
+  String get known => tr(_known);
 
   /// Who they were, in a sentence or two.
-  final String about;
+  String get about => tr(_about);
 
   /// The ideas of theirs ChessDex uses: what they introduced or taught,
   /// and where.
-  final String ideas;
+  String get ideas => tr(_ideas);
 
   /// Keyword ids their ideas live under.
   final List<String> keywords;

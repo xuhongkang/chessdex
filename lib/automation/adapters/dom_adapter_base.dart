@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
 import 'package:chessdex/automation/bridge/webview_bridge.dart';
 import 'package:chessdex/automation/selectors/selector_pack.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Shared DOM-automation adapter backed by [WebViewBridge] + selector packs.
 abstract class DomAdapterBase implements ChessPlatformAdapter {
@@ -84,7 +85,8 @@ abstract class DomAdapterBase implements ChessPlatformAdapter {
         emit(
           AdapterErrorEvent(
             code: msg['code']?.toString() ?? 'unknown',
-            message: msg['message']?.toString() ?? 'Unknown automation error',
+            message:
+                msg['message']?.toString() ?? tr('Unknown automation error'),
           ),
         );
     }
@@ -109,7 +111,7 @@ abstract class DomAdapterBase implements ChessPlatformAdapter {
         emit(
           AdapterErrorEvent(
             code: 'login_fields_missing',
-            message: result.message ?? 'Sign-in did not finish',
+            message: result.message ?? tr('Sign-in did not finish'),
           ),
         );
       }
@@ -165,32 +167,45 @@ abstract class DomAdapterBase implements ChessPlatformAdapter {
       if (bridge.siteVisible.value) continue;
       if (lastStatus == 'challenge' && waited > const Duration(seconds: 6)) {
         bridge.showSite(
-          '$site is running a security check. Finish it here and sign-in '
-          'continues on its own.',
+          tr(
+            '{site} is running a security check. Finish it here and sign-in '
+            'continues on its own.',
+            {'site': site},
+          ),
         );
       } else if (lastStatus == 'missing' &&
           waited > const Duration(seconds: 15)) {
         bridge.showSite(
-          "Couldn't find $site's sign-in form. Sign in here and ChessDex picks "
-          'up the session.',
+          tr(
+            "Couldn't find {site}'s sign-in form. Sign in here and ChessDex "
+            'picks up the session.',
+            {'site': site},
+          ),
         );
       } else if (filledAt != null &&
           DateTime.now().difference(filledAt) > const Duration(seconds: 10)) {
         final error = await bridge.call('loginError');
         bridge.showSite(
           error is String && error.isNotEmpty
-              ? '$site says: $error'
-              : '$site needs one more step (a code or a check). Finish it '
-                    'here.',
+              ? tr('{site} says: {error}', {'site': site, 'error': error})
+              : tr(
+                  '{site} needs one more step (a code or a check). Finish it '
+                  'here.',
+                  {'site': site},
+                ),
         );
       }
     }
     return AuthResult(
       success: false,
       message: switch (lastStatus) {
-        'challenge' => '$site security check was not completed.',
-        'missing' => "$site's sign-in form never appeared.",
-        _ => '$site did not confirm the sign-in.',
+        'challenge' => tr('{site} security check was not completed.', {
+          'site': site,
+        }),
+        'missing' => tr("{site}'s sign-in form never appeared.", {
+          'site': site,
+        }),
+        _ => tr('{site} did not confirm the sign-in.', {'site': site}),
       },
     );
   }
@@ -278,7 +293,7 @@ abstract class DomAdapterBase implements ChessPlatformAdapter {
         emit(
           AdapterErrorEvent(
             code: 'time_control_missing',
-            message: 'Time control button not found: ${tc.id}',
+            message: tr('Time control button not found: {id}', {'id': tc.id}),
           ),
         );
         return;

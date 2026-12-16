@@ -12,6 +12,7 @@ import 'package:chessdex/ui/feedback/feedback_system.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_motion.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Point advantage as a row of pips — kept separate from objectives.
 class MaterialStrip extends StatelessWidget {
@@ -42,7 +43,7 @@ class MaterialStrip extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      'MATERIAL',
+                      tr('MATERIAL'),
                       maxLines: 1,
                       softWrap: false,
                       overflow: TextOverflow.fade,
@@ -83,11 +84,17 @@ class MaterialStrip extends StatelessWidget {
                   if (AppSettings.instance.positionGrade)
                     _GradeBadge(
                       tracker: session.accuracy.tracker,
-                      points: 'W${snap.whitePoints} B${snap.blackPoints}',
+                      points: tr('W{white} B{black}', {
+                        'white': snap.whitePoints,
+                        'black': snap.blackPoints,
+                      }),
                     )
                   else
                     Text(
-                      'W${snap.whitePoints} B${snap.blackPoints}',
+                      tr('W{white} B{black}', {
+                        'white': snap.whitePoints,
+                        'black': snap.blackPoints,
+                      }),
                       style: AppType.label(),
                     ),
                 ],
@@ -160,9 +167,12 @@ class _GradeBadgeState extends State<_GradeBadge> {
     final grade = PositionGrade.fromAccuracy(t?.score ?? AccuracyTracker.start);
     final color = gradeLetterColor(grade);
     final about = t == null
-        ? 'Accuracy starts at B and moves once you leave the book'
-        : 'Accuracy ${t.score.round()}: '
-              'recent ${t.form.round()}, game ${t.game.round()}';
+        ? tr('Accuracy starts at B and moves once you leave the book')
+        : tr('Accuracy {score}: recent {recent}, game {game}', {
+            'score': t.score.round(),
+            'recent': t.form.round(),
+            'game': t.game.round(),
+          });
 
     Widget letter = Container(
       constraints: const BoxConstraints(minWidth: 30),
@@ -215,7 +225,7 @@ class _GradeBadgeState extends State<_GradeBadge> {
     }
 
     return Tooltip(
-      message: '$about\nMaterial ${widget.points}',
+      message: '$about\n${tr('Material {points}', {'points': widget.points})}',
       child: Stack(
         key: const ValueKey('position-grade'),
         clipBehavior: Clip.none,

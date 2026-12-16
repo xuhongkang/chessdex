@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/automation/bridge/webview_bridge.dart';
 import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
 import 'package:chessdex/ui/arcade/px_tokens.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
@@ -99,7 +100,7 @@ class _SiteFrame extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         PxButton(
-                          title: 'Hide site',
+                          title: tr('Hide site'),
                           dense: true,
                           expand: false,
                           onPressed: bridge.hideSite,

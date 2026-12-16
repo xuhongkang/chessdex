@@ -5,8 +5,10 @@
 // branch, and each branch arms a few live tasks that complete, re-arm and
 // hand over to each other as the game moves. IDs here are persisted (store,
 // coach sets): rename with care.
+// i18n: content
 
 import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// What the player trains. Coaches carry one, two or three.
 enum Objective {
@@ -32,7 +34,9 @@ enum Objective {
     _ => null,
   };
 
-  String get label => switch (this) {
+  String get label => tr(_label);
+
+  String get _label => switch (this) {
     Objective.fundamentals => 'Fundamentals',
     Objective.pressure => 'Pressure',
     Objective.control => 'Control',
@@ -43,7 +47,9 @@ enum Objective {
   String get chip => label.toUpperCase();
 
   /// The question the objective keeps asking.
-  String get question => switch (this) {
+  String get question => tr(_question);
+
+  String get _question => switch (this) {
     Objective.fundamentals => 'Is it safe?',
     Objective.pressure => 'Where are their weaknesses?',
     Objective.control => 'Which piece is worst?',
@@ -52,15 +58,20 @@ enum Objective {
 
   /// Who taught [question]: Heisman's safety check, and Aagaard's three
   /// questions (weaknesses, the worst piece, the opponent's idea).
-  String get questionBy => switch (this) {
+  String get questionBy => tr(_questionBy);
+
+  String get _questionBy => switch (this) {
     Objective.fundamentals => 'Heisman',
     _ => 'Aagaard',
   };
 
   /// [question] with its author, as shown in the lobby and Database.
-  String get credited => '$question ($questionBy)';
+  String get credited =>
+      tr('{question} ({name})', {'question': question, 'name': questionBy});
 
-  String get blurb => switch (this) {
+  String get blurb => tr(_blurb);
+
+  String get _blurb => switch (this) {
     Objective.fundamentals =>
       'Safe moves, quick development, a sheltered king, the basic mates.',
     Objective.pressure =>
@@ -73,7 +84,9 @@ enum Objective {
   };
 
   /// The idea behind it, for the Database.
-  String get theory => switch (this) {
+  String get theory => tr(_theory);
+
+  String get _theory => switch (this) {
     Objective.fundamentals =>
       'The rules every plan stands on, kept simple and strict. Before every '
           'move check what it allows: their checks, captures and threats '
@@ -202,7 +215,9 @@ enum Lens {
   static Lens? byName(String? name) =>
       values.where((c) => c.name == name).firstOrNull;
 
-  String get label => switch (this) {
+  String get label => tr(_label);
+
+  String get _label => switch (this) {
     Lens.fundamentals => 'Fundamentals',
     Lens.pieceSafety => 'Piece safety',
     Lens.maneuvering => 'Maneuvering',
@@ -218,7 +233,9 @@ enum Lens {
   };
 
   /// One-word chip text (always fits on one line).
-  String get chip => switch (this) {
+  String get chip => tr(_chip);
+
+  String get _chip => switch (this) {
     Lens.fundamentals => 'FUNDAMENTALS',
     Lens.pieceSafety => 'PIECE SAFETY',
     Lens.maneuvering => 'MANEUVERING',
@@ -233,7 +250,9 @@ enum Lens {
     Lens.counterplay => 'COUNTERPLAY',
   };
 
-  String get blurb => switch (this) {
+  String get blurb => tr(_blurb);
+
+  String get _blurb => switch (this) {
     Lens.fundamentals =>
       'Develop, castle, keep the king sheltered. One move per piece.',
     Lens.pieceSafety =>
@@ -260,7 +279,9 @@ enum Lens {
   };
 
   /// The idea behind it, for the Database.
-  String get theory => switch (this) {
+  String get theory => tr(_theory);
+
+  String get _theory => switch (this) {
     Lens.fundamentals =>
       'The opening checklist every coach starts with: bring the knights and '
           'bishops out, put a pawn in the center, and castle before the '
@@ -405,48 +426,54 @@ enum Lens {
 
 /// One answer of a quick check.
 class CheckOption {
-  const CheckOption(this.id, this.label);
+  const CheckOption(this.id, this._label);
   final String id;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// The recurring one-click read that steers an objective's branch.
 class QuickCheckDef {
   const QuickCheckDef({
-    required this.question,
+    required this._question,
     required this.options,
     required this.everyPlies,
-    required this.asks,
-    required this.boardReads,
+    required this._asks,
+    required this._boardReads,
   });
 
-  final String question;
+  final String _question;
+  String get question => tr(_question);
   final List<CheckOption> options;
 
   /// Plies between asks (0: once, unless the board makes it moot).
   final int everyPlies;
 
   /// When it comes up (Database).
-  final String asks;
+  final String _asks;
+  String get asks => tr(_asks);
 
   /// What the board compares the answer with (Database).
-  final String boardReads;
+  final String _boardReads;
+  String get boardReads => tr(_boardReads);
 }
 
 /// One way an objective can go, and the tasks it arms.
 class BranchDef {
   const BranchDef({
     required this.id,
-    required this.title,
-    required this.theory,
+    required this._title,
+    required this._theory,
     required this.tasks,
     this.opening = const [],
     this.endgame = const [],
   });
 
   final String id;
-  final String title;
-  final String theory;
+  final String _title;
+  String get title => tr(_title);
+  final String _theory;
+  String get theory => tr(_theory);
   final List<TaskId> tasks;
 
   /// Tasks while the game is still in the opening (empty: same as [tasks]).
@@ -460,7 +487,7 @@ class LensDef {
   const LensDef({
     required this.lens,
     required this.check,
-    required this.wakes,
+    required this._wakes,
     required this.branches,
   });
 
@@ -468,7 +495,8 @@ class LensDef {
   final QuickCheckDef check;
 
   /// When the objective is live (Database).
-  final String wakes;
+  final String _wakes;
+  String get wakes => tr(_wakes);
   final List<BranchDef> branches;
 
   BranchDef branch(String id) =>
@@ -606,7 +634,9 @@ enum TaskId {
     _ => TaskKind.goal,
   };
 
-  String get title => switch (this) {
+  String get title => tr(_title);
+
+  String get _title => switch (this) {
     TaskId.trapAhead => 'Steer clear of the trap',
     TaskId.developMinors => 'Develop your minor pieces',
     TaskId.castle => 'Castle where you planned',
@@ -708,7 +738,9 @@ enum TaskId {
   };
 
   /// Why it matters.
-  String get why => switch (this) {
+  String get why => tr(_why);
+
+  String get _why => switch (this) {
     TaskId.trapAhead => 'A known trap is one book move away for your side.',
     TaskId.developMinors => 'Undeveloped pieces cannot attack or defend.',
     TaskId.castle => 'Castle before the center opens.',
@@ -930,7 +962,9 @@ enum TaskId {
   };
 
   /// When it arms (Database).
-  String get arms => switch (this) {
+  String get arms => tr(_arms);
+
+  String get _arms => switch (this) {
     TaskId.trapAhead => 'A book move nearby walks into a known trap.',
     TaskId.developMinors => 'Opening, fewer than four minor pieces out.',
     TaskId.castle => 'You can still castle; follows your king read.',
@@ -1057,7 +1091,7 @@ enum TaskId {
     TaskId.mateBox => 'Their king stands alone and you have mating material.',
     TaskId.mateEdge => 'Their king stands alone and you have mating material.',
     TaskId.mateKing =>
-      'Mating with one heavy piece, or bishops and knight, your king far.',
+      'Mating with one heavy piece, or bishop and knight, your king far.',
     TaskId.noStalemate => 'Their king stands alone.',
     TaskId.cashTempo =>
       'Opening: they moved one piece twice, or you lead in development.',
@@ -1082,7 +1116,9 @@ enum TaskId {
   };
 
   /// When it completes (for watches: when it raises the alert).
-  String get done => switch (this) {
+  String get done => tr(_done);
+
+  String get _done => switch (this) {
     TaskId.trapAhead => 'The trap line is behind you.',
     TaskId.developMinors =>
       'All four minors are out (three, once you have castled).',
@@ -2069,7 +2105,7 @@ const lensDefs = <Lens, LensDef>{
         id: 'maroczy',
         title: 'Maroczy bind · keep the clamp',
         theory:
-            'Your c- and e-pawns stop their ...b5 and ...d5 freeing breaks. '
+            'Your c- and e-pawns stop their b5 and d5 freeing breaks. '
             'Keep pieces on (the cramped side wants trades), watch those '
             'two breaks, and use the extra space.',
         tasks: [TaskId.stopBreak, TaskId.avoidTrades, TaskId.gainSpace],
@@ -2084,8 +2120,8 @@ const lensDefs = <Lens, LensDef>{
         title: 'Against the bind · trade and break',
         theory:
             'You are cramped: trade pieces, especially the knights that '
-            'eye d5, put a knight on the d4 outpost, and prepare ...b5 or '
-            '...d5 to break the clamp.',
+            'eye d5, put a knight on the d4 outpost, and prepare the b5 or '
+            'd5 break to free yourself.',
         tasks: [TaskId.tradeForAir, TaskId.occupyOutpost, TaskId.prepareBreak],
         endgame: [
           TaskId.centralizeKing,

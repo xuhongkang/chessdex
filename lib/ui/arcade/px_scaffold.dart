@@ -5,13 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:chessdex/ui/arcade/px_loader.dart';
 
 import 'package:chessdex/ui/arcade/px_button.dart';
+import 'package:chessdex/ui/arcade/px_dex.dart';
 import 'package:chessdex/ui/arcade/px_icons.dart';
 import 'package:chessdex/ui/arcade/px_keys.dart';
+import 'package:chessdex/ui/arcade/px_transitions.dart';
 import 'package:chessdex/ui/feedback/feedback_system.dart';
 import 'package:chessdex/ui/feedback/music_system.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/ui/widgets/update_dialog.dart';
+import 'package:chessdex/i18n/i18n.dart';
+
+export 'package:chessdex/ui/arcade/px_dex.dart' show DexSize;
 
 /// Screen chrome: ink stage with a cached dither + scanline backdrop.
 class PxScaffold extends StatelessWidget {
@@ -23,9 +29,15 @@ class PxScaffold extends StatelessWidget {
     this.corner,
     this.keyboard = true,
     this.onBack,
+    this.dex,
   });
 
   final Widget child;
+
+  /// Frame the screen in the handheld dex shell; plain when null. A slim
+  /// shell is dropped on phones and short windows, where the board needs
+  /// every pixel.
+  final DexSize? dex;
 
   /// Optional HUD/top bar pinned above [child].
   final Widget? top;
@@ -48,8 +60,112 @@ class PxScaffold extends StatelessWidget {
           final PxTopBar bar => bar.onBack,
           _ => null,
         };
-    final screen = _screen();
+    final size = MediaQuery.sizeOf(context);
+    final cramped = size.width < 600 || size.height < 720;
+    final kind = dex == DexSize.slim && cramped ? null : dex;
+    final screen = kind != null ? _dexScreen(context, kind) : _screen();
     return keyboard ? PxKeyScope(onBack: back, child: screen) : screen;
+  }
+
+  Widget _chrome() => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (corner != null) ...[corner!, const SizedBox(width: 8)],
+      const PxUpdateButton(),
+      const SizedBox(width: 8),
+      const PxLanguageButton(),
+      const SizedBox(width: 8),
+      const PxMusicButton(),
+      const SizedBox(width: 8),
+      const PxMuteButton(),
+    ],
+  );
+
+  Widget _dexScreen(BuildContext context, DexSize kind) {
+    final pad = MediaQuery.paddingOf(context);
+    return Scaffold(
+      backgroundColor: PixelPalette.void_,
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final size = box.biggest;
+          final m = DexMetrics.of(size, kind);
+          final screen = m.screen(size, pad);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: DexShellPainter(
+                      pad: pad,
+                      kind: kind,
+                      screenPainter: const _BackdropPainter(),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fromRect(
+                rect: screen,
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  removeBottom: true,
+                  removeLeft: true,
+                  removeRight: true,
+                  child: ClipPath(
+                    clipper: DexScreenClipper(m.screenCut),
+                    clipBehavior: Clip.hardEdge,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        DexCreaseGap(
+                          width: m.crease > 0 ? m.creaseSize.width : 0,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ?top,
+                              Expanded(child: child),
+                            ],
+                          ),
+                        ),
+                        const PxWipe(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (m.crease > 0)
+                Positioned(
+                  left: (screen.center.dx - m.creaseSize.width / 2)
+                      .roundToDouble(),
+                  top: screen.top - m.bezel,
+                  width: m.creaseSize.width,
+                  height: m.creaseSize.height,
+                  child: DexCrease(metrics: m),
+                ),
+              if (m.hardware) ...[
+                Positioned(
+                  right: pad.right + m.side,
+                  top: pad.top + m.step,
+                  height: m.top - m.step,
+                  child: Center(child: DexNameplate(size: m.compact ? 14 : 24)),
+                ),
+                if (showMute)
+                  Positioned(
+                    right: pad.right + m.side,
+                    bottom: pad.bottom + (m.bottom - 56) / 2,
+                    child: _chrome(),
+                  ),
+              ] else if (showMute)
+                Positioned(
+                  right: size.width - screen.right + 12,
+                  bottom: size.height - screen.bottom + 12,
+                  child: _chrome(),
+                ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Widget _screen() {
@@ -74,20 +190,9 @@ class PxScaffold extends StatelessWidget {
             Positioned(
               right: 16,
               bottom: 16,
-              child: SafeArea(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (corner != null) ...[corner!, const SizedBox(width: 8)],
-                    const PxUpdateButton(),
-                    const SizedBox(width: 8),
-                    const PxMusicButton(),
-                    const SizedBox(width: 8),
-                    const PxMuteButton(),
-                  ],
-                ),
-              ),
+              child: SafeArea(child: _chrome()),
             ),
+          const PxWipe(),
         ],
       ),
     );
@@ -116,13 +221,13 @@ class _BackdropPainter extends CustomPainter {
     for (var y = 0.0; y < size.height; y += 3) {
       lines.addRect(Rect.fromLTWH(0, y, size.width, 1));
     }
-    canvas.drawPath(lines, paint..color = Colors.black.withValues(alpha: 0.12));
+    canvas.drawPath(lines, paint..color = Colors.black.withValues(alpha: 0.06));
 
     // Vignette bands at top/bottom keep focus mid-screen without gradients.
     final band = math.min(size.height * 0.08, 48.0);
     for (var i = 0; i < 4; i++) {
       final h = band * (1 - i / 4);
-      final c = Colors.black.withValues(alpha: 0.06);
+      final c = Colors.black.withValues(alpha: 0.03);
       canvas.drawRect(Rect.fromLTWH(0, 0, size.width, h), paint..color = c);
       canvas.drawRect(
         Rect.fromLTWH(0, size.height - h, size.width, h),
@@ -149,18 +254,18 @@ class _PxUpdateButtonState extends State<PxUpdateButton> {
   @override
   Widget build(BuildContext context) {
     if (_checking) {
-      return const Tooltip(
-        message: 'Checking for updates',
-        child: SizedBox(
-          width: 40,
-          height: 40,
+      return Tooltip(
+        message: tr('Checking for updates'),
+        child: const SizedBox(
+          width: 56,
+          height: 56,
           child: PxLoader(label: null, block: 4),
         ),
       );
     }
     return PxIconButton(
       icon: PxIcons.download,
-      tooltip: 'Check for updates',
+      tooltip: tr('Check for updates'),
       onPressed: () {
         setState(() => _checking = true);
         checkForAppUpdate(
@@ -171,6 +276,151 @@ class _PxUpdateButtonState extends State<PxUpdateButton> {
           },
         );
       },
+    );
+  }
+}
+
+/// Language picker next to [PxMusicButton]. Opens a menu of the shipped
+/// languages plus "System".
+class PxLanguageButton extends StatefulWidget {
+  const PxLanguageButton({super.key});
+
+  @override
+  State<PxLanguageButton> createState() => _PxLanguageButtonState();
+}
+
+class _PxLanguageButtonState extends State<PxLanguageButton> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+
+  void _toggle() {
+    setState(() {
+      if (_portal.isShowing) {
+        _portal.hide();
+      } else {
+        _portal.show();
+      }
+    });
+  }
+
+  void _pick(String code) {
+    AppSettings.instance.update(language: code);
+    setState(_portal.hide);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppSettings.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([app, I18n.instance]),
+      builder: (context, _) {
+        final current = AppLanguage.byCode(app.language);
+        final tip = current == null
+            ? '${tr('System')} (${AppLanguage.fromSystem().native})'
+            : current.native;
+        return CompositedTransformTarget(
+          link: _link,
+          child: OverlayPortal(
+            controller: _portal,
+            overlayChildBuilder: _menu,
+            child: PxIconButton(
+              key: const ValueKey('language-toggle'),
+              icon: PxIcons.language,
+              tooltip: tip,
+              active: _portal.isShowing,
+              onPressed: _toggle,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _menu(BuildContext overlayContext) {
+    final box = context.findRenderObject() as RenderBox?;
+    final screen = MediaQuery.sizeOf(overlayContext);
+    final below =
+        box == null || box.localToGlobal(Offset.zero).dy < screen.height / 2;
+    final app = AppSettings.instance;
+    final system = AppLanguage.byCode(app.language) == null;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(_portal.hide),
+          ),
+        ),
+        Align(
+          alignment: Alignment.topLeft,
+          child: CompositedTransformFollower(
+            link: _link,
+            targetAnchor: below ? Alignment.bottomRight : Alignment.topRight,
+            followerAnchor: below ? Alignment.topRight : Alignment.bottomRight,
+            offset: Offset(0, below ? 8 : -8),
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                key: const ValueKey('language-menu'),
+                constraints: const BoxConstraints(maxWidth: 220),
+                padding: const EdgeInsets.all(8),
+                decoration: const BoxDecoration(
+                  color: PixelPalette.ink,
+                  border: Border.fromBorderSide(
+                    BorderSide(color: AppColors.accentBlue, width: 2),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      tr('Language').toUpperCase(),
+                      style: AppType.label(color: AppColors.accentBlue),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        PxChip(
+                          key: const ValueKey('settings-language-system'),
+                          label:
+                              '${tr('System')} (${AppLanguage.fromSystem().native})',
+                          selected: system,
+                          accent: AppColors.accentBlue,
+                          onPressed: () => _pick('system'),
+                        ),
+                        for (final lang in AppLanguage.values)
+                          PxChip(
+                            key: ValueKey('settings-language-${lang.code}'),
+                            label: lang.native,
+                            selected: app.language == lang.code,
+                            accent: AppColors.accentBlue,
+                            onPressed: () => _pick(lang.code),
+                          ),
+                      ],
+                    ),
+                    if (app.appLanguage == AppLanguage.fr ||
+                        app.appLanguage == AppLanguage.es ||
+                        app.appLanguage == AppLanguage.ru) ...[
+                      const SizedBox(height: 8),
+                      PxChip(
+                        key: const ValueKey('settings-notation'),
+                        label: tr('Local piece letters'),
+                        selected: app.localNotation,
+                        accent: AppColors.accent,
+                        onPressed: () =>
+                            app.update(localNotation: !app.localNotation),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -188,7 +438,7 @@ class PxMuteButton extends StatelessWidget {
         final on = settings.sfxEnabled;
         return PxIconButton(
           icon: on ? PxIcons.soundOn : PxIcons.soundOff,
-          tooltip: on ? 'Sound on (V)' : 'Sound off (V)',
+          tooltip: on ? tr('Sound on (V)') : tr('Sound off (V)'),
           onPressed: settings.toggleMute,
         );
       },
@@ -236,7 +486,7 @@ class _PxMusicButtonState extends State<PxMusicButton> {
               child: PxIconButton(
                 key: const ValueKey('music-toggle'),
                 icon: on ? PxIcons.musicOn : PxIcons.musicOff,
-                tooltip: playing ? null : 'Music off (M)',
+                tooltip: playing ? null : tr('Music off (M)'),
                 onPressed: settings.toggleMusic,
               ),
             ),
@@ -292,12 +542,15 @@ class _NowPlayingCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'NOW PLAYING  [N]',
+            '${tr('NOW PLAYING')}  [N]',
             style: AppType.label(color: AppColors.accent),
           ),
           const SizedBox(height: 4),
           PxMarquee(
-            text: '${song.title} by ${song.artist}',
+            text: tr('{title} by {artist}', {
+              'title': song.title,
+              'artist': song.artist,
+            }),
             style: AppType.bodyPrimary(size: AppType.minBody),
             width: 200,
           ),
@@ -423,6 +676,51 @@ class PxTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final crease = DexCreaseGap.of(context);
+    final back = onBack == null
+        ? null
+        : PxIconButton(
+            icon: PxIcons.back,
+            tooltip: tr('Back (Esc)'),
+            onPressed: onBack,
+          );
+    final heading = Text(
+      title.toUpperCase(),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppType.display(size: 16, color: titleColor),
+    );
+    final trailing = [
+      for (final a in actions) ...[const SizedBox(width: 8), a],
+    ];
+    // The slim shell's nameplate hangs into the center of this bar.
+    final row = crease > 0
+        ? Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    if (back != null) ...[back, const SizedBox(width: 12)],
+                    Expanded(child: heading),
+                  ],
+                ),
+              ),
+              SizedBox(width: crease),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: trailing,
+                ),
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              if (back != null) ...[back, const SizedBox(width: 12)],
+              Expanded(child: heading),
+              ...trailing,
+            ],
+          );
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: const BoxDecoration(
@@ -431,33 +729,14 @@ class PxTopBar extends StatelessWidget {
           bottom: BorderSide(color: AppColors.surfaceElevated, width: 2),
         ),
       ),
-      child: Row(
-        children: [
-          if (onBack != null) ...[
-            PxIconButton(
-              icon: PxIcons.back,
-              tooltip: 'Back (Esc)',
-              onPressed: onBack,
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Text(
-              title.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.display(size: 16, color: titleColor),
-            ),
-          ),
-          for (final a in actions) ...[const SizedBox(width: 8), a],
-        ],
-      ),
+      child: row,
     );
   }
 }
 
-/// Big title logo: chunky display type with a hard 2-step drop. [tail]
-/// is set in a second colour so the two halves of a name read apart.
+/// Big title logo: faux-bold display type with a solid plum drop, matching
+/// the site hero. [tail] is set in a second colour so the two halves of a
+/// name read apart.
 class PxLogo extends StatelessWidget {
   const PxLogo({super.key, required this.text, this.tail, this.size = 48});
 
@@ -465,15 +744,18 @@ class PxLogo extends StatelessWidget {
   final String? tail;
   final double size;
 
-  TextStyle _style(Color face, Color edge) {
+  TextStyle _style(Color face) {
     final step = size / 8;
+    final half = step / 2;
     return AppType.display(
       size: size,
       color: face,
       height: 1,
       shadows: [
-        Shadow(color: edge, offset: Offset(step / 2, step / 2)),
+        // Drop is widened by the same half-cell as the face so it stays solid.
         Shadow(color: PixelPalette.plum, offset: Offset(step, step)),
+        Shadow(color: PixelPalette.plum, offset: Offset(step + half, step)),
+        Shadow(color: face, offset: Offset(half, 0)),
       ],
     );
   }
@@ -485,15 +767,12 @@ class PxLogo extends StatelessWidget {
         children: [
           TextSpan(text: text),
           if (tail != null)
-            TextSpan(
-              text: tail,
-              style: _style(AppColors.accentHot, PixelPalette.red),
-            ),
+            TextSpan(text: tail, style: _style(AppColors.accentHot)),
         ],
       ),
       maxLines: 1,
       softWrap: false,
-      style: _style(AppColors.accent, AppColors.accentHot),
+      style: _style(AppColors.accent),
     );
     return FittedBox(fit: BoxFit.scaleDown, child: logo);
   }

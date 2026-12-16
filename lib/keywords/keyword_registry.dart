@@ -1,7 +1,10 @@
+// i18n: content
+
 import 'package:chess/chess.dart' as ch;
 
 import 'package:chessdex/board/board_arrow.dart';
 import 'package:chessdex/board/board_lines.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/keywords/keyword_definition.dart';
 import 'package:chessdex/objectives/position_heuristics.dart';
 
@@ -99,7 +102,7 @@ abstract final class KeywordRegistry {
     ),
     KeywordDefinition(
       id: 'piece',
-      gloss: 'Any unit other than a bare king idea — pawns count too.',
+      gloss: 'Any unit except the king. Pawns count too.',
       aliases: ['pieces'],
       board: (c) => _highlightPieces(c, {
         ch.Chess.PAWN,
@@ -204,7 +207,7 @@ abstract final class KeywordRegistry {
     ),
     KeywordDefinition(
       id: 'material',
-      gloss: 'Raw piece value (pawn=1 … queen=9).',
+      gloss: 'Raw piece value (pawn 1, knight 3, bishop 3, rook 5, queen 9).',
       aliases: ['points'],
     ),
     KeywordDefinition(
@@ -355,13 +358,74 @@ abstract final class KeywordRegistry {
     return best;
   }
 
+  /// Keywords in [text], in order, without overlaps. English matches whole
+  /// words (with soft stems); other languages match each keyword's
+  /// translated name anywhere, since Chinese has no spaces.
+  static List<KeywordMatch> find(String text) {
+    final out = <KeywordMatch>[];
+    if (I18n.instance.language == AppLanguage.en) {
+      for (final m in RegExp(r'[A-Za-z][A-Za-z\-]*').allMatches(text)) {
+        final def = resolve(m.group(0)!);
+        if (def != null) out.add(KeywordMatch(m.start, m.end, def));
+      }
+      return out;
+    }
+    final inflected = !I18n.instance.language.isChinese;
+    final names = [for (final d in all) (d.name.toLowerCase(), d)]
+      ..sort((a, b) => b.$1.length.compareTo(a.$1.length));
+    final taken = List<bool>.filled(text.length, false);
+    for (final (name, def) in names) {
+      if (name.length < 2) continue;
+      for (final m in _namePattern(name, inflected).allMatches(text)) {
+        if (taken.sublist(m.start, m.end).contains(true)) continue;
+        taken.fillRange(m.start, m.end, true);
+        out.add(KeywordMatch(m.start, m.end, def));
+      }
+    }
+    return out..sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  /// Matches a translated keyword name in running text. French, Spanish and
+  /// Russian inflect (вилка, вилку; pion passé, pions passés; peón pasado,
+  /// peones pasados), so each word drops its ending and may take a short one
+  /// back, starting on a word boundary.
+  static RegExp _namePattern(String name, bool inflected) =>
+      _patterns['${I18n.instance.language.code} $name'] ??= _buildPattern(
+        name,
+        inflected,
+      );
+
+  static final _patterns = <String, RegExp>{};
+
+  static RegExp _buildPattern(String name, bool inflected) {
+    if (!inflected) return RegExp(RegExp.escape(name), caseSensitive: false);
+    final language = I18n.instance.language;
+    final ending = RegExp(switch (language) {
+      AppLanguage.ru => r'[аеёиоуыэюяйь]{1,2}$',
+      AppLanguage.es => r'(as|os|es|a|o)$',
+      _ => r'(ée|és|es|e|é|s|x)$',
+    });
+    final words = name.split(RegExp(r'\s+')).map((w) {
+      // peón → peones: the accented ending is not a trailing letter pile.
+      if (language == AppLanguage.es && w.endsWith('ón') && w.length > 3) {
+        return '${RegExp.escape(w.substring(0, w.length - 2))}(?:ón|ones)';
+      }
+      final stem = w.length > 4 ? w.replaceFirst(ending, '') : w;
+      return '${RegExp.escape(stem)}\\p{L}{0,3}';
+    });
+    return RegExp(
+      '(?<!\\p{L})${words.join(r'\s+')}(?!\\p{L})',
+      caseSensitive: false,
+      unicode: true,
+    );
+  }
+
   /// Highlight-only union of every keyword in [text] (no demos / wipes).
   static KeywordBoardEffect highlightOnlyFromText(String text, ch.Chess live) {
     final squares = <String>{};
     final arrows = <BoardArrow>{};
-    for (final m in RegExp(r'[A-Za-z\-]+').allMatches(text)) {
-      final def = resolve(m.group(0)!);
-      if (def == null) continue;
+    for (final m in find(text)) {
+      final def = m.def;
       final effect = def.boardForContext(live, allowDemo: false);
       if (effect.mode == KeywordBoardMode.highlight) {
         squares.addAll(effect.highlightSquares);
@@ -431,4 +495,12 @@ KeywordBoardEffect _highlightOpenFiles(ch.Chess chess) {
     highlightSquares: squares,
     arrows: fileRuns(chess, h.openFiles),
   );
+}
+
+/// One keyword found in running text: `text.substring(start, end)`.
+class KeywordMatch {
+  const KeywordMatch(this.start, this.end, this.def);
+  final int start;
+  final int end;
+  final KeywordDefinition def;
 }

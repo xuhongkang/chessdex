@@ -4,6 +4,7 @@ import 'package:chessdex/tactics/move_insight.dart';
 import 'package:chessdex/ui/arcade/px_sprite.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_motion.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 String gradeSprite(MoveGrade g) => 'mark_${g.name}';
 
@@ -45,9 +46,14 @@ class GradeCoin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = note == null ? grade.label : '${grade.label}: $note';
+    final label = note == null
+        ? grade.label
+        : tr('{grade}: {note}', {
+            'grade': grade.label,
+            'note': MoveInsight.noteFor(note),
+          });
     return Tooltip(
-      message: unsure ? '$label\nQuick read, still checking' : label,
+      message: unsure ? '$label\n${tr('Quick read, still checking')}' : label,
       child: AnimatedOpacity(
         opacity: unsure ? unsureOpacity : 1,
         duration: AppMotion.slow * 3,

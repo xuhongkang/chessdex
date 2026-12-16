@@ -4,17 +4,20 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// The one loading indicator: a row of pixel blocks with a lit block
 /// marching across, and a label. Use it for every wait the player sees.
 class PxLoader extends StatefulWidget {
   const PxLoader({
     super.key,
-    this.label = 'Loading',
+    this.label = _loading,
     this.accent = AppColors.accent,
     this.block = 8,
     this.center = true,
   });
+
+  static const _loading = 'Loading';
 
   final String? label;
   final Color accent;
@@ -52,6 +55,9 @@ class _PxLoaderState extends State<PxLoader> {
   @override
   Widget build(BuildContext context) {
     final b = widget.block;
+    final label = widget.label == PxLoader._loading
+        ? tr('Loading')
+        : widget.label;
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -74,7 +80,7 @@ class _PxLoaderState extends State<PxLoader> {
       mainAxisSize: MainAxisSize.min,
       children: [
         row,
-        if (widget.label case final label?) ...[
+        if (label != null) ...[
           SizedBox(height: b),
           Text(
             label.toUpperCase(),
@@ -84,7 +90,7 @@ class _PxLoaderState extends State<PxLoader> {
       ],
     );
     return Semantics(
-      label: widget.label ?? 'Loading',
+      label: label ?? tr('Loading'),
       liveRegion: true,
       child: widget.center ? Center(child: body) : body,
     );

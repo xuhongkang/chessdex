@@ -1,4 +1,9 @@
 // Opening tags and book plans read from the opening assets.
+// i18n: content
+
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/notation.dart';
+import 'package:chessdex/i18n/opening_names.dart';
 
 enum OpeningTag {
   gambit,
@@ -54,7 +59,9 @@ enum OpeningPlan {
   static OpeningPlan? tryParse(String raw) =>
       OpeningPlan.values.where((p) => p.name == raw).firstOrNull;
 
-  String get label => switch (this) {
+  String get label => tr(_label);
+
+  String get _label => switch (this) {
     OpeningPlan.aggro => 'Aggro',
     OpeningPlan.defend => 'Defend',
     OpeningPlan.counter => 'Counter',
@@ -62,7 +69,9 @@ enum OpeningPlan {
     OpeningPlan.maneuver => 'Maneuver',
   };
 
-  String get blurb => switch (this) {
+  String get blurb => tr(_blurb);
+
+  String get _blurb => switch (this) {
     OpeningPlan.aggro =>
       'Develop fast and attack before the opponent consolidates.',
     OpeningPlan.defend =>
@@ -106,17 +115,39 @@ class PlanInfo {
     final mine = parts.last == (playerIsWhite ? 'w' : 'b');
     return switch (kind) {
       'gambit_accepted' =>
-        mine ? 'You gave material for time. Attack before they consolidate.' : 'You are up material but behind in development. Castle, develop, and give it back if needed.',
+        mine
+            ? tr('You gave material for time. Attack before they consolidate.')
+            : tr(
+                'You are up material but behind in development. Castle, '
+                'develop, and give it back if needed.',
+              ),
       'gambit_offered' =>
         mine
-            ? 'You offered material. If it is taken, play fast and go for the king.'
-            : 'A gambit is on the table: take it and hold on, or decline and fight for the center.',
-      'gambit_declined' =>
+            ? tr(
+                'You offered material. If it is taken, play fast and go for '
+                'the king.',
+              )
+            : tr(
+                'A gambit is on the table: take it and hold on, or decline '
+                'and fight for the center.',
+              ),
+      'gambit_declined' => tr(
         'The gambit was declined. Now it is a fight for the center.',
+      ),
       'countergambit' =>
-        mine ? 'You hit back instead of defending. Keep the initiative.' : 'They hit back with a counter-gambit. You are on defense now: secure the center and your king.',
+        mine
+            ? tr('You hit back instead of defending. Keep the initiative.')
+            : tr(
+                'They hit back with a counter-gambit. You are on defense '
+                'now: secure the center and your king.',
+              ),
       'attack' =>
-        mine ? 'This line is an attack. Open lines toward their king.' : 'You are facing a known attack. Shore up the king and trade attackers.',
+        mine
+            ? tr('This line is an attack. Open lines toward their king.')
+            : tr(
+                'You are facing a known attack. Shore up the king and trade '
+                'attackers.',
+              ),
       _ => forSide(playerIsWhite).blurb,
     };
   }
@@ -139,6 +170,13 @@ class OpeningTrap {
 
   /// Known name (Legal's Mate, Elephant Trap…); empty for overlay warnings.
   final String name;
+
+  /// [rationale] in the reader's language and piece letters.
+  String get shownRationale =>
+      rationale.isEmpty ? '' : Notation.line(tr(rationale));
+
+  /// [name] in the reader's language.
+  String get shownName => name.isEmpty ? '' : OpeningNames.display(name);
 
   factory OpeningTrap.fromJson(Map<String, dynamic> json) {
     final sev = (json['severity'] as String?)?.toLowerCase() == 'warn'

@@ -1,0 +1,50 @@
+{
+ "A few moves on: read it again.": "又走了几步：重新判断一下局面吧。",
+ "About {minutes} min left": "大约还剩{minutes}分钟",
+ "About {seconds}s left": "大约还剩{seconds}秒",
+ "Allow the install if asked, then open the new ChessDex.": "如有提示，请允许安装，然后打开新版 ChessDex。",
+ "Almost done": "快好了",
+ "Any unit except the king. Pawns count too.": "除王以外的任何一枚棋子。兵也算在内。",
+ "BOOK": "开局库",
+ "Drag ChessDex into Applications (replace the old one), then reopen.": "把 ChessDex 拖进“应用程序”文件夹（替换旧版），然后重新打开。",
+ "Extract the archive over your ChessDex folder, then reopen.": "把压缩包解压到你的 ChessDex 文件夹并覆盖原有文件，然后重新打开。",
+ "Extract the zip and replace your ChessDex folder, then reopen.": "解压 zip 文件并替换你的 ChessDex 文件夹，然后重新打开。",
+ "Fischer, a lifelong 1.e4 player, opens with 1.c4 and wins a smooth Queen's Gambit.": "一生坚持1.e4的菲舍尔以1.c4开局，下出了一盘流畅的后翼弃兵。",
+ "Install the update, then reopen ChessDex.": "安装更新，然后重新打开 ChessDex。",
+ "No clock": "不计时",
+ "One big slip changed the game on the turn where you {move}, which left your {piece} on {square} undefended.": "一步大漏着改变了这盘棋：在你{move}的那一步，你{square}上的{piece}失去了保护。",
+ "One big slip changed the game on the turn where you {move}, which let them mate next move.": "一步大漏着改变了这盘棋：在你{move}的那一步，对方下一步就能将杀。",
+ "One big slip changed the game on the turn where you {move}.": "一步大漏着改变了这盘棋，就在你{move}的那一步。",
+ "One big slip changed the game, which left your {piece} on {square} undefended.": "一步大漏着改变了这盘棋，让你{square}上的{piece}失去了保护。",
+ "One big slip changed the game, which let them mate next move.": "一步大漏着改变了这盘棋，让对方下一步就能将杀。",
+ "One big slip changed the game.": "一步大漏着改变了这盘棋。",
+ "The position changed since your last read.": "自你上次判断以来，局面已经变了。",
+ "This is a one-time install.": "只需安装这一次。",
+ "Trap — study, don’t blunder into it": "陷阱——值得研究，别掉进去",
+ "castled kingside": "王车短易位",
+ "castled queenside": "王车长易位",
+ "moved your {piece} to {square}": "把你的{piece}走到{square}",
+ "{items} and {count} more": "{items}，还有{count}个",
+ "{minutes} min each": "每方{minutes}分钟",
+ "{minutes} min each + {seconds}s a move": "每方{minutes}分钟，每步加{seconds}秒",
+ "{n} big slips, the first on the turn where you {move}, which left your {piece} on {square} undefended.": {
+  "other": "这盘棋有{n}步大漏着，第一步是你{move}的那一步，它让你{square}上的{piece}失去了保护。"
+ },
+ "{n} big slips, the first on the turn where you {move}, which let them mate next move.": {
+  "other": "这盘棋有{n}步大漏着，第一步是你{move}的那一步，它让对方下一步就能将杀。"
+ },
+ "{n} big slips, the first on the turn where you {move}.": {
+  "other": "这盘棋有{n}步大漏着，第一步是你{move}的那一步。"
+ },
+ "{n} big slips, the first, which left your {piece} on {square} undefended.": {
+  "other": "这盘棋有{n}步大漏着，第一步让你{square}上的{piece}失去了保护。"
+ },
+ "{n} big slips, the first, which let them mate next move.": {
+  "other": "这盘棋有{n}步大漏着，第一步让对方下一步就能将杀。"
+ },
+ "{n} big slips, the first.": {
+  "other": "这盘棋有{n}步大漏着，先看第一步。"
+ },
+ "{phase} · {done} MB": "{phase} · {done} MB",
+ "{phase} · {percent}% ({done} / {total} MB)": "{phase} · {percent}%（{done} / {total} MB）"
+}

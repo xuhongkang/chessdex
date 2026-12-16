@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
 import 'package:chessdex/automation/bridge/webview_bridge.dart';
+import 'package:chessdex/board/board_arrow.dart';
 import 'package:chessdex/board/chess_board.dart';
 import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/game/credential_store.dart';
@@ -99,6 +100,30 @@ void main() {
     await tester.pump();
     expect(h.adapter.played, ['g1f3']);
     expect(find.byKey(const ValueKey('move-entry')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('right-click off the board clears arrows and highlights', (
+    tester,
+  ) async {
+    final h = await pumpGame(tester, const Size(1440, 900));
+    final board = tester.getRect(find.byType(ChessBoardView));
+
+    await tester.tapAt(
+      board.topLeft + Offset(board.width / 16, board.height / 16),
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pump();
+    expect(h.session.highlights, hasLength(1));
+
+    h.session.arrows = const [BoardArrow(from: 'e2', to: 'e4')];
+    await tester.tapAt(
+      Offset(board.right + 40, board.center.dy),
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pump();
+    expect(h.session.highlights, isEmpty);
+    expect(h.session.arrows, isEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
 

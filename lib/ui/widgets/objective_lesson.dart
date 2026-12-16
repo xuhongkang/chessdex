@@ -6,6 +6,7 @@ import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/ui/widgets/objective_cards.dart';
 import 'package:chessdex/ui/widgets/tag_chip.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Takes the book's place once the game leaves the book: one objective at
 /// a time, in depth. The branch's plan and why, every live task in full
@@ -39,8 +40,10 @@ class _ObjectiveLessonState extends State<ObjectiveLesson> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'Out of the book. Lessons start as soon as an objective '
-                'wakes up.',
+                tr(
+                  'Out of the book. Lessons start as soon as an objective '
+                  'wakes up.',
+                ),
                 textAlign: TextAlign.center,
                 style: AppType.bodySecondary(size: AppType.minBody),
               ),
@@ -86,12 +89,12 @@ class _ObjectiveLessonState extends State<ObjectiveLesson> {
               style: AppType.bodySecondary(size: AppType.minBody),
             ),
             const SizedBox(height: 10),
-            Text('TASKS', style: AppType.label(color: accent)),
+            Text(tr('TASKS'), style: AppType.label(color: accent)),
             if (s.armed.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Nothing to do here yet.',
+                  tr('Nothing to do here yet.'),
                   style: AppType.bodySecondary(size: AppType.minCaption),
                 ),
               ),
@@ -113,15 +116,17 @@ class _ObjectiveLessonState extends State<ObjectiveLesson> {
             ],
             if (feedback != null) ...[
               const SizedBox(height: 10),
-              Text('YOUR LAST READ', style: AppType.label(color: accent)),
+              Text(tr('YOUR LAST READ'), style: AppType.label(color: accent)),
               const SizedBox(height: 4),
               Text(
                 feedback.question,
                 style: AppType.bodyPrimary(size: AppType.minBody),
               ),
               Text(
-                'You said ${feedback.you} · the board says '
-                '${feedback.board ?? 'in between'}',
+                tr('You said {you} · the board says {board}', {
+                  'you': feedback.you,
+                  'board': feedback.board ?? tr('in between'),
+                }),
                 key: const ValueKey('lesson-read'),
                 style: AppType.bodySecondary(size: AppType.minBody),
               ),

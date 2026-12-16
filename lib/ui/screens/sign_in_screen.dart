@@ -7,6 +7,7 @@ import 'package:chessdex/ui/arcade/px_loader.dart';
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
 import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
 import 'package:chessdex/ui/arcade/px_controls.dart';
 import 'package:chessdex/ui/arcade/px_icons.dart';
@@ -60,7 +61,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final pass = _passCtrl.text;
     if (user.isEmpty || pass.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter username and password')),
+        SnackBar(content: Text(tr('Enter username and password'))),
       );
       return;
     }
@@ -76,9 +77,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       }
       if (session == null) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Select a platform first')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr('Select a platform first'))));
         context.go('/');
         return;
       }
@@ -103,7 +104,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             content: Text(
               result.message ??
                   session.errorMessage ??
-                  'Sign-in did not finish',
+                  tr('Sign-in did not finish'),
             ),
           ),
         );
@@ -112,8 +113,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       context.go('/lobby');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Sign-in failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Sign-in failed: {error}', {'error': e}))),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -122,14 +124,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(appControllerProvider);
-    final platformName = controller.platform?.displayName ?? 'Platform';
+    final platformName = controller.platform?.displayName ?? tr('Platform');
     final session = controller.session;
     final status = session?.authStatus;
     final signingIn = _submitting || session?.phase == SessionPhase.signingIn;
 
     return PxScaffold(
+      dex: DexSize.full,
       top: PxTopBar(
-        title: 'Sign in',
+        title: tr('Sign in'),
         onBack: signingIn ? null : () => context.go('/'),
       ),
       child: Center(
@@ -138,9 +141,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: _loadingCached
-                ? const PxLoader(label: 'Loading saved sign-in')
+                ? PxLoader(label: tr('Loading saved sign-in'))
                 : PxPanel(
-                    title: 'Player 1 · $platformName',
+                    title: tr('Player 1 · {platform}', {
+                      'platform': platformName,
+                    }),
                     padding: const EdgeInsets.all(20),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -148,7 +153,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       children: [
                         PxTextField(
                           controller: _userCtrl,
-                          label: 'Username',
+                          label: tr('Username'),
                           enabled: !signingIn,
                           autofocus: _userCtrl.text.isEmpty,
                           autofillHints: const [AutofillHints.username],
@@ -159,7 +164,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         const SizedBox(height: 16),
                         PxTextField(
                           controller: _passCtrl,
-                          label: 'Password',
+                          label: tr('Password'),
                           enabled: !signingIn,
                           obscureText: _obscure,
                           autofillHints: const [AutofillHints.password],
@@ -167,7 +172,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           suffix: Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: PxPressable(
-                              tooltip: _obscure ? 'Show' : 'Hide',
+                              tooltip: _obscure ? tr('Show') : tr('Hide'),
                               enabled: !signingIn,
                               onPressed: () =>
                                   setState(() => _obscure = !_obscure),
@@ -188,12 +193,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         PxToggle(
                           value: _remember,
                           enabled: !signingIn,
-                          label: 'Remember on this device',
+                          label: tr('Remember on this device'),
                           onChanged: (v) => setState(() => _remember = v),
                         ),
                         const SizedBox(height: 20),
                         PxButton(
-                          title: signingIn ? 'Signing in' : 'Continue',
+                          title: signingIn ? tr('Signing in') : tr('Continue'),
                           primary: true,
                           enabled: !signingIn,
                           autofocus: _userCtrl.text.isNotEmpty,
@@ -207,11 +212,17 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         Text(
                           signingIn
                               ? (status ??
-                                    'Waiting for $platformName. If a security '
-                                        'check appears, finish it in the panel — '
-                                        'ChessDex stays here until you are signed in.')
-                              : 'ChessDex waits until $platformName confirms the '
-                                    'session before opening the lobby.',
+                                    tr(
+                                      'Waiting for {platform}. If a security '
+                                      'check appears, finish it in the panel — '
+                                      'ChessDex stays here until you are signed in.',
+                                      {'platform': platformName},
+                                    ))
+                              : tr(
+                                  'ChessDex waits until {platform} confirms the '
+                                  'session before opening the lobby.',
+                                  {'platform': platformName},
+                                ),
                           textAlign: TextAlign.center,
                           style: AppType.bodySecondary(size: AppType.minBody),
                         ),

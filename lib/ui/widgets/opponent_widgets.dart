@@ -30,7 +30,7 @@ class OpponentPortrait extends StatelessWidget {
         dimension: size,
         child: Center(
           child: Text(
-            opponent.title[0],
+            opponent.shownName.characters.first,
             style: AppType.display(size: size * 0.4, color: opponent.accent),
           ),
         ),

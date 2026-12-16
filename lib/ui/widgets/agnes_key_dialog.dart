@@ -10,6 +10,7 @@ import 'package:chessdex/ui/arcade/px_dialog.dart';
 import 'package:chessdex/ui/settings/app_settings.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 bool _askedThisLaunch = false;
 
@@ -65,7 +66,7 @@ class _AgnesKeyDialogState extends State<_AgnesKeyDialog> {
   Future<void> _save() async {
     final key = _field.text.trim();
     if (key.isEmpty) {
-      setState(() => _error = 'Paste your key first.');
+      setState(() => _error = tr('Paste your key first.'));
       return;
     }
     setState(() {
@@ -77,7 +78,7 @@ class _AgnesKeyDialogState extends State<_AgnesKeyDialog> {
     if (ok == false) {
       setState(() {
         _checking = false;
-        _error = 'Agnes rejected that key. Check it and try again.';
+        _error = tr('Agnes rejected that key. Check it and try again.');
       });
       return;
     }
@@ -92,19 +93,19 @@ class _AgnesKeyDialogState extends State<_AgnesKeyDialog> {
     final dim = AppType.bodySecondary(size: AppType.minBody, height: 1.25);
     return PxDialogFrame(
       title: widget.firstTime
-          ? 'Smarter coach dialogue?'
-          : 'Coach dialogue key',
+          ? tr('Smarter coach dialogue?')
+          : tr('Coach dialogue key'),
       accent: AppColors.accentGreen,
       actions: [
         if (widget.firstTime) ...[
           PxButton(
-            title: 'No thanks',
+            title: tr('No thanks'),
             dense: true,
             expand: false,
             onPressed: () => _close(pref: 'never'),
           ),
           PxButton(
-            title: 'Later',
+            title: tr('Later'),
             dense: true,
             expand: false,
             onPressed: () => _close(pref: 'later'),
@@ -112,7 +113,7 @@ class _AgnesKeyDialogState extends State<_AgnesKeyDialog> {
         ] else ...[
           if (keys.hasKey)
             PxButton(
-              title: 'Remove key',
+              title: tr('Remove key'),
               dense: true,
               expand: false,
               onPressed: () async {
@@ -121,14 +122,14 @@ class _AgnesKeyDialogState extends State<_AgnesKeyDialog> {
               },
             ),
           PxButton(
-            title: 'Cancel',
+            title: tr('Cancel'),
             dense: true,
             expand: false,
             onPressed: _close,
           ),
         ],
         PxButton(
-          title: _checking ? 'Checking…' : 'Save',
+          title: _checking ? tr('Checking') : tr('Save'),
           primary: true,
           dense: true,
           expand: false,
@@ -140,35 +141,39 @@ class _AgnesKeyDialogState extends State<_AgnesKeyDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'With an Agnes AI key, your coach\'s dialogue is written about the '
-            'actual position, in their own words: a handful of lines a game, '
-            'plus three thoughts you can ask for with the light bulb. They '
-            'talk about the board and never give you moves.',
+            tr(
+              'With an Agnes AI key, your coach\'s dialogue is written about the '
+              'actual position, in their own words: a handful of lines a game, '
+              'plus three thoughts you can ask for with the light bulb. They '
+              'talk about the board and never give you moves.',
+            ),
             style: AppType.bodyPrimary(size: AppType.minBody, height: 1.25),
           ),
           const SizedBox(height: 8),
           Text(
-            'No key? Everything still works. Coaches use their own lines and '
-            'read the board themselves. You can add a key any time in '
-            'Settings.',
+            tr(
+              'No key? Everything still works. Coaches use their own lines and '
+              'read the board themselves. You can add a key any time in '
+              'Settings.',
+            ),
             style: dim,
           ),
           if (keys.hasKey) ...[
             const SizedBox(height: 8),
-            Text('Current key: ${keys.masked}', style: dim),
+            Text(tr('Current key: {key}', {'key': keys.masked}), style: dim),
           ],
           const SizedBox(height: 12),
           PxTextField(
             key: const ValueKey('agnes-key-field'),
             controller: _field,
-            label: 'Agnes API key (sk-…)',
+            label: tr('Agnes API key'),
             obscureText: true,
             autofocus: true,
             onSubmitted: (_) => _save(),
           ),
           if (_checking) ...[
             const SizedBox(height: 10),
-            const PxLoader(label: 'Checking the key', block: 6),
+            PxLoader(label: tr('Checking the key'), block: 6),
           ],
           if (_error != null) ...[
             const SizedBox(height: 6),
@@ -182,7 +187,7 @@ class _AgnesKeyDialogState extends State<_AgnesKeyDialog> {
           ],
           const SizedBox(height: 6),
           Text(
-            'Stored in your system keychain, like your platform login.',
+            tr('Stored in your system keychain, like your platform login.'),
             style: AppType.bodySecondary(size: AppType.minCaption),
           ),
         ],

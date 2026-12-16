@@ -40,6 +40,7 @@ import 'package:chessdex/tactics/position_grade.dart';
 import 'package:chessdex/ui/feedback/feedback_intent.dart';
 import 'package:chessdex/ui/feedback/game_feedback_watcher.dart';
 import 'package:chessdex/ui/settings/app_settings.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 export 'package:chessdex/board/board_arrow.dart';
 
@@ -483,18 +484,20 @@ class GameSession extends ChangeNotifier {
   Future<AuthResult> authenticateForLobby(String user, String pass) async {
     phase = SessionPhase.signingIn;
     errorMessage = null;
-    authStatus = 'Opening ${adapter.platform.displayName}…';
+    authStatus = tr('Opening {platform}', {
+      'platform': adapter.platform.displayName,
+    });
     notifyListeners();
     try {
       final result = await adapter.signIn(user: user, pass: pass);
       if (!result.success) {
-        errorMessage = result.message ?? 'Sign-in did not finish';
+        errorMessage = result.message ?? tr('Sign-in did not finish');
         authStatus = null;
         phase = SessionPhase.idle;
         notifyListeners();
         return result;
       }
-      authStatus = 'Loading ratings…';
+      authStatus = tr('Loading ratings');
       notifyListeners();
       profile = PlayerProfile(username: result.username ?? user);
       try {
@@ -512,7 +515,7 @@ class GameSession extends ChangeNotifier {
       notifyListeners();
       return result;
     } catch (e) {
-      errorMessage = 'Site login error: $e';
+      errorMessage = tr('Site login error: {error}', {'error': e});
       authStatus = null;
       phase = SessionPhase.idle;
       notifyListeners();
@@ -549,7 +552,7 @@ class GameSession extends ChangeNotifier {
         notifyListeners();
       }
     } catch (e) {
-      errorMessage = 'Seek failed: $e';
+      errorMessage = tr('Seek failed: {error}', {'error': e});
       phase = SessionPhase.lobby;
       notifyListeners();
     }
@@ -831,7 +834,7 @@ class GameSession extends ChangeNotifier {
       if (uciMoves.isNotEmpty) {
         uciMoves = uciMoves.sublist(0, uciMoves.length - 1);
       }
-      errorMessage = 'Move sync failed: $e';
+      errorMessage = tr('Move sync failed: {error}', {'error': e});
       _refreshOpeningsAndObjectives();
       notifyListeners();
     }
@@ -1099,7 +1102,7 @@ class GameSession extends ChangeNotifier {
             CoachPoint(
               'tactic',
               'The player\'s piece on ${hit.from} just made a '
-                  '${hit.kind.label.toLowerCase()} against '
+                  '${hit.kind.en.toLowerCase()} against '
                   '${hit.targets.join(' and ')}.',
               90,
               squares: {hit.from, ...hit.targets},
@@ -1138,7 +1141,7 @@ class GameSession extends ChangeNotifier {
       opening: opening,
       eval: best != null
           ? evalWords(best.score, playerToMove: playerToMove)
-          : grade?.label.toLowerCase(),
+          : grade?.en.toLowerCase(),
       points: points,
     );
   }
@@ -1179,7 +1182,7 @@ class GameSession extends ChangeNotifier {
       opening: objectives.lastBookLine?.name,
       event: platform.isPractice
           ? (opp == null
-                ? 'Practice · ${practiceDifficulty.subtitle}'
+                ? 'Practice · ${practiceDifficulty.subtitleEn}'
                 : 'Practice · ${opp.tier.label} tier')
           : platform.displayName,
       coach: coach.coach?.title,

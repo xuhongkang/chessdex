@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 
 /// Pixel type scale.
@@ -9,9 +10,37 @@ import 'package:chessdex/ui/theme/app_colors.dart';
 /// - Body copy: Jersey 10 (single weight; open C vs O, plain digits). Its
 ///   pixel is 1/18.67 em, so sizes snap to half-steps of [_bodyGrid] — whole
 ///   device pixels on 2x screens. Emphasis is color, never synthetic bold.
+///
+/// Chinese and Russian body copy (and Chinese display text) use Fusion Pixel,
+/// a 12px-grid font with Han and Cyrillic glyphs; sizes snap to multiples of
+/// 6 so its pixels stay whole on 2x screens.
 abstract final class AppType {
   static const displayFamily = 'PressStart2P';
   static const bodyFamily = 'Jersey10';
+  static const pixelSC = 'FusionPixelSC';
+  static const pixelTC = 'FusionPixelTC';
+
+  static AppLanguage get _language => I18n.instance.language;
+
+  static String get _pixel =>
+      _language == AppLanguage.zhHant ? pixelTC : pixelSC;
+
+  /// Body family for the current language.
+  static String get bodyFont =>
+      _language == AppLanguage.en ||
+          _language == AppLanguage.fr ||
+          _language == AppLanguage.es
+      ? bodyFamily
+      : _pixel;
+
+  /// Display family for the current language.
+  static String get displayFont => _language.isChinese ? _pixel : displayFamily;
+
+  /// Glyphs the primary family lacks (names, the AI coach's replies).
+  static List<String> get fallback => [_pixel];
+
+  static double _pixelSize(double size) =>
+      ((size / 6).round().clamp(2, 8) * 6).toDouble();
 
   static const double minBody = 14;
   static const double minLabel = 13;
@@ -24,6 +53,7 @@ abstract final class AppType {
 
   /// Requested logical size → nearest crisp Jersey size (≥ one grid).
   static double bodySize(double size) {
+    if (bodyFont != bodyFamily) return _pixelSize(size * 1.1);
     final steps = (size * 1.2 / (_bodyGrid / 2)).round().clamp(2, 12);
     return steps * _bodyGrid / 2;
   }
@@ -34,9 +64,12 @@ abstract final class AppType {
     double height = 1.25,
     List<Shadow>? shadows,
   }) {
-    final snapped = (size / 8).round().clamp(2, 12) * 8.0;
+    final snapped = displayFont == displayFamily
+        ? (size / 8).round().clamp(2, 12) * 8.0
+        : _pixelSize(size * 1.1);
     return TextStyle(
-      fontFamily: displayFamily,
+      fontFamily: displayFont,
+      fontFamilyFallback: fallback,
       fontSize: snapped,
       height: height,
       letterSpacing: 0,
@@ -106,7 +139,8 @@ abstract final class AppType {
     required Color color,
     TextDecoration? decoration,
   }) => TextStyle(
-    fontFamily: bodyFamily,
+    fontFamily: bodyFont,
+    fontFamilyFallback: fallback,
     fontSize: bodySize(size),
     fontWeight: FontWeight.w400,
     height: height,

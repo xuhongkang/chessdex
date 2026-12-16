@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:chess/chess.dart' as ch;
 
+import 'package:chessdex/i18n/game_text.dart';
 import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 enum GameSource { local, shared, famous }
 
@@ -118,7 +120,10 @@ class GameRecord {
 
   int get moveCount => (uci.length + 1) ~/ 2;
 
-  String get title => '$white vs $black';
+  String get title => tr('{white} vs {black}', {
+    'white': GameText.name(white),
+    'black': GameText.name(black),
+  });
 
   GameRecord copyWith({
     String? review,

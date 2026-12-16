@@ -23,6 +23,7 @@ import 'package:chessdex/ui/arcade/px_sprite.dart';
 import 'package:chessdex/ui/widgets/opponent_widgets.dart';
 import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
 import 'package:chessdex/ui/arcade/px_keys.dart';
 import 'package:chessdex/ui/arcade/px_panel.dart';
@@ -114,8 +115,10 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
           sections: _sections,
         );
         final start = PxButton(
-          title: practice ? 'Play ${session.practiceOpponent.title}' : 'Play',
-          subtitle: selected?.label ?? 'Pick a time control',
+          title: practice
+              ? tr('Play {name}', {'name': session.practiceOpponent.shownName})
+              : tr('Play'),
+          subtitle: selected?.label ?? tr('Pick a time control'),
           primary: true,
           enabled: selected != null,
           autofocus: true,
@@ -126,10 +129,10 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
           children: [
             start,
             const SizedBox(height: 8),
-            const PxKeyHints([
-              'WASD / ARROWS CHOOSE',
-              'ENTER PICK',
-              'ESC BACK',
+            PxKeyHints([
+              tr('WASD / ARROWS CHOOSE'),
+              tr('ENTER PICK'),
+              tr('ESC BACK'),
             ]),
           ],
         );
@@ -148,9 +151,10 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
               );
 
         return PxScaffold(
+          dex: DexSize.full,
           onBack: searching ? () => unawaited(session.cancelSearch()) : null,
           top: PxTopBar(
-            title: controller.platform?.displayName ?? 'Lobby',
+            title: controller.platform?.displayName ?? tr('Lobby'),
             onBack: () => context.go('/'),
             actions: const [SettingsButton()],
           ),
@@ -249,7 +253,7 @@ class _LobbyScreenState extends ConsumerState<LobbyScreen> {
                 Positioned.fill(
                   child: SearchingOverlay(
                     timeLabel: practice
-                        ? '${session.practiceOpponent.title} · ${selected?.label ?? ''}'
+                        ? '${session.practiceOpponent.shownName} · ${selected?.label ?? ''}'
                         : selected?.label,
                     onCancel: session.cancelSearch,
                   ),
@@ -316,7 +320,7 @@ class _ModeSelect extends StatelessWidget {
           ),
           const SizedBox(height: 28),
         ],
-        PxHeader('Time control', key: sections.time),
+        PxHeader(tr('Time control'), key: sections.time),
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,
@@ -379,10 +383,12 @@ class _Loadout extends StatelessWidget {
           if (practice)
             _LoadoutRow(
               key: const ValueKey('loadout-opponent'),
-              kind: compact ? 'VS' : 'Opponent',
-              title: o.title,
-              detail: compact ? null : '${o.tier.label.toUpperCase()} TIER',
-              extra: compact ? null : 'ELO ${o.rating}',
+              kind: compact ? tr('VS') : tr('Opponent'),
+              title: o.shownName,
+              detail: compact
+                  ? null
+                  : tr('{tier} TIER', {'tier': o.tier.label.toUpperCase()}),
+              extra: compact ? null : tr('ELO {rating}', {'rating': o.rating}),
               accent: o.tier.accent,
               leading: OpponentPortrait(opponent: o, size: compact ? 28 : 40),
               trailing: compact ? null : PxSprite(o.tier.emblem, size: 28),
@@ -392,11 +398,11 @@ class _Loadout extends StatelessWidget {
             ),
           _LoadoutRow(
             key: const ValueKey('loadout-time'),
-            kind: 'Time',
-            title: tc?.label ?? 'Not picked',
+            kind: tr('Time'),
+            title: tc?.label ?? tr('Not picked'),
             detail: compact
                 ? null
-                : (tc == null ? 'Pick one below' : _tcBlurb(tc)),
+                : (tc == null ? tr('Pick one below') : _tcBlurb(tc)),
             accent: AppColors.accent,
             leading: _LoadoutIcon(icon: PxIcons.clock, size: compact ? 28 : 40),
             compact: compact,
@@ -404,9 +410,9 @@ class _Loadout extends StatelessWidget {
           ),
           _LoadoutRow(
             key: const ValueKey('loadout-coach'),
-            kind: 'Coach',
-            title: coach?.title ?? 'No coach',
-            detail: compact ? null : (coach?.role ?? 'A quiet game'),
+            kind: tr('Coach'),
+            title: coach?.shownName ?? tr('No coach'),
+            detail: compact ? null : (coach?.role ?? tr('A quiet game')),
             accent: coach?.accent ?? AppColors.textSecondary,
             leading: coach == null
                 ? _LoadoutIcon(icon: PxIcons.close, size: compact ? 28 : 40)
@@ -428,7 +434,7 @@ class _Loadout extends StatelessWidget {
         }
         return PxPanel(
           key: const ValueKey('loadout'),
-          title: 'Selected',
+          title: tr('Selected'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -444,9 +450,14 @@ class _Loadout extends StatelessWidget {
   }
 
   static String _tcBlurb(TimeControlOption tc) {
-    if (tc.id == 'unlimited') return 'No clock';
-    final inc = tc.increment > 0 ? ' + ${tc.increment}s a move' : '';
-    return '${tc.minutes} min each$inc';
+    if (tc.id == 'unlimited') return tr('No clock');
+    if (tc.increment > 0) {
+      return tr('{minutes} min each + {seconds}s a move', {
+        'minutes': tc.minutes,
+        'seconds': tc.increment,
+      });
+    }
+    return tr('{minutes} min each', {'minutes': tc.minutes});
   }
 }
 
@@ -562,12 +573,18 @@ class _OpponentSelect extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const PxHeader('Opponent', accent: AppColors.accentBlue),
+            PxHeader(tr('Opponent'), accent: AppColors.accentBlue),
             const SizedBox(height: 8),
             Text(
-              'Climb the tiers: beat ${PracticeTier.winsToAdvance} players '
-              'in a tier to unlock the next. Good and bad players are '
-              'everywhere, from your cousin to the park.',
+              trn(
+                PracticeTier.winsToAdvance,
+                'Climb the tiers: beat {n} player '
+                    'in a tier to unlock the next. Good and bad players are '
+                    'everywhere, from your cousin to the park.',
+                'Climb the tiers: beat {n} players '
+                    'in a tier to unlock the next. Good and bad players are '
+                    'everywhere, from your cousin to the park.',
+              ),
               style: AppType.bodySecondary(size: AppType.minBody),
             ),
             const SizedBox(height: 12),
@@ -624,12 +641,18 @@ class _TierHeader extends StatelessWidget {
     final wins = progress.winsIn(tier);
     final prev = tier.previous;
     final status = !open
-        ? 'Beat ${PracticeTier.winsToAdvance} in ${prev!.label} to unlock'
+        ? tr('Beat {count} in {tier} to unlock', {
+            'count': PracticeTier.winsToAdvance,
+            'tier': prev!.label,
+          })
         : tier == PracticeTier.values.last
-        ? '$wins beaten'
+        ? trn(wins, '{n} beaten', '{n} beaten')
         : wins >= PracticeTier.winsToAdvance
-        ? 'Cleared'
-        : '$wins/${PracticeTier.winsToAdvance} wins to advance';
+        ? tr('Cleared')
+        : tr('{wins}/{total} wins to advance', {
+            'wins': wins,
+            'total': PracticeTier.winsToAdvance,
+          });
     final done = open && wins >= PracticeTier.winsToAdvance;
     return Row(
       key: ValueKey('tier-${tier.name}'),
@@ -648,7 +671,7 @@ class _TierHeader extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    '${tier.label.toUpperCase()} TIER',
+                    tr('{tier} TIER', {'tier': tier.label.toUpperCase()}),
                     style: AppType.label(
                       color: open ? tier.accent : AppColors.textSecondary,
                     ),
@@ -714,7 +737,7 @@ class _OpponentProfile extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        o.title,
+                        o.shownName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppType.bodyPrimary(
@@ -754,7 +777,7 @@ class _OpponentProfile extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: 'Fun fact: ',
+                        text: tr('Fun fact: '),
                         style: body.copyWith(fontWeight: FontWeight.w700),
                       ),
                       TextSpan(text: o.funFact, style: dim),
@@ -821,7 +844,7 @@ class _OpponentTile extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            o.title,
+                            o.shownName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppType.bodyPrimary(
@@ -843,7 +866,7 @@ class _OpponentTile extends StatelessWidget {
                     ),
                     if (locked)
                       Text(
-                        'LOCKED',
+                        tr('LOCKED'),
                         key: ValueKey('opponent-rating-${o.name}'),
                         maxLines: 1,
                         style: AppType.label(),
@@ -864,7 +887,7 @@ class _OpponentTile extends StatelessWidget {
     );
     return Tooltip(
       message: locked
-          ? 'Unlock the ${o.tier.label} tier first.'
+          ? tr('Unlock the {tier} tier first.', {'tier': o.tier.label})
           : '${o.role} · ${o.tags.join(', ')}\n${o.blurb}',
       child: locked
           ? MouseRegion(cursor: SystemMouseCursors.forbidden, child: tile)
@@ -914,12 +937,12 @@ class _CoachSelectState extends State<_CoachSelect> {
           children: [
             Row(
               children: [
-                const Expanded(
-                  child: PxHeader('Coach', accent: AppColors.accentGreen),
+                Expanded(
+                  child: PxHeader(tr('Coach'), accent: AppColors.accentGreen),
                 ),
                 PxChip(
                   key: const ValueKey('coach-ai'),
-                  label: keys.hasKey ? 'AI DIALOGUE ON' : 'ADD AI KEY',
+                  label: keys.hasKey ? tr('AI DIALOGUE ON') : tr('ADD AI KEY'),
                   selected: keys.hasKey,
                   accent: AppColors.accentGreen,
                   onPressed: () => showAgnesKeyDialog(context),
@@ -928,9 +951,11 @@ class _CoachSelectState extends State<_CoachSelect> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Pick what you want to train, then a coach who trains it. '
-              'Their objectives become yours for the game, with quick '
-              'checks and live tasks.',
+              tr(
+                'Pick what you want to train, then a coach who trains it. '
+                'Their objectives become yours for the game, with quick '
+                'checks and live tasks.',
+              ),
               style: AppType.bodySecondary(size: AppType.minBody),
             ),
             const SizedBox(height: 12),
@@ -1018,7 +1043,7 @@ class _ObjectiveFilter extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
               color: AppColors.accent,
               child: Text(
-                'RECOMMENDED',
+                tr('RECOMMENDED'),
                 style: AppType.label(
                   size: AppType.minCaption,
                   color: PixelPalette.ink,
@@ -1053,13 +1078,13 @@ class _CoachTile extends StatelessWidget {
     final c = coach;
     final accent = c?.accent ?? AppColors.textSecondary;
     final tip = c == null
-        ? 'Play without a coach'
+        ? tr('Play without a coach')
         : '${c.blurb}\n'
               '${c.objectives.map((t) => '${t.label}: ${t.blurb}').join('\n')}';
     final chips = TagRow(
       key: ValueKey('coach-tags-${c?.name ?? 'none'}'),
       c == null
-          ? const [TagChip('Quiet game')]
+          ? [TagChip(tr('Quiet game'))]
           : [for (final t in c.objectives) objectiveChip(t)],
       wrap: true,
     );
@@ -1095,7 +1120,7 @@ class _CoachTile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      c?.title ?? 'No coach',
+                      c?.shownName ?? tr('No coach'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.bodyPrimary(
@@ -1104,7 +1129,7 @@ class _CoachTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      c?.role ?? 'Just you and the board',
+                      c?.role ?? tr('Just you and the board'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.bodySecondary(size: AppType.minBody),
@@ -1134,16 +1159,18 @@ class _PlayerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = session.profile?.username ?? 'Player';
+    final name = session.profile?.username ?? tr('Player');
     final lines = practice
         ? [
-            'PRACTICE',
-            'HIGHEST TIER: ${PracticeProgress.instance.highest.label.toUpperCase()}',
+            tr('PRACTICE'),
+            tr('HIGHEST TIER: {tier}', {
+              'tier': PracticeProgress.instance.highest.label.toUpperCase(),
+            }),
           ]
         : _ratingLines(session.profile);
 
     return PxPanel(
-      title: 'Player 1',
+      title: tr('Player 1'),
       child: Row(
         children: [
           PxBox(
@@ -1176,9 +1203,9 @@ class _PlayerCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 if (session.readingRatings)
-                  const PxLoader(
-                    key: ValueKey('ratings-loading'),
-                    label: 'Reading ratings',
+                  PxLoader(
+                    key: const ValueKey('ratings-loading'),
+                    label: tr('Reading ratings'),
                     block: 6,
                     center: false,
                   )
@@ -1194,15 +1221,24 @@ class _PlayerCard extends StatelessWidget {
 }
 
 List<String> _ratingLines(PlayerProfile? profile) {
-  if (profile == null) return const ['RATING UNAVAILABLE'];
+  if (profile == null) return [tr('RATING UNAVAILABLE')];
   final r = profile.ratings;
   final out = <String>[
     for (final k in const ['bullet', 'blitz', 'rapid'])
-      if (r[k] != null) '${k.toUpperCase()} ${r[k]}',
+      if (r[k] case final v?)
+        switch (k) {
+          'bullet' => tr('BULLET {rating}', {'rating': v}),
+          'blitz' => tr('BLITZ {rating}', {'rating': v}),
+          _ => tr('RAPID {rating}', {'rating': v}),
+        },
   ];
   if (out.isNotEmpty) return out;
-  if (profile.rating != null) return ['RATING ${profile.rating}'];
-  return const ['RATING UNAVAILABLE'];
+  if (profile.rating != null) {
+    return [
+      tr('RATING {rating}', {'rating': profile.rating}),
+    ];
+  }
+  return [tr('RATING UNAVAILABLE')];
 }
 
 /// "ELO 1240": label and value in one face and size, a tight gap between.
@@ -1217,7 +1253,7 @@ class _Elo extends StatelessWidget {
     TextSpan(
       children: [
         TextSpan(
-          text: 'ELO',
+          text: tr('ELO'),
           style: AppType.label(color: AppColors.textPrimary),
         ),
         const WidgetSpan(child: SizedBox(width: 4)),

@@ -12,6 +12,7 @@ import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/history/famous_dialogue.dart';
 import 'package:chessdex/history/game_history.dart';
 import 'package:chessdex/history/share_links.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/feedback/feedback_system.dart';
 import 'package:chessdex/ui/feedback/music_system.dart';
 import 'package:chessdex/openings/book_stars.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
   final container = ProviderContainer();
   await container.read(appControllerProvider).bootstrap();
   await AppSettings.instance.load();
+  await I18n.instance.use(AppSettings.instance.appLanguage);
   await PracticeProgress.instance.load();
   unawaited(AgnesKeyStore.instance.load());
   await BookStars.instance.load();
@@ -58,11 +60,26 @@ class ChessDexApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
-    return MaterialApp.router(
-      title: 'ChessDex',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      routerConfig: router,
+    return ListenableBuilder(
+      listenable: I18n.instance,
+      builder: (context, _) {
+        final language = I18n.instance.language;
+        return MaterialApp.router(
+          title: 'ChessDex',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.dark(),
+          locale: language.locale,
+          supportedLocales: [for (final l in AppLanguage.values) l.locale],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          routerConfig: router,
+          // Most text is translated outside the widget tree, so a language
+          // change rebuilds every screen.
+          builder: (context, child) => KeyedSubtree(
+            key: ValueKey(language),
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
     );
   }
 }

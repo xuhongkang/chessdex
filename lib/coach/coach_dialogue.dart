@@ -3,6 +3,7 @@ import 'package:chessdex/coach/agnes_key_store.dart';
 import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/coach/coach_reader.dart';
 import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// What the coach may talk about right now. [points] are ranked and already
 /// checked against the board; the director picks one the coach hasn't said.
@@ -81,9 +82,9 @@ class AgnesDialogue implements CoachDialogue {
 }
 
 String coachSystemPrompt(CoachId who) =>
-    'You are ${who.title}, ${who.role.toLowerCase()}. You are the player\'s '
+    'You are ${who.title}, ${who.roleEn.toLowerCase()}. You are the player\'s '
     'COACH, sitting on their side of the board during their chess game. '
-    'Personality: ${who.blurb}\n'
+    'Personality: ${who.blurbEn}\n'
     'Voice: ${who.voice}\n'
     'You are given a TALKING POINT that a chess engine has already checked. '
     'Say it to the player in your own words and voice.\n'
@@ -155,13 +156,23 @@ String? guardCoachLine(String raw, {Set<String>? allowed}) {
   if (text.isEmpty) return null;
   if (_sanMove.hasMatch(text) || _moveAdvice.hasMatch(text)) return null;
   if (allowed != null && !allowed.containsAll(squaresIn(text))) return null;
-  if (soundsPerformative(text)) return null;
-  final sentences = RegExp(r'[^.!?]+[.!?]+|[^.!?]+$')
+  // The catchphrase list blocks put-on accents in English lines. In Spanish
+  // those same words and the opening marks ¿ ¡ are ordinary writing.
+  if (I18n.instance.language == AppLanguage.en && soundsPerformative(text)) {
+    return null;
+  }
+  final sentences = RegExp(r'[^.!?。！？]+[.!?。！？]+|[^.!?。！？]+$')
       .allMatches(text)
       .map((m) => m.group(0)!.trim())
       .where((s) => s.isNotEmpty);
-  text = sentences.take(2).join(' ');
-  if (text.length > 220) text = '${text.substring(0, 217).trimRight()}…';
+  final chinese = I18n.instance.language.isChinese;
+  text = sentences.take(2).join(chinese ? '' : ' ');
+  if (text.length > 220) {
+    final cut = text.substring(0, 220);
+    final space = cut.lastIndexOf(' ');
+    text = (space > 160 && !chinese ? cut.substring(0, space) : cut)
+        .trimRight();
+  }
   return text;
 }
 

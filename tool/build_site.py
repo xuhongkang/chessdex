@@ -2,9 +2,10 @@
 """Build the landing page: copy docs/ to OUT and bake in the latest release.
 
 The version line, per-platform download buttons and the release-data JSON in
-docs/index.html are filled from the latest GitHub release (via `gh`), and a
-release.json is written next to the page. With no release (or no `gh`), the
-page is copied unchanged and its links stay on the Releases page.
+docs/index.html are filled from the latest GitHub release (via `gh`), the
+version goes into the page's schema.org data, and a release.json is written
+next to the page. With no release (or no `gh`), the page is copied unchanged
+and its links stay on the Releases page. A sitemap.xml is always written.
 
     python3 tool/build_site.py _site
 """
@@ -19,6 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SITE = "https://xuhongkang.github.io/ChessDex/"
 
 
 def latest_release():
@@ -71,7 +73,24 @@ def bake(page, release):
         r'(<script type="application/json" id="release-data">)null(</script>)',
         lambda m: m[1] + data + m[2], page)
     assert n == 1, "release-data not found"
+
+    facts = f'"softwareVersion": {json.dumps(release["version"])},'
+    if release["published"]:
+        facts += f' "datePublished": {json.dumps(release["published"])},'
+    page, n = re.subn(
+        r'(<script type="application/ld\+json" id="structured-data">\s*\{)',
+        lambda m: f"{m[1]}\n    {facts}", page)
+    assert n == 1, "structured-data not found"
     return page
+
+
+def sitemap(lastmod):
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"  <url><loc>{SITE}</loc><lastmod>{lastmod}</lastmod></url>\n"
+        "</urlset>\n"
+    )
 
 
 def main():
@@ -87,6 +106,7 @@ def main():
         print(f"Baked v{release['version']} with {len(release['assets'])} downloads into {out}/")
     else:
         print(f"Copied docs/ to {out}/")
+    (out / "sitemap.xml").write_text(sitemap(datetime.date.today().isoformat()), encoding="utf-8")
 
 
 if __name__ == "__main__":

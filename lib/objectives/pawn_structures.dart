@@ -1,19 +1,26 @@
 import 'package:chess/chess.dart' as ch;
 
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/lists.dart';
 import 'package:chessdex/objectives/board_reads.dart';
 
 /// Named middlegame pawn structures, read from the pawns alone. Each one
 /// has a standard plan for the side that owns it and for the side facing
 /// it.
 enum PawnStructureKind {
-  iqp('Isolated queen\'s pawn'),
-  hanging('Hanging pawns'),
-  carlsbad('Carlsbad'),
-  maroczy('Maroczy bind'),
-  chain('Locked pawn chain');
+  iqp,
+  hanging,
+  carlsbad,
+  maroczy,
+  chain;
 
-  const PawnStructureKind(this.label);
-  final String label;
+  String get label => switch (this) {
+    iqp => tr('Isolated queen\'s pawn'),
+    hanging => tr('Hanging pawns'),
+    carlsbad => tr('Carlsbad'),
+    maroczy => tr('Maroczy bind'),
+    chain => tr('Locked pawn chain'),
+  };
 }
 
 /// A structure on the board. [mine]: the player owns it (the isolated or
@@ -86,14 +93,16 @@ StructureRead? readStructure(BoardReads r) {
         for (final s in hit.$1) abs(s, owner),
         for (final s in hit.$2) abs(s, !owner),
       };
-      final who = owner ? 'Yours' : 'Theirs';
+      final args = {'structure': kind.label, 'squares': listJoin(squares)};
       return StructureRead(
         kind,
         mine: kind == PawnStructureKind.chain || owner,
         squares: squares,
         facts: kind == PawnStructureKind.chain
-            ? '${kind.label}: ${squares.join(', ')}'
-            : '${kind.label} ($who): ${squares.join(', ')}',
+            ? tr('{structure}: {squares}', args)
+            : owner
+            ? tr('{structure} (Yours): {squares}', args)
+            : tr('{structure} (Theirs): {squares}', args),
       );
     }
   }

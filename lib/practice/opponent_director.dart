@@ -259,28 +259,39 @@ class OpponentDirector extends ChangeNotifier {
       if (ply - _lastPly < gap) return false;
       if ((_uses[cue] ?? 0) >= _maxUses(cue)) return false;
     }
-    final pool = who.lines(cue).where((l) => !_spoken.contains(l)).toList();
+    final shown = who.lines(cue);
+    final english = who.linesEn(cue);
+    final pool = [
+      for (var i = 0; i < shown.length; i++)
+        if (!_spoken.contains(shown[i])) i,
+    ];
     if (pool.isEmpty) return false;
-    final raw = pool[_rng.nextInt(pool.length)];
-    _spoken.add(raw);
+    final pick = pool[_rng.nextInt(pool.length)];
+    _spoken.add(shown[pick]);
     _lastPly = ply;
     _uses[cue] = (_uses[cue] ?? 0) + 1;
-    final line = OpponentLine(cue, raw, ply);
+    final line = OpponentLine(cue, shown[pick], ply);
     if (_wantsDialogue(cue, ply, force: force) && cue != CoachCue.start) {
-      unawaited(_write(cue, ply, line));
+      unawaited(_write(cue, ply, line, english[pick]));
     } else {
       _push(line);
     }
     return true;
   }
 
-  Future<void> _write(CoachCue cue, int ply, OpponentLine fallback) async {
+  /// [example] is [fallback] in English, for the prompt.
+  Future<void> _write(
+    CoachCue cue,
+    int ply,
+    OpponentLine fallback,
+    String example,
+  ) async {
     final gen = _generation;
     _lastAiPly = ply;
     aiUsed++;
     String? text;
     try {
-      text = await dialogue!.say(opponent!, _moment(cue)!, fallback.text);
+      text = await dialogue!.say(opponent!, _moment(cue)!, example);
     } catch (_) {
       text = null;
     }
@@ -297,9 +308,9 @@ class OpponentDirector extends ChangeNotifier {
 }
 
 String opponentSystemPrompt(PracticeOpponent who) =>
-    'You are ${who.title}, ${who.role.toLowerCase()}, age ${who.age}, '
+    'You are ${who.title}, ${who.roleEn.toLowerCase()}, age ${who.age}, '
     'playing a casual chess game AGAINST the person you are talking to. '
-    '${who.blurb} ${who.background}\n'
+    '${who.blurbEn} ${who.backgroundEn}\n'
     'Voice: ${who.voice}\n'
     'Attitude: ${who.attitude.blurb}\n'
     'Rules:\n'

@@ -1,6 +1,10 @@
+// i18n: content
+
 import 'package:chess/chess.dart' as ch;
 
 import 'package:chessdex/board/board_arrow.dart';
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/notation.dart';
 import 'package:chessdex/keywords/keyword_examples.dart';
 
 /// How a keyword talks to the board while hovered.
@@ -21,7 +25,7 @@ class KeywordBoardEffect {
     this.highlightSquares = const {},
     this.arrows = const [],
     this.demoFen,
-    this.demoCaption,
+    this._demoCaption,
   });
 
   final KeywordBoardMode mode;
@@ -31,7 +35,11 @@ class KeywordBoardEffect {
   /// position and are dropped when the demo falls back to the live board).
   final List<BoardArrow> arrows;
   final String? demoFen;
-  final String? demoCaption;
+  final String? _demoCaption;
+  String? get demoCaption => switch (_demoCaption) {
+    final c? => Notation.line(tr(c)),
+    null => null,
+  };
 
   static const none = KeywordBoardEffect(mode: KeywordBoardMode.none);
 }
@@ -42,13 +50,18 @@ typedef KeywordBoardBuilder = KeywordBoardEffect Function(ch.Chess live);
 class KeywordDefinition {
   const KeywordDefinition({
     required this.id,
-    required this.gloss,
+    required this._gloss,
     this.aliases = const [],
     this.board = _noBoard,
   });
 
+  /// The keyword in English: the lookup key, also its display name.
   final String id;
-  final String gloss;
+
+  /// The keyword as shown to the player.
+  String get name => tr(id);
+  final String _gloss;
+  String get gloss => tr(_gloss);
   final List<String> aliases;
   final KeywordBoardBuilder board;
 

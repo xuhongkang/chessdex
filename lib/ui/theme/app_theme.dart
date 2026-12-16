@@ -8,7 +8,7 @@ abstract final class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      fontFamily: AppType.bodyFamily,
+      fontFamily: AppType.bodyFont,
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,
       hoverColor: Colors.transparent,
@@ -31,7 +31,7 @@ abstract final class AppTheme {
         onSurface: AppColors.textPrimary,
       ),
       textTheme: base.textTheme.apply(
-        fontFamily: AppType.bodyFamily,
+        fontFamily: AppType.bodyFont,
         bodyColor: AppColors.textPrimary,
         displayColor: AppColors.textPrimary,
       ),

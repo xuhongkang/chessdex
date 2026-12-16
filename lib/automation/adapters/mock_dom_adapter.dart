@@ -8,6 +8,7 @@ import 'package:chessdex/engine/chess_engine.dart';
 import 'package:chessdex/engine/engine_factory.dart';
 import 'package:chessdex/engine/practice_difficulty.dart';
 import 'package:chessdex/tactics/move_insight.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Offline practice opponent powered by a local Stockfish (UCI Elo tiers).
 class MockDomAdapter implements ChessPlatformAdapter {
@@ -22,36 +23,36 @@ class MockDomAdapter implements ChessPlatformAdapter {
          loginUrl: 'practice://local',
          lobbyUrl: 'practice://local',
          selectors: const {},
-         timeControls: const [
+         timeControls: [
            TimeControlOption(
              id: 'unlimited',
-             label: 'Unlimited',
+             label: tr('Unlimited'),
              minutes: 0,
              increment: 0,
              category: 'unlimited',
            ),
-           TimeControlOption(
+           const TimeControlOption(
              id: '1+0',
              label: '1+0',
              minutes: 1,
              increment: 0,
              category: 'bullet',
            ),
-           TimeControlOption(
+           const TimeControlOption(
              id: '3+2',
              label: '3+2',
              minutes: 3,
              increment: 2,
              category: 'blitz',
            ),
-           TimeControlOption(
+           const TimeControlOption(
              id: '5+0',
              label: '5+0',
              minutes: 5,
              increment: 0,
              category: 'blitz',
            ),
-           TimeControlOption(
+           const TimeControlOption(
              id: '10+0',
              label: '10+0',
              minutes: 10,

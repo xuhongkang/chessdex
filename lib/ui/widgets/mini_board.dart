@@ -165,7 +165,7 @@ class MiniBoard extends StatelessWidget {
             shadowDepth: 0,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
             child: Text(
-              '${t.label}!',
+              t.callout,
               maxLines: 1,
               style: AppType.display(size: height * 0.42, color: color),
             ),

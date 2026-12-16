@@ -1,3 +1,5 @@
+import 'package:chessdex/i18n/i18n.dart';
+
 /// Practice strength tiers: think time per tier. How moves are chosen at a
 /// given rating is [HumanStyle.forElo].
 enum PracticeDifficulty {
@@ -14,12 +16,26 @@ enum PracticeDifficulty {
   const PracticeDifficulty({
     required this.elo,
     required this.label,
-    required this.subtitle,
-  });
+    required String subtitle,
+  }) : subtitleEn = subtitle;
 
   final int elo;
   final String label;
-  final String subtitle;
+
+  /// English [subtitle], for saved game records.
+  final String subtitleEn;
+
+  String get subtitle => switch (this) {
+    rating250 => tr('Novice'),
+    rating500 => tr('Learner'),
+    rating750 => tr('Casual'),
+    beginner => tr('Beginner'),
+    intermediate => tr('Intermediate'),
+    club => tr('Club'),
+    advanced => tr('Advanced'),
+    expert => tr('Expert'),
+    master => tr('Master'),
+  };
 
   /// Base think time per move.
   Duration get moveTime {

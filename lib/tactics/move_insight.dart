@@ -1,5 +1,6 @@
 import 'package:chess/chess.dart' as ch;
 
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/tactics/accuracy.dart';
 
 /// Engine-free move commentary: tactical motifs and a chess.com-style grade.
@@ -18,9 +19,21 @@ enum MoveGrade {
   blunder('??', 'Blunder'),
   book('BK', 'Book');
 
-  const MoveGrade(this.glyph, this.label);
+  const MoveGrade(this.glyph, this.en);
   final String glyph;
-  final String label;
+
+  /// English name, for logs and prompts.
+  final String en;
+
+  String get label => switch (this) {
+    brilliant => tr('Brilliant'),
+    great => tr('Great move'),
+    interesting => tr('Bold'),
+    dubious => tr('Questionable'),
+    mistake => tr('Mistake'),
+    blunder => tr('Blunder'),
+    book => tr('Book'),
+  };
 }
 
 enum TacticKind {
@@ -31,8 +44,23 @@ enum TacticKind {
   doubleCheck('DOUBLE CHECK'),
   checkmate('CHECKMATE');
 
-  const TacticKind(this.label);
-  final String label;
+  const TacticKind(this.en);
+
+  /// English call-out, for logs, prompts and stored notes.
+  final String en;
+
+  /// Board call-out as shown (`FORK`).
+  String get label => switch (this) {
+    fork => tr('FORK'),
+    pin => tr('PIN'),
+    skewer => tr('SKEWER'),
+    discovered => tr('DISCOVERED'),
+    doubleCheck => tr('DOUBLE CHECK'),
+    checkmate => tr('CHECKMATE'),
+  };
+
+  /// [label] with its exclamation (`FORK!`).
+  String get callout => tr('{tactic}!', {'tactic': label});
 }
 
 class TacticHit {
@@ -44,7 +72,7 @@ class TacticHit {
   final List<String> targets;
 
   @override
-  String toString() => '${kind.label} $from>${targets.join(",")}';
+  String toString() => '${kind.en} $from>${targets.join(",")}';
 }
 
 /// Engine depth a grade needs before it is shown as settled.
@@ -65,8 +93,61 @@ class MoveInsight {
   final MoveGrade? grade;
   final List<TacticHit> tactics;
 
-  /// Short human reason ("Hangs the knight", "Allows mate in 1").
+  /// Short human reason ("Hangs the knight", "Allows mate in 1"), in
+  /// English; show it through [noteText].
   final String? note;
+
+  /// [note] in the player's language.
+  String? get noteText => noteFor(note);
+
+  /// An English [note] in the player's language.
+  static String? noteFor(String? note) {
+    if (note == null) return null;
+    final hang = RegExp(r'^Hangs the (\w+)(?: on ([a-h][1-8]))?$')
+        .firstMatch(note);
+    if (hang != null) {
+      final piece = pieceNoun(hang[1]!);
+      return hang[2] == null
+          ? tr('Hangs the {piece}', {'piece': piece})
+          : tr('Hangs the {piece} on {square}', {
+              'piece': piece,
+              'square': hang[2],
+            });
+    }
+    for (final k in TacticKind.values) {
+      if (note == k.en) return k.label;
+    }
+    return switch (note) {
+      'Checkmate' => tr('Checkmate'),
+      'Allows mate in 1' => tr('Allows mate in 1'),
+      'Sacrifice that wins it back' => tr('Sacrifice that wins it back'),
+      'Speculative sacrifice' => tr('Speculative sacrifice'),
+      'Wins material' => tr('Wins material'),
+      'Loses material' => tr('Loses material'),
+      'Early queen sortie' => tr('Early queen sortie'),
+      'King walk gives up castling' => tr('King walk gives up castling'),
+      'A big swing against you' => tr('A big swing against you'),
+      'Makes your position clearly worse' => tr(
+        'Makes your position clearly worse',
+      ),
+      'Makes your position a little worse' => tr(
+        'Makes your position a little worse',
+      ),
+      _ => note,
+    };
+  }
+
+  /// An English piece name (`knight`) as a noun in the player's language.
+  static String pieceNoun(String name) => switch (name) {
+    'pawn' => tr('pawn'),
+    'knight' => tr('knight'),
+    'bishop' => tr('bishop'),
+    'rook' => tr('rook'),
+    'queen' => tr('queen'),
+    'king' => tr('king'),
+    'piece' => tr('piece'),
+    _ => name,
+  };
 
   /// Engine depth behind [grade]: null when no engine runs (the quick read
   /// is final), 0 while only the quick read is in.
@@ -286,7 +367,7 @@ MoveInsight analyzeMove(
       byWhite: white,
       grade: MoveGrade.great,
       tactics: tactics,
-      note: tactics.isNotEmpty ? tactics.first.kind.label : 'Wins material',
+      note: tactics.isNotEmpty ? tactics.first.kind.en : 'Wins material',
     );
   }
 

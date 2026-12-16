@@ -1,3 +1,5 @@
+import 'package:chessdex/i18n/i18n.dart';
+
 /// Letter grade from one side's point of view: of a position on a pawn
 /// scale, or of the player's running accuracy.
 enum PositionGrade {
@@ -11,9 +13,23 @@ enum PositionGrade {
   dMinus('D-', 'Losing'),
   f('F', 'Lost');
 
-  const PositionGrade(this.letter, this.label);
+  const PositionGrade(this.letter, this.en);
   final String letter;
-  final String label;
+
+  /// English description, for prompts.
+  final String en;
+
+  String get label => switch (this) {
+    sPlus => tr('Crushing'),
+    s => tr('Winning'),
+    aPlus => tr('Clearly better'),
+    a => tr('Better'),
+    b => tr('Even'),
+    c => tr('Slightly worse'),
+    d => tr('Worse'),
+    dMinus => tr('Losing'),
+    f => tr('Lost'),
+  };
 
   /// [cp] is from the graded side (positive = good for them).
   static PositionGrade fromCentipawns(int cp) {

@@ -7,6 +7,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Checks GitHub Releases for a newer build and downloads the asset for this
 /// platform. No server of our own — public `releases/latest` only.
@@ -59,18 +60,22 @@ class AppUpdater {
   /// What the user should do after the downloaded file opens.
   static String installHint() {
     if (Platform.isMacOS) {
-      return 'Drag ChessDex into Applications (replace the old one), then reopen.';
+      return tr(
+        'Drag ChessDex into Applications (replace the old one), then reopen.',
+      );
     }
     if (Platform.isWindows) {
-      return 'Extract the zip and replace your ChessDex folder, then reopen.';
+      return tr(
+        'Extract the zip and replace your ChessDex folder, then reopen.',
+      );
     }
     if (Platform.isLinux) {
-      return 'Extract the archive over your ChessDex folder, then reopen.';
+      return tr('Extract the archive over your ChessDex folder, then reopen.');
     }
     if (Platform.isAndroid) {
-      return 'Allow the install if asked, then open the new ChessDex.';
+      return tr('Allow the install if asked, then open the new ChessDex.');
     }
-    return 'Install the update, then reopen ChessDex.';
+    return tr('Install the update, then reopen ChessDex.');
   }
 
   Future<AppUpdate?> check() async {

@@ -51,6 +51,12 @@ flutter:
     - assets/coaches/
     - assets/opponents/
     - assets/famous/
+    - assets/i18n/en/
+    - assets/i18n/zh_Hans/
+    - assets/i18n/zh_Hant/
+    - assets/i18n/fr/
+    - assets/i18n/ru/
+    - assets/i18n/es/
   fonts:
     - family: PressStart2P
       fonts:
@@ -58,3 +64,9 @@ flutter:
     - family: Jersey10
       fonts:
         - asset: assets/fonts/Jersey10-Regular.ttf
+    - family: FusionPixelSC
+      fonts:
+        - asset: assets/fonts/FusionPixel-SC.otf
+    - family: FusionPixelTC
+      fonts:
+        - asset: assets/fonts/FusionPixel-TC.otf

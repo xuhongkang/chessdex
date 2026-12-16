@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 class StockfishInstallProgress {
   const StockfishInstallProgress({
@@ -27,10 +28,18 @@ class StockfishInstallProgress {
   String get label {
     if (totalBytes != null && totalBytes! > 0) {
       final pct = ((fraction ?? 0) * 100).round();
-      return '$phase · $pct% (${_mb(receivedBytes)} / ${_mb(totalBytes!)} MB)';
+      return tr('{phase} · {percent}% ({done} / {total} MB)', {
+        'phase': phase,
+        'percent': pct,
+        'done': _mb(receivedBytes),
+        'total': _mb(totalBytes!),
+      });
     }
     if (receivedBytes > 0) {
-      return '$phase · ${_mb(receivedBytes)} MB';
+      return tr('{phase} · {done} MB', {
+        'phase': phase,
+        'done': _mb(receivedBytes),
+      });
     }
     return phase;
   }
@@ -107,10 +116,10 @@ class StockfishInstaller {
   }) async {
     if (!requiresDownload) {
       onProgress?.call(
-        const StockfishInstallProgress(
+        StockfishInstallProgress(
           receivedBytes: 0,
           totalBytes: 1,
-          phase: 'Ready',
+          phase: tr('Ready'),
         ),
       );
       return '';
@@ -123,7 +132,7 @@ class StockfishInstaller {
         StockfishInstallProgress(
           receivedBytes: await target.length(),
           totalBytes: await target.length(),
-          phase: 'Already installed',
+          phase: tr('Already installed'),
         ),
       );
       return target.path;
@@ -134,10 +143,10 @@ class StockfishInstaller {
     debugPrint('StockfishInstaller: downloading $url');
 
     onProgress?.call(
-      const StockfishInstallProgress(
+      StockfishInstallProgress(
         receivedBytes: 0,
         totalBytes: null,
-        phase: 'Connecting',
+        phase: tr('Connecting'),
       ),
     );
 
@@ -161,7 +170,7 @@ class StockfishInstaller {
             StockfishInstallProgress(
               receivedBytes: received,
               totalBytes: total,
-              phase: 'Downloading',
+              phase: tr('Downloading'),
             ),
           );
         }
@@ -174,7 +183,7 @@ class StockfishInstaller {
         StockfishInstallProgress(
           receivedBytes: await File(archivePath).length(),
           totalBytes: await File(archivePath).length(),
-          phase: 'Extracting',
+          phase: tr('Extracting'),
         ),
       );
 
@@ -186,7 +195,7 @@ class StockfishInstaller {
         StockfishInstallProgress(
           receivedBytes: await target.length(),
           totalBytes: await target.length(),
-          phase: 'Installed',
+          phase: tr('Installed'),
         ),
       );
       return target.path;
@@ -309,14 +318,14 @@ class StockfishInstaller {
 /// Formats a human-friendly remaining hint while downloading.
 String stockfishEtaHint(StockfishInstallProgress progress, DateTime started) {
   final frac = progress.fraction;
-  if (frac == null || frac <= 0.02) return 'This is a one-time install.';
+  if (frac == null || frac <= 0.02) return tr('This is a one-time install.');
   final elapsed = DateTime.now().difference(started).inMilliseconds;
-  if (elapsed < 500) return 'This is a one-time install.';
+  if (elapsed < 500) return tr('This is a one-time install.');
   final totalMs = elapsed / frac;
   final left = Duration(milliseconds: math.max(0, (totalMs - elapsed).round()));
-  if (left.inSeconds < 2) return 'Almost done…';
+  if (left.inSeconds < 2) return tr('Almost done');
   if (left.inMinutes >= 1) {
-    return 'About ${left.inMinutes} min left';
+    return tr('About {minutes} min left', {'minutes': left.inMinutes});
   }
-  return 'About ${left.inSeconds}s left';
+  return tr('About {seconds}s left', {'seconds': left.inSeconds});
 }

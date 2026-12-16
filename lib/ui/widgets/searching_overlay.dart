@@ -6,6 +6,7 @@ import 'package:chessdex/ui/arcade/px_sprite.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_motion.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Matchmaking screen: a marquee of pieces marching across, blinking
 /// status, and a cancel key.
@@ -56,7 +57,7 @@ class _SearchingOverlayState extends State<SearchingOverlay>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'SEARCHING',
+                  tr('SEARCHING'),
                   style: AppType.display(size: 24, color: AppColors.accent),
                 ),
                 PxBlink(
@@ -73,7 +74,7 @@ class _SearchingOverlayState extends State<SearchingOverlay>
             ],
             const SizedBox(height: 32),
             PxButton(
-              title: 'Cancel',
+              title: tr('Cancel'),
               dense: true,
               expand: false,
               accent: AppColors.accentHot,

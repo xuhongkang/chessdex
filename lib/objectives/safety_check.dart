@@ -1,5 +1,6 @@
 import 'package:chess/chess.dart' as ch;
 
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/objectives/board_reads.dart';
 
 /// What a move allows the other side, read before it is played: their
@@ -67,7 +68,7 @@ class SafetyCheck {
       captures: captures,
       loose: [
         for (final sq in reads.hanging(mine: true))
-          '${reads.nameAt(sq)} on $sq',
+          tr('{piece} on {square}', {'piece': reads.nameAt(sq), 'square': sq}),
       ],
     );
   }

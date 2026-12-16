@@ -127,6 +127,7 @@ void main() {
     final tarrasch = find.byKey(const ValueKey('kw-person-Tarrasch'));
     expect(tarrasch, findsNWidgets(2), reason: 'on the card and in the list');
 
+    await tester.ensureVisible(tarrasch.first);
     await tester.tap(tarrasch.first);
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const ValueKey('kw-person-card-Tarrasch')), findsOne);

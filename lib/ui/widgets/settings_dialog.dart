@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/coach/agnes_key_store.dart';
 import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 import 'package:chessdex/objectives/objectives_controller.dart';
 import 'package:chessdex/objectives/objectives_store.dart';
@@ -28,11 +29,11 @@ Future<void> showSettings(
   return showPxDialog<void>(
     context: context,
     builder: (context) => PxDialogFrame(
-      title: 'Settings',
+      title: tr('Settings'),
       maxWidth: 520,
       actions: [
         PxButton(
-          title: 'Done',
+          title: tr('Done'),
           primary: true,
           dense: true,
           expand: false,
@@ -57,7 +58,7 @@ class SettingsButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return PxIconButton(
       icon: PxIcons.gear,
-      tooltip: 'Settings',
+      tooltip: tr('Settings'),
       onPressed: () =>
           showSettings(context, store: ref.read(objectivesStoreProvider)),
     );
@@ -99,14 +100,14 @@ class _SettingsBodyState extends State<_SettingsBody> {
     final app = AppSettings.instance;
     final sound = FeedbackSystem.instance.settings;
     return ListenableBuilder(
-      listenable: Listenable.merge([app, sound]),
+      listenable: Listenable.merge([app, sound, I18n.instance]),
       builder: (context, _) => SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.inGame) ...[
               Text(
-                'Live game — the clock keeps running while you are here.',
+                tr('Live game — the clock keeps running while you are here.'),
                 style: AppType.bodySecondary(
                   size: AppType.minBody,
                   color: AppColors.accentHot,
@@ -114,103 +115,108 @@ class _SettingsBodyState extends State<_SettingsBody> {
               ),
               const SizedBox(height: 12),
             ],
-            const PxHeader('Sound', accent: AppColors.accentGreen),
+            PxHeader(tr('Sound'), accent: AppColors.accentGreen),
             PxToggle(
-              label: 'Sound effects',
-              caption: 'M toggles anywhere',
+              label: tr('Sound effects'),
+              caption: tr('V toggles anywhere'),
               value: sound.sfxEnabled,
               onChanged: (v) => sound.update(sfxEnabled: v),
             ),
             PxSlider(
-              label: 'Master',
+              label: tr('Master volume'),
               value: sound.masterVolume,
               enabled: sound.sfxEnabled,
               onChanged: (v) => sound.update(masterVolume: v),
             ),
             PxSlider(
-              label: 'Game',
+              label: tr('Game'),
               value: sound.gameVolume,
               enabled: sound.sfxEnabled,
               onChanged: (v) => sound.update(gameVolume: v),
             ),
             PxSlider(
-              label: 'Menus',
+              label: tr('Menus'),
               value: sound.actionVolume,
               enabled: sound.sfxEnabled,
               onChanged: (v) => sound.update(actionVolume: v),
             ),
             PxToggle(
-              label: 'Music',
-              caption: 'N toggles anywhere',
+              label: tr('Music'),
+              caption: tr('M toggles anywhere'),
               value: sound.musicEnabled,
               onChanged: (v) => sound.update(musicEnabled: v),
             ),
             PxSlider(
-              label: 'Music volume',
+              label: tr('Music volume'),
               value: sound.musicVolume,
               enabled: sound.musicEnabled,
               onChanged: (v) => sound.update(musicVolume: v),
             ),
             const SizedBox(height: 16),
-            const PxHeader('Board', accent: AppColors.accentBlue),
+            PxHeader(tr('Board'), accent: AppColors.accentBlue),
             PxToggle(
-              label: 'Coordinates',
+              label: tr('Coordinates'),
               value: app.showCoordinates,
               onChanged: (v) => app.update(showCoordinates: v),
             ),
             PxToggle(
-              label: 'Legal move hints',
-              caption: 'Dots on squares the selected piece can reach',
+              label: tr('Legal move hints'),
+              caption: tr('Dots on squares the selected piece can reach'),
               value: app.showLegalMoves,
               onChanged: (v) => app.update(showLegalMoves: v),
             ),
             PxToggle(
-              label: 'Slide pieces',
+              label: tr('Slide pieces'),
               value: app.animatePieces,
               onChanged: (v) => app.update(animatePieces: v),
             ),
             PxToggle(
-              label: 'Board effects',
-              caption: 'Capture bursts, check flash, promotion sparkle',
+              label: tr('Board effects'),
+              caption: tr('Capture bursts, check flash, promotion sparkle'),
               value: app.boardEffects,
               onChanged: (v) => app.update(boardEffects: v),
             ),
             PxToggle(
-              label: 'Move grades & tactics',
-              caption: '!! ! !? ?! ? ?? coins, FORK / PIN / SKEWER call-outs',
+              label: tr('Move grades & tactics'),
+              caption: tr(
+                '!! ! !? ?! ? ?? coins, FORK / PIN / SKEWER call-outs',
+              ),
               value: app.moveGrades,
               onChanged: (v) => app.update(moveGrades: v),
             ),
             PxToggle(
-              label: 'Objective markers',
-              caption: 'Small blue marks for what your objectives point at; hover one to find its objective',
+              label: tr('Objective markers'),
+              caption: tr(
+                'Small blue marks for what your objectives point at; hover one to find its objective',
+              ),
               value: app.objectiveMarks,
               onChanged: (v) => app.update(objectiveMarks: v),
             ),
             PxToggle(
-              label: 'Accuracy letter',
-              caption: 'S+ to F running accuracy by the material bar',
+              label: tr('Accuracy letter'),
+              caption: tr('S+ to F running accuracy by the material bar'),
               value: app.positionGrade,
               onChanged: (v) => app.update(positionGrade: v),
             ),
             const SizedBox(height: 16),
-            const PxHeader('Game', accent: AppColors.accent),
+            PxHeader(tr('Game'), accent: AppColors.accent),
             PxToggle(
-              label: 'Quick checks',
-              caption:
-                  'One-click reads every few moves (open or closed? where '
-                  'is the attack?). Off: objectives follow the board',
+              label: tr('Quick checks'),
+              caption: tr(
+                'One-click reads every few moves (open or closed? where '
+                'is the attack?). Off: objectives follow the board',
+              ),
               value: _checks,
               onChanged: _setChecks,
             ),
             PxToggle(
-              label: 'Confirm draw & resign',
-              caption: 'Press twice to send',
+              label: tr('Confirm draw & resign'),
+              caption: tr('Press twice to send'),
               value: app.confirmActions,
               onChanged: (v) => app.update(confirmActions: v),
             ),
             const SizedBox(height: 16),
-            const PxHeader('Coach dialogue', accent: AppColors.accentGreen),
+            PxHeader(tr('Coach dialogue'), accent: AppColors.accentGreen),
             const SizedBox(height: 6),
             ListenableBuilder(
               listenable: AgnesKeyStore.instance,
@@ -221,17 +227,22 @@ class _SettingsBodyState extends State<_SettingsBody> {
                     Expanded(
                       child: Text(
                         keys.hasKey
-                            ? 'Agnes AI key ${keys.masked}. Coach dialogue '
-                                  'is written about your position.'
-                            : 'No key. Coaches use their own lines and '
-                                  'read the board themselves.',
+                            ? tr(
+                                'Agnes AI key {key}. Coach dialogue '
+                                'is written about your position.',
+                                {'key': keys.masked},
+                              )
+                            : tr(
+                                'No key. Coaches use their own lines and '
+                                'read the board themselves.',
+                              ),
                         style: AppType.bodySecondary(size: AppType.minBody),
                       ),
                     ),
                     const SizedBox(width: 8),
                     PxButton(
                       key: const ValueKey('settings-agnes'),
-                      title: keys.hasKey ? 'Change' : 'Add key',
+                      title: keys.hasKey ? tr('Change') : tr('Add key'),
                       dense: true,
                       expand: false,
                       onPressed: () => showAgnesKeyDialog(context),
@@ -241,19 +252,19 @@ class _SettingsBodyState extends State<_SettingsBody> {
               },
             ),
             const SizedBox(height: 16),
-            const PxHeader('Controls', accent: AppColors.accentHot),
+            PxHeader(tr('Controls'), accent: AppColors.accentHot),
             const SizedBox(height: 6),
-            for (final (keys, what) in const [
-              ('Click / drag', 'Move a piece'),
-              ('Right-click', 'Mark a square'),
-              ('Right-drag', 'Draw an arrow'),
-              ('Type a move', 'Nf3, exd5, O-O, e8=Q or e2e4'),
-              ('Enter', 'Play the typed move'),
-              ('1 - 9', 'Play a book move, or pick between two'),
-              ('Esc', 'Cancel typing, deselect, clear marks'),
-              ('WASD / arrows', 'Move around menus'),
-              ('M', 'Music on / off'),
-              ('V', 'Sound on / off'),
+            for (final (keys, what) in [
+              (tr('Click / drag'), tr('Move a piece')),
+              (tr('Right-click'), tr('Mark a square')),
+              (tr('Right-drag'), tr('Draw an arrow')),
+              (tr('Type a move'), tr('Nf3, exd5, O-O, e8=Q or e2e4')),
+              (tr('Enter'), tr('Play the typed move')),
+              ('1 - 9', tr('Play a book move, or pick between two')),
+              (tr('Esc'), tr('Cancel typing, deselect, clear marks')),
+              (tr('WASD / arrows'), tr('Move around menus')),
+              ('M', tr('Music on / off')),
+              ('V', tr('Sound on / off')),
             ])
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),

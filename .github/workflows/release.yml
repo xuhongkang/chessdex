@@ -155,20 +155,27 @@ jobs:
         env:
           MACOS_SIGNING_P12_BASE64: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
           MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
           flutter build macos --release --build-name "$VERSION" --build-number "$BUILD_NUMBER"
-          # A stable self-signed identity keeps keychain "Always Allow"
-          # across updates; without it each release is ad-hoc signed.
+          # A Developer ID identity gets notarized so Gatekeeper opens the app
+          # cleanly; a self-signed one only keeps keychain "Always Allow"
+          # across updates; without either each release is ad-hoc signed.
+          DMG="ChessDex-$VERSION-macos.dmg"
           if [ -n "$MACOS_SIGNING_P12_BASE64" ]; then
             tool/macos_signing.sh ci-import
             tool/macos_signing.sh sign build/macos/Build/Products/Release/ChessDex.app
           else
             echo "::warning::No MACOS_SIGNING_P12_BASE64 secret; the app is ad-hoc signed and asks for the keychain again after every update."
           fi
-          tool/package_macos_dmg.sh \
-            build/macos/Build/Products/Release/ChessDex.app \
-            "ChessDex-$VERSION-macos.dmg" \
-            ChessDex
+          tool/package_macos_dmg.sh build/macos/Build/Products/Release/ChessDex.app "$DMG" ChessDex
+          if security find-identity -v -p codesigning | grep -q 'Developer ID Application:'; then
+            tool/macos_signing.sh notarize "$DMG"
+          else
+            echo "::warning::Not a Developer ID build; Gatekeeper will warn on first launch."
+          fi
 
       - name: Build Windows
         if: matrix.target == 'windows'
@@ -252,13 +259,9 @@ jobs:
           | Linux (x64) | \`ChessDex-$VERSION-linux-x64.tar.gz\` |
           | Android (arm64) | \`ChessDex-$VERSION-android-arm64.apk\` |
 
-          These builds are not code-signed by Apple or Microsoft:
-          - **macOS:** open the DMG and drag **ChessDex** onto **Applications**. The first
-            launch will warn that the app is from an unidentified developer — right-click
-            the app → **Open** (or run \`xattr -dr com.apple.quarantine /Applications/ChessDex.app\`).
-            Removing that Gatekeeper prompt for everyone requires an Apple Developer
-            Program membership, a Developer ID certificate, and notarization.
-          - **Windows:** unzip and run \`chessdex.exe\`; if SmartScreen appears, choose
+          - **macOS:** open the DMG and drag **ChessDex** onto **Applications**. The app is
+            signed with Developer ID and notarized by Apple, so it opens like any other app.
+          - **Windows:** the build isn't code-signed; unzip and run \`chessdex.exe\`; if SmartScreen appears, choose
             **More info → Run anyway**.
           - **Linux** (beta; Debian 13+, Fedora 42+, Arch): install WPE WebKit first
             (\`sudo apt install libwpewebkit-2.0-1 libwpebackend-fdo-1.0-1\`,

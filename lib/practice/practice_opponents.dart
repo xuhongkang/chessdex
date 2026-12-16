@@ -1,7 +1,9 @@
+// i18n: content
 import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/engine/practice_difficulty.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 
 /// Skill tiers, weakest first. Beat [PracticeTier.winsToAdvance] different
@@ -14,10 +16,13 @@ enum PracticeTier {
   queen('Queen', 'Experts, champions and prodigies.', PixelPalette.coin),
   king('King', 'Titled players and the final boss.', PixelPalette.mist);
 
-  const PracticeTier(this.label, this.blurb, this.accent);
-  final String label;
-  final String blurb;
+  const PracticeTier(this._label, this._blurb, this.accent);
+  final String _label;
+  final String _blurb;
   final Color accent;
+
+  String get label => tr(_label);
+  String get blurb => tr(_blurb);
 
   static const winsToAdvance = 2;
 
@@ -429,11 +434,11 @@ enum PracticeOpponent {
     required this.rating,
     required this.attitude,
     required this.age,
-    required this.tags,
-    required this.role,
-    required this.blurb,
-    required this.background,
-    required this.funFact,
+    required this._tags,
+    required this._role,
+    required this._blurb,
+    required this._background,
+    required this._funFact,
     required this.voice,
     required this.accent,
   });
@@ -448,14 +453,29 @@ enum PracticeOpponent {
   final Attitude attitude;
   final int age;
 
+  final List<String> _tags;
+  final String _role;
+  final String _blurb;
+  final String _background;
+  final String _funFact;
+
   /// Who they are to you, where they play, how they play. Shown as chips.
-  final List<String> tags;
-  final String role;
-  final String blurb;
+  List<String> get tags => [for (final t in _tags) tr(t)];
+  String get role => tr(_role);
+
+  /// [title] in the reader's language; [title] itself is stored in records.
+  String get shownName => tr(title);
+  String get blurb => tr(_blurb);
 
   /// How they learned and how much they play.
-  final String background;
-  final String funFact;
+  String get background => tr(_background);
+  String get funFact => tr(_funFact);
+
+  /// [role], [blurb] and [background] in English, for the dialogue
+  /// writer's prompt.
+  String get roleEn => _role;
+  String get blurbEn => _blurb;
+  String get backgroundEn => _background;
 
   /// How they talk, for the dialogue writer.
   final String voice;
@@ -479,7 +499,10 @@ enum PracticeOpponent {
   ];
 
   /// Their own lines for [cue], else their attitude's.
-  List<String> lines(CoachCue cue) =>
+  List<String> lines(CoachCue cue) => [for (final l in linesEn(cue)) tr(l)];
+
+  /// [lines] in English, in the same order.
+  List<String> linesEn(CoachCue cue) =>
       opponentLines[this]?[cue] ?? attitudeLines[attitude]?[cue] ?? const [];
 }
 

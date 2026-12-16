@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessdex/i18n/game_text.dart';
 import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/coach/coach_director.dart';
 import 'package:chessdex/game/game_session.dart';
+import 'package:chessdex/i18n/opening_names.dart';
 import 'package:chessdex/objectives/objective_defs.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
 import 'package:chessdex/ui/arcade/px_dialog.dart';
@@ -19,6 +21,7 @@ import 'package:chessdex/ui/theme/app_motion.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/ui/widgets/coach_panel.dart';
 import 'package:chessdex/ui/widgets/tag_chip.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Results screen over the final position.
 class PostGameOverlay extends StatelessWidget {
@@ -43,10 +46,10 @@ class PostGameOverlay extends StatelessWidget {
     final white = session.orientationWhite;
     final outcome = classifyResult(result, playerWhite: white);
     final (verdict, color) = switch (outcome) {
-      FeedbackIntent.gameWin => ('VICTORY', AppColors.accentGreen),
-      FeedbackIntent.gameLose => ('DEFEAT', AppColors.danger),
-      FeedbackIntent.gameDraw => ('DRAW', AppColors.accentBlue),
-      _ => ('GAME OVER', AppColors.accent),
+      FeedbackIntent.gameWin => (tr('VICTORY'), AppColors.accentGreen),
+      FeedbackIntent.gameLose => (tr('DEFEAT'), AppColors.danger),
+      FeedbackIntent.gameDraw => (tr('DRAW'), AppColors.accentBlue),
+      _ => (tr('GAME OVER'), AppColors.accent),
     };
     final objs = session.objectives;
     final snap = objs.materialSnapshot(session.chess, white);
@@ -120,17 +123,17 @@ class PostGameOverlay extends StatelessWidget {
                         .fadeIn(duration: AppMotion.fast),
                     const SizedBox(height: 8),
                     Text(
-                      result,
+                      GameText.result(result),
                       textAlign: TextAlign.center,
                       style: AppType.bodySecondary(size: AppType.body),
                     ),
                     const SizedBox(height: 16),
                     Row(
                           children: [
-                            _Stat(label: 'MOVES', value: '$moves'),
+                            _Stat(label: tr('MOVES'), value: '$moves'),
                             const SizedBox(width: 8),
                             _Stat(
-                              label: 'MATERIAL',
+                              label: tr('MATERIAL'),
                               value: snap.deltaForPlayer > 0
                                   ? '+${snap.deltaForPlayer}'
                                   : '${snap.deltaForPlayer}',
@@ -142,7 +145,7 @@ class PostGameOverlay extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             _Stat(
-                              label: 'TASKS',
+                              label: tr('TASKS'),
                               value: '${objs.tasksDone}',
                               color: AppColors.accent,
                             ),
@@ -166,7 +169,9 @@ class PostGameOverlay extends StatelessWidget {
                               PxSprite(tier.emblem, size: 32),
                               const SizedBox(width: 8),
                               Text(
-                                '${tier.label.toUpperCase()} TIER UNLOCKED',
+                                tr('{tier} TIER UNLOCKED', {
+                                  'tier': tier.label.toUpperCase(),
+                                }),
                                 style: AppType.label(color: tier.accent),
                               ),
                             ],
@@ -182,7 +187,7 @@ class PostGameOverlay extends StatelessWidget {
                     if (line != null) ...[
                       const SizedBox(height: 8),
                       Text(
-                        '${line.eco}  ${line.name}',
+                        '${line.eco}  ${OpeningNames.display(line.name)}',
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -215,7 +220,7 @@ class PostGameOverlay extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     PxButton(
-                      title: 'Play again',
+                      title: tr('Play again'),
                       primary: true,
                       autofocus: true,
                       accent: color,
@@ -232,7 +237,7 @@ class PostGameOverlay extends StatelessWidget {
                         Expanded(
                           child: PxButton(
                             key: const ValueKey('post-game-replay'),
-                            title: 'Review & replay',
+                            title: tr('Review & replay'),
                             dense: true,
                             onPressed: onReplay,
                           ),
@@ -242,7 +247,7 @@ class PostGameOverlay extends StatelessWidget {
                           Expanded(
                             child: PxButton(
                               key: const ValueKey('post-game-share'),
-                              title: 'Share',
+                              title: tr('Share'),
                               dense: true,
                               accent: PixelPalette.cyan,
                               onPressed: () async {
@@ -251,11 +256,13 @@ class PostGameOverlay extends StatelessWidget {
                                 );
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'Link copied. Anyone with ChessDex can '
-                                      'replay this game. It is also in '
-                                      'Playback.',
+                                      tr(
+                                        'Link copied. Anyone with ChessDex can '
+                                        'replay this game. It is also in '
+                                        'Playback.',
+                                      ),
                                     ),
                                   ),
                                 );
@@ -266,7 +273,7 @@ class PostGameOverlay extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: PxButton(
-                            title: 'Lobby',
+                            title: tr('Lobby'),
                             dense: true,
                             onPressed: onLobby,
                           ),
@@ -293,7 +300,12 @@ class _ObjectiveTally extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: '${objective.label}: $done ${done == 1 ? 'task' : 'tasks'} done',
+    message: trn(
+      done,
+      '{objective}: {n} task done',
+      '{objective}: {n} tasks done',
+      {'objective': objective.label},
+    ),
     child: Column(
       key: ValueKey('post-game-objective-${objective.name}'),
       mainAxisSize: MainAxisSize.min,
@@ -346,7 +358,7 @@ class _CoachVerdict extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  who.title.toUpperCase(),
+                  who.shownName.toUpperCase(),
                   style: AppType.label(color: who.accent),
                 ),
                 const SizedBox(height: 4),

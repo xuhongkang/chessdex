@@ -10,6 +10,7 @@ import 'package:chessdex/ui/arcade/px_dialog.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/update/app_updater.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Quiet startup check. No toast when already current or the network fails.
 Future<void> checkForAppUpdate(
@@ -31,7 +32,7 @@ Future<void> checkForAppUpdate(
       if (!quiet) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('ChessDex is up to date')));
+        ).showSnackBar(SnackBar(content: Text(tr('ChessDex is up to date'))));
       }
       return;
     }
@@ -39,7 +40,11 @@ Future<void> checkForAppUpdate(
   } catch (e) {
     if (!quiet && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not check for updates: $e')),
+        SnackBar(
+          content: Text(
+            tr('Could not check for updates: {error}', {'error': e}),
+          ),
+        ),
       );
     }
   }
@@ -54,16 +59,16 @@ Future<void> _offerUpdate(
     context: context,
     barrierDismissible: true,
     builder: (context) => PxDialogFrame(
-      title: 'Update available',
+      title: tr('Update available'),
       actions: [
         PxButton(
-          title: 'Skip',
+          title: tr('Skip'),
           dense: true,
           expand: false,
           onPressed: () => Navigator.of(context).pop(false),
         ),
         PxButton(
-          title: 'Update',
+          title: tr('Update'),
           primary: true,
           dense: true,
           expand: false,
@@ -71,9 +76,12 @@ Future<void> _offerUpdate(
         ),
       ],
       child: Text(
-        'ChessDex ${update.remoteVersion} is ready '
-        '(you have ${update.localVersion}).\n\n'
-        'Update downloads the installer for this device.',
+        tr(
+          'ChessDex {version} is ready '
+          '(you have {current}).\n\n'
+          'Update downloads the installer for this device.',
+          {'version': update.remoteVersion, 'current': update.localVersion},
+        ),
         style: AppType.bodySecondary(size: AppType.minBody),
       ),
     ),
@@ -85,7 +93,7 @@ Future<void> _offerUpdate(
     context: context,
     barrierDismissible: false,
     builder: (context) => PxDialogFrame(
-      title: 'Downloading',
+      title: tr('Downloading'),
       actions: const [],
       child: ValueListenableBuilder<double>(
         valueListenable: progress,
@@ -99,7 +107,7 @@ Future<void> _offerUpdate(
             ),
             const SizedBox(height: 12),
             if (p <= 0)
-              const PxLoader(label: 'Starting')
+              PxLoader(label: tr('Starting'))
             else ...[
               PxProgressBar(value: p.clamp(0.0, 1.0)),
               const SizedBox(height: 8),
@@ -124,8 +132,9 @@ Future<void> _offerUpdate(
   } catch (e) {
     if (context.mounted) {
       Navigator.of(context).pop(); // download dialog
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Download failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Download failed: {error}', {'error': e}))),
+      );
     }
     progress.dispose();
     return;
@@ -144,10 +153,10 @@ Future<void> _offerUpdate(
     context: context,
     barrierDismissible: false,
     builder: (context) => PxDialogFrame(
-      title: 'Ready to install',
+      title: tr('Ready to install'),
       actions: [
         PxButton(
-          title: 'Open & quit',
+          title: tr('Open & quit'),
           primary: true,
           dense: true,
           expand: false,
@@ -156,7 +165,7 @@ Future<void> _offerUpdate(
       ],
       child: Text(
         '${AppUpdater.installHint()}\n\n'
-        'ChessDex will quit so the installer can replace this copy.',
+        '${tr('ChessDex will quit so the installer can replace this copy.')}',
         style: AppType.bodySecondary(size: AppType.minBody),
       ),
     ),
@@ -177,16 +186,16 @@ Future<void> _installMac(
     context: context,
     barrierDismissible: true,
     builder: (context) => PxDialogFrame(
-      title: 'Ready to install',
+      title: tr('Ready to install'),
       actions: [
         PxButton(
-          title: 'Later',
+          title: tr('Later'),
           dense: true,
           expand: false,
           onPressed: () => Navigator.of(context).pop(false),
         ),
         PxButton(
-          title: 'Install & restart',
+          title: tr('Install & restart'),
           primary: true,
           dense: true,
           expand: false,
@@ -194,8 +203,11 @@ Future<void> _installMac(
         ),
       ],
       child: Text(
-        'ChessDex ${update.remoteVersion} will replace this copy and reopen '
-        'in a few seconds.',
+        tr(
+          'ChessDex {version} will replace this copy and reopen '
+          'in a few seconds.',
+          {'version': update.remoteVersion},
+        ),
         style: AppType.bodySecondary(size: AppType.minBody),
       ),
     ),
@@ -205,10 +217,10 @@ Future<void> _installMac(
   showPxDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => const PxDialogFrame(
-      title: 'Installing',
-      actions: [],
-      child: PxLoader(label: 'Installing'),
+    builder: (context) => PxDialogFrame(
+      title: tr('Installing'),
+      actions: const [],
+      child: PxLoader(label: tr('Installing')),
     ),
   );
   try {
@@ -229,16 +241,16 @@ Future<void> _installFailed(
     context: context,
     barrierDismissible: true,
     builder: (context) => PxDialogFrame(
-      title: 'Could not install',
+      title: tr('Could not install'),
       actions: [
         PxButton(
-          title: 'Close',
+          title: tr('Close'),
           dense: true,
           expand: false,
           onPressed: () => Navigator.of(context).pop(false),
         ),
         PxButton(
-          title: 'Release page',
+          title: tr('Release page'),
           primary: true,
           dense: true,
           expand: false,
@@ -246,9 +258,12 @@ Future<void> _installFailed(
         ),
       ],
       child: Text(
-        'The update did not install ($why). This copy still works. '
-        'Download ChessDex ${update.remoteVersion} from the release page '
-        'and drag it into Applications.',
+        tr(
+          'The update did not install ({error}). This copy still works. '
+          'Download ChessDex {version} from the release page '
+          'and drag it into Applications.',
+          {'error': why, 'version': update.remoteVersion},
+        ),
         style: AppType.bodySecondary(size: AppType.minBody),
       ),
     ),

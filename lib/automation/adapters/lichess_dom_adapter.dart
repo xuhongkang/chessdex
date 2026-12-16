@@ -7,6 +7,7 @@ import 'package:chessdex/automation/adapters/dom_adapter_base.dart';
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
 import 'package:chessdex/automation/bridge/webview_bridge.dart';
 import 'package:chessdex/automation/selectors/selector_pack.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 class LichessDomAdapter extends DomAdapterBase {
   LichessDomAdapter({required super.bridge, required super.pack});
@@ -71,9 +72,11 @@ class LichessDomAdapter extends DomAdapterBase {
       await bridge.setSelectors(pack.selectors);
       if (await bridge.call('isLoggedIn') != true) {
         emit(
-          const AdapterErrorEvent(
+          AdapterErrorEvent(
             code: 'not_logged_in',
-            message: 'Lichess is signed out. Sign in again to play online.',
+            message: tr('{site} is signed out. Sign in again to play online.', {
+              'site': 'Lichess',
+            }),
           ),
         );
         return;
@@ -94,7 +97,7 @@ class LichessDomAdapter extends DomAdapterBase {
     emit(
       AdapterErrorEvent(
         code: 'time_control_missing',
-        message: 'Time control button not found: ${tc.id}',
+        message: tr('Time control button not found: {id}', {'id': tc.id}),
       ),
     );
   }

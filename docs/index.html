@@ -3,9 +3,53 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ChessDex — Pixel chess arcade</title>
-  <meta name="description" content="Train objectives with coaches and quick checks, play real people on Lichess and Chess.com, and study openings — on a bespoke pixel board." />
+  <title>ChessDex — Free pixel chess trainer for Lichess and Chess.com</title>
+  <meta name="description" content="ChessDex is a free, open-source pixel chess app for macOS, Windows, Linux and Android. Train with coaches, play real people on Lichess and Chess.com, and study openings." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#29366f" />
+  <link rel="canonical" href="https://xuhongkang.github.io/ChessDex/" />
   <link rel="icon" href="assets/icon.png" />
+  <link rel="apple-touch-icon" href="assets/icon.png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ChessDex" />
+  <meta property="og:title" content="ChessDex — Free pixel chess trainer for Lichess and Chess.com" />
+  <meta property="og:description" content="Train with coaches, play real people on Lichess and Chess.com, and study openings on a pixel board. Free for macOS, Windows, Linux and Android." />
+  <meta property="og:url" content="https://xuhongkang.github.io/ChessDex/" />
+  <meta property="og:image" content="https://xuhongkang.github.io/ChessDex/assets/social-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The ChessDex icon and wordmark beside a practice game on its pixel board" />
+  <meta property="og:locale" content="en_US" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ChessDex — Free pixel chess trainer for Lichess and Chess.com" />
+  <meta name="twitter:description" content="Train with coaches, play real people on Lichess and Chess.com, and study openings on a pixel board." />
+  <meta name="twitter:image" content="https://xuhongkang.github.io/ChessDex/assets/social-card.png" />
+  <meta name="twitter:image:alt" content="The ChessDex icon and wordmark beside a practice game on its pixel board" />
+
+  <script type="application/ld+json" id="structured-data">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ChessDex",
+    "url": "https://xuhongkang.github.io/ChessDex/",
+    "description": "A free, open-source pixel chess app: train with coaches and objectives, play real people on Lichess and Chess.com, and study openings with a built-in book.",
+    "applicationCategory": "GameApplication",
+    "applicationSubCategory": "Chess",
+    "operatingSystem": "macOS, Windows, Linux, Android",
+    "image": "https://xuhongkang.github.io/ChessDex/assets/icon.png",
+    "screenshot": [
+      "https://xuhongkang.github.io/ChessDex/screens/game_desktop.png",
+      "https://xuhongkang.github.io/ChessDex/screens/home_desktop.png",
+      "https://xuhongkang.github.io/ChessDex/screens/database_openings_desktop.png"
+    ],
+    "downloadUrl": "https://github.com/xuhongkang/ChessDex/releases/latest",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "codeRepository": "https://github.com/xuhongkang/ChessDex"
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -25,6 +69,7 @@
       --board-dark: #3a7f86;
       --plum: #5d275d;
       --panel: #242842;
+      --navy: #29366f;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -37,7 +82,7 @@
         radial-gradient(1100px 640px at 12% -8%, #25717944, transparent 60%),
         radial-gradient(900px 520px at 96% 4%, #5d275d55, transparent 55%),
         radial-gradient(700px 420px at 70% 90%, #41a6f618, transparent 50%),
-        linear-gradient(180deg, var(--void), var(--ink) 42%, #12142a);
+        linear-gradient(180deg, #1f2955, var(--navy) 42%, #24305f);
     }
     body::before {
       content: "";
@@ -457,11 +502,11 @@
         </div>
         <div class="media shot-stack pair">
           <figure>
-            <img src="screens/quickcheck_desktop.png" alt="A one-click open-or-closed quick check in ChessDex" />
+            <img src="screens/quickcheck_desktop.png" alt="A one-click open-or-closed quick check in ChessDex" width="1440" height="900" loading="lazy" decoding="async" />
             <figcaption>Quick checks steer each objective mid-game</figcaption>
           </figure>
           <figure>
-            <img src="screens/game_desktop.png" alt="Objectives and live tasks during a ChessDex practice game" />
+            <img src="screens/game_desktop.png" alt="Objectives and live tasks during a ChessDex practice game" width="1440" height="900" loading="lazy" decoding="async" />
             <figcaption>Objectives, live tasks and the coach on the board</figcaption>
           </figure>
         </div>
@@ -496,11 +541,11 @@
         </div>
         <div class="media shot-stack">
           <figure>
-            <img src="screens/lobby_desktop.png" alt="ChessDex lobby for online matchmaking" />
+            <img src="screens/lobby_desktop.png" alt="ChessDex lobby for online matchmaking" width="1440" height="900" loading="lazy" decoding="async" />
             <figcaption>Lobby, ratings, and seek — then a real opponent</figcaption>
           </figure>
           <figure>
-            <img src="screens/home_desktop.png" alt="ChessDex title screen" />
+            <img src="screens/home_desktop.png" alt="ChessDex title screen" width="1440" height="900" loading="lazy" decoding="async" />
             <figcaption>Pick platform, then play on your board</figcaption>
           </figure>
         </div>
@@ -530,7 +575,7 @@
         </div>
         <div class="media">
           <figure>
-            <img src="screens/database_openings_desktop.png" alt="ChessDex openings database with book moves" />
+            <img src="screens/database_openings_desktop.png" alt="ChessDex openings database with book moves" width="1440" height="900" loading="lazy" decoding="async" />
             <figcaption>Openings database — lines, tags, and book moves</figcaption>
           </figure>
         </div>
@@ -541,10 +586,10 @@
       <p class="section-kicker pixel">GET THE APP</p>
       <h2 class="pixel">INSTALL</h2>
       <p class="lede">
-        Choose your platform. ChessDex is an independent open project with no
-        paid store listing or vendor signing budget — your OS will warn once
-        on first launch. That is expected for unsigned builds, not a sign of
-        malware. Credentials stay local.
+        Choose your platform. The macOS app is notarized by Apple and opens
+        right away. Windows, Linux and Android builds aren’t signed by a store,
+        so your OS may warn once on first launch. That is expected for an
+        independent open project, not a sign of malware. Credentials stay local.
       </p>
 
       <div class="platform-tabs" role="tablist" aria-label="Platform">
@@ -577,33 +622,15 @@
           </div>
           <div class="step">
             <div>
-              <strong>First open — Privacy &amp; Security</strong>
+              <strong>Open and play</strong>
               <span>
-                macOS will block an unsigned app the first time. Open
-                <strong>System Settings → Privacy &amp; Security</strong>, scroll to
-                the message about ChessDex, and choose <strong>Open Anyway</strong>
-                (confirm again if asked). You can also right-click the app in
-                Finder → <strong>Open</strong>.
-              </span>
-            </div>
-          </div>
-          <div class="step">
-            <div>
-              <strong>Trust once, then play</strong>
-              <span>
-                The warning appears because this is an independent project without
-                a paid vendor signing setup — not because ChessDex installs malware.
-                After you allow it once, normal launches work. Logins are stored
-                only in your Mac’s secure storage and are not sent to any ChessDex server.
+                ChessDex is signed with Developer ID and notarized by Apple, so it
+                opens like any other app. Logins are stored only in your Mac’s
+                secure storage and are not sent to any ChessDex server.
               </span>
             </div>
           </div>
         </div>
-        <p class="disclaimer">
-          <strong>Optional terminal clear:</strong>
-          <code>xattr -dr com.apple.quarantine /Applications/ChessDex.app</code>
-          removes the quarantine flag if Finder still refuses to open the app.
-        </p>
       </div>
 
       <div class="plat-panel" id="panel-windows" role="tabpanel" aria-labelledby="tab-windows" data-platform="windows" hidden>
@@ -641,7 +668,7 @@
             <div>
               <strong>Local and private</strong>
               <span>
-                Same story as macOS: unsigned ≠ unsafe here. Credentials stay in
+                Unsigned doesn’t mean unsafe here. Credentials stay in
                 local secure storage on your PC. ChessDex does not phone home with
                 your Lichess or Chess.com password.
               </span>

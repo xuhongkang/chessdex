@@ -2,6 +2,7 @@ import 'package:chess/chess.dart' as ch;
 
 import 'package:chessdex/engine/stockfish_analyst.dart';
 import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/objectives/position_heuristics.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 
@@ -40,7 +41,8 @@ class EngineView {
   bool get isEmpty => best.isEmpty;
 }
 
-/// Engine score (side to move) turned into words for the player.
+/// Engine score (side to move) turned into words for the coach model (the
+/// prompt stays English).
 String evalWords(int score, {required bool playerToMove}) {
   final s = playerToMove ? score : -score;
   if (s.abs() >= 9000) {
@@ -63,7 +65,45 @@ String _region(String sq) => switch (sq[0]) {
 String _where(String sq) =>
     _region(sq) == 'center' ? 'in the center' : 'on the ${_region(sq)}';
 
-String _pieceName(String? p) => BoardScan.name(p);
+/// A piece letter (either case) as the noun the player reads.
+String _pieceName(String? p) => switch (p?.toLowerCase()) {
+  'p' => tr('pawn'),
+  'n' => tr('knight'),
+  'b' => tr('bishop'),
+  'r' => tr('rook'),
+  'q' => tr('queen'),
+  'k' => tr('king'),
+  _ => tr('piece'),
+};
+
+const _letterOf = {
+  'pawn': 'p',
+  'knight': 'n',
+  'bishop': 'b',
+  'rook': 'r',
+  'queen': 'q',
+  'king': 'k',
+};
+
+/// "a and b and c".
+String _andAll(List<String> items) =>
+    items.reduce((a, b) => tr('{list} and {item}', {'list': a, 'item': b}));
+
+/// "a, b and c".
+String _list(List<String> items) => items.length < 3
+    ? _andAll(items)
+    : tr('{list} and {item}', {
+        'list': items
+            .sublist(0, items.length - 1)
+            .reduce((a, b) => tr('{list}, {item}', {'list': a, 'item': b})),
+        'item': items.last,
+      });
+
+/// The piece and square named by a "Hangs the knight on e5" insight note.
+(String, String)? _hung(String? note) {
+  final m = RegExp(r'^Hangs the (\w+) on ([a-h][1-8])$').firstMatch(note ?? '');
+  return m == null ? null : (_pieceName(_letterOf[m[1]]), m[2]!);
+}
 
 /// Ranked talking points for the current position, best first.
 List<CoachPoint> coachPoints({
@@ -89,9 +129,17 @@ List<CoachPoint> coachPoints({
       CoachPoint(
         'loose',
         guard == 0
-            ? 'Your ${_pieceName(p)} on $sq is attacked and nothing defends it.'
-            : 'Your ${_pieceName(p)} on $sq is attacked $hit times and '
-                  'defended only $guard.',
+            ? tr(
+                'Your {piece} on {square} is attacked and nothing defends it.',
+                {'piece': _pieceName(p), 'square': sq},
+              )
+            : trn(
+                hit,
+                'Your {piece} on {square} is attacked once and defended only {defenders}.',
+                'Your {piece} on {square} is attacked {n} times and '
+                    'defended only {defenders}.',
+                {'piece': _pieceName(p), 'square': sq, 'defenders': guard},
+              ),
         myTurn ? 100 : 70,
         squares: {sq},
       ),
@@ -114,7 +162,7 @@ List<CoachPoint> coachPoints({
         out.add(
           CoachPoint(
             'threat',
-            'They are threatening a mating attack on your king.',
+            tr('They are threatening a mating attack on your king.'),
             97,
             squares: {?k},
           ),
@@ -125,8 +173,11 @@ List<CoachPoint> coachPoints({
           out.add(
             CoachPoint(
               'threat',
-              'Their ${_pieceName(scan.at(from))} is threatening your '
-                  '${_pieceName(victim)} on $to.',
+              tr('Their {attacker} is threatening your {piece} on {square}.', {
+                'attacker': _pieceName(scan.at(from)),
+                'piece': _pieceName(victim),
+                'square': to,
+              }),
               95,
               squares: {from, to},
             ),
@@ -134,12 +185,20 @@ List<CoachPoint> coachPoints({
         }
       } else if (gain >= 200) {
         out.add(
-          CoachPoint(
-            'threat',
-            'They have a strong idea brewing ${_where(to)}. '
-                'Ask what they want to do next.',
-            90,
-          ),
+          CoachPoint('threat', switch (_region(to)) {
+            'queenside' => tr(
+              'They have a strong idea brewing on the queenside. '
+              'Ask what they want to do next.',
+            ),
+            'center' => tr(
+              'They have a strong idea brewing in the center. '
+              'Ask what they want to do next.',
+            ),
+            _ => tr(
+              'They have a strong idea brewing on the kingside. '
+              'Ask what they want to do next.',
+            ),
+          }, 90),
         );
       }
     }
@@ -149,10 +208,12 @@ List<CoachPoint> coachPoints({
     final capture = theirs(scan.at(m.substring(2, 4)));
     if (top.mate != null && top.mate! > 0) {
       out.add(
-        const CoachPoint(
+        CoachPoint(
           'critical',
-          'Their king is in real danger right now. Look at every forcing '
-              'idea before anything else.',
+          tr(
+            'Their king is in real danger right now. Look at every forcing '
+            'idea before anything else.',
+          ),
           92,
         ),
       );
@@ -161,20 +222,26 @@ List<CoachPoint> coachPoints({
         CoachPoint(
           'critical',
           capture
-              ? 'There is something to win on the board right now. Count '
-                    'what defends each of their pieces.'
-              : 'This is a critical moment: one idea is much stronger than '
-                    'the rest. Take your time.',
+              ? tr(
+                  'There is something to win on the board right now. Count '
+                  'what defends each of their pieces.',
+                )
+              : tr(
+                  'This is a critical moment: one idea is much stronger than '
+                  'the rest. Take your time.',
+                ),
           85,
         ),
       );
     } else if (best.length >= 3 &&
         (best.first.score - best.last.score).abs() <= 40) {
       out.add(
-        const CoachPoint(
+        CoachPoint(
           'calm',
-          'Several plans work here. No rush: Aagaard\'s question, which '
-              'piece is worst? Improve it.',
+          tr(
+            'Several plans work here. No rush: Aagaard\'s question, which '
+            'piece is worst? Improve it.',
+          ),
           30,
         ),
       );
@@ -189,14 +256,23 @@ List<CoachPoint> coachPoints({
       final regions = [for (final q in quiet) _where(q.substring(2, 4))];
       final pieces = [for (final q in quiet) scan.at(q.substring(0, 2))];
       final region = regions.first;
+      final side = _region(quiet.first.substring(2, 4));
       if (regions.every((r) => r == region)) {
         out.add(
-          CoachPoint(
-            'plan',
-            'The important play is $region. How many of your pieces can '
-                'reach it?',
-            55,
-          ),
+          CoachPoint('plan', switch (side) {
+            'queenside' => tr(
+              'The important play is on the queenside. How many of your '
+              'pieces can reach it?',
+            ),
+            'center' => tr(
+              'The important play is in the center. How many of your '
+              'pieces can reach it?',
+            ),
+            _ => tr(
+              'The important play is on the kingside. How many of your '
+              'pieces can reach it?',
+            ),
+          }, 55),
         );
       }
       final kind = pieces.first?.toLowerCase();
@@ -204,21 +280,29 @@ List<CoachPoint> coachPoints({
           'rqb'.contains(kind) &&
           pieces.every((p) => p?.toLowerCase() == kind)) {
         out.add(
-          CoachPoint(
-            'plan',
-            'Your ${_pieceName(kind)}s are the pieces that want more '
-                'activity.',
-            50,
-          ),
+          CoachPoint('plan', switch (kind) {
+            'r' => tr('Your rooks are the pieces that want more activity.'),
+            'q' => tr('Your queens are the pieces that want more activity.'),
+            _ => tr('Your bishops are the pieces that want more activity.'),
+          }, 50),
         );
       }
       if (pieces.every((p) => p?.toLowerCase() == 'p')) {
         out.add(
-          CoachPoint(
-            'plan',
-            'This position is about pawn moves $region, not piece moves.',
-            50,
-          ),
+          CoachPoint('plan', switch (side) {
+            'queenside' => tr(
+              'This position is about pawn moves on the queenside, not '
+              'piece moves.',
+            ),
+            'center' => tr(
+              'This position is about pawn moves in the center, not piece '
+              'moves.',
+            ),
+            _ => tr(
+              'This position is about pawn moves on the kingside, not '
+              'piece moves.',
+            ),
+          }, 50),
         );
       }
     }
@@ -230,8 +314,11 @@ List<CoachPoint> coachPoints({
     out.add(
       CoachPoint(
         'king',
-        '${onMe.length} enemy pieces are aiming at the squares around '
-            'your king.',
+        trn(
+          onMe.length,
+          '{n} enemy piece is aiming at the squares around your king.',
+          '{n} enemy pieces are aiming at the squares around your king.',
+        ),
         75,
         squares: {?scan.kingSquare(me), ...onMe},
       ),
@@ -242,8 +329,11 @@ List<CoachPoint> coachPoints({
     out.add(
       CoachPoint(
         'king',
-        '${onThem.length} of your pieces already aim at the squares around '
-            'their king.',
+        trn(
+          onThem.length,
+          '{n} of your pieces already aims at the squares around their king.',
+          '{n} of your pieces already aim at the squares around their king.',
+        ),
         55,
         squares: {?scan.kingSquare(!me), ...onThem},
       ),
@@ -268,10 +358,23 @@ List<CoachPoint> coachPoints({
         out.add(
           CoachPoint(
             'passive',
-            'Your bishop on $sq has only $moves '
-                '${moves == 1 ? 'square' : 'squares'}; your own '
-                '${blockers.length == 1 ? 'pawn on ${blockers.first} is' : 'pawns on ${blockers.join(' and ')} are'} '
-                'in its way.',
+            blockers.length == 1
+                ? trn(
+                    moves,
+                    'Your bishop on {square} has only {n} square; your own '
+                        'pawn on {pawn} is in its way.',
+                    'Your bishop on {square} has only {n} squares; your own '
+                        'pawn on {pawn} is in its way.',
+                    {'square': sq, 'pawn': blockers.first},
+                  )
+                : trn(
+                    moves,
+                    'Your bishop on {square} has only {n} square; your own '
+                        'pawns on {pawns} are in its way.',
+                    'Your bishop on {square} has only {n} squares; your own '
+                        'pawns on {pawns} are in its way.',
+                    {'square': sq, 'pawns': _andAll(blockers)},
+                  ),
             45,
             squares: {sq, ...blockers},
           ),
@@ -283,8 +386,14 @@ List<CoachPoint> coachPoints({
         out.add(
           CoachPoint(
             'passive',
-            'Your knight on $sq is on the edge and reaches only $moves '
-                '${moves == 1 ? 'square' : 'squares'}.',
+            trn(
+              moves,
+              'Your knight on {square} is on the edge and reaches only {n} '
+                  'square.',
+              'Your knight on {square} is on the edge and reaches only {n} '
+                  'squares.',
+              {'square': sq},
+            ),
             40,
             squares: {sq},
           ),
@@ -303,15 +412,16 @@ List<CoachPoint> coachPoints({
     ];
     if (home.length >= 2) {
       final named = [
-        for (final sq in home) '${_pieceName(scan.at(sq))} on $sq',
+        for (final sq in home)
+          tr('{piece} on {square}', {
+            'piece': _pieceName(scan.at(sq)),
+            'square': sq,
+          }),
       ];
-      final list = named.length == 2
-          ? named.join(' and ')
-          : '${named.sublist(0, named.length - 1).join(', ')} and ${named.last}';
       out.add(
         CoachPoint(
           'develop',
-          'Your $list have not moved yet.',
+          tr('Your {pieces} have not moved yet.', {'pieces': _list(named)}),
           50,
           squares: home.toSet(),
         ),
@@ -330,8 +440,11 @@ List<CoachPoint> coachPoints({
       out.add(
         CoachPoint(
           'passer',
-          'Their passed pawn on $sq is getting close to promoting. Who '
-              'stops it?',
+          tr(
+            'Their passed pawn on {square} is getting close to promoting. '
+            'Who stops it?',
+            {'square': sq},
+          ),
           65,
           squares: {sq},
         ),
@@ -344,8 +457,11 @@ List<CoachPoint> coachPoints({
       out.add(
         CoachPoint(
           'passer',
-          'Your passed pawn on $sq is far up the board, and no enemy pawn '
-              'can stop it.',
+          tr(
+            'Your passed pawn on {square} is far up the board, and no enemy '
+            'pawn can stop it.',
+            {'square': sq},
+          ),
           45,
           squares: {sq},
         ),
@@ -361,8 +477,14 @@ List<CoachPoint> coachPoints({
     out.add(
       CoachPoint(
         'target',
-        'Their pawn on $sq has no pawn to protect it, and you already hit '
-            'it ${hitters.length == 1 ? 'once' : '${hitters.length} times'}.',
+        trn(
+          hitters.length,
+          'Their pawn on {square} has no pawn to protect it, and you already '
+              'hit it once.',
+          'Their pawn on {square} has no pawn to protect it, and you already '
+              'hit it {n} times.',
+          {'square': sq},
+        ),
         42,
         squares: {sq, ...hitters},
       ),
@@ -387,8 +509,11 @@ List<CoachPoint> coachPoints({
         out.add(
           CoachPoint(
             'file',
-            'The $f-file has none of your pawns on it, and none of your '
-                'rooks either.',
+            tr(
+              'The {file}-file has none of your pawns on it, and none of your '
+              'rooks either.',
+              {'file': f},
+            ),
             35,
             squares: file.toSet(),
           ),
@@ -401,7 +526,9 @@ List<CoachPoint> coachPoints({
       out.add(
         CoachPoint(
           'outpost',
-          'No enemy pawn can ever chase a piece away from ${outposts.first}.',
+          tr('No enemy pawn can ever chase a piece away from {square}.', {
+            'square': outposts.first,
+          }),
           35,
           squares: {outposts.first},
         ),
@@ -410,9 +537,9 @@ List<CoachPoint> coachPoints({
   }
 
   out.add(
-    const CoachPoint(
+    CoachPoint(
       'general',
-      'Find your least active piece. What would it take to wake it up?',
+      tr('Find your least active piece. What would it take to wake it up?'),
       5,
     ),
   );
@@ -436,7 +563,7 @@ CoachPoint? slipPoint({
     if (reply.mate != null && reply.mate! > 0) {
       return CoachPoint(
         'slip',
-        'That move let them start a mating attack on your king.',
+        tr('That move let them start a mating attack on your king.'),
         100,
         squares: {?scan.kingSquare(playerWhite)},
       );
@@ -444,27 +571,31 @@ CoachPoint? slipPoint({
     if (victim != null && scan.isWhite(victim) == playerWhite) {
       return CoachPoint(
         'slip',
-        'That left your ${_pieceName(victim)} on $to without enough '
-            'defenders.',
+        tr('That left your {piece} on {square} without enough defenders.', {
+          'piece': _pieceName(victim),
+          'square': to,
+        }),
         100,
         squares: {to},
       );
     }
   }
   final note = insight?.note;
-  if (note != null && note.startsWith('Hangs the ')) {
-    final sq = RegExp(r'[a-h][1-8]$').firstMatch(note)?.group(0);
+  if (_hung(note) case (final piece, final sq)) {
     return CoachPoint(
       'slip',
-      'That move left your ${note.substring(10)} undefended.',
+      tr('That move left your {piece} on {square} undefended.', {
+        'piece': piece,
+        'square': sq,
+      }),
       100,
-      squares: {?sq},
+      squares: {sq},
     );
   }
   if (note == 'Allows mate in 1') {
-    return const CoachPoint(
+    return CoachPoint(
       'slip',
-      'That move left your king open to a quick mate.',
+      tr('That move left your king open to a quick mate.'),
       100,
     );
   }
@@ -504,43 +635,136 @@ String? describeMove(String fen, String uci) {
       )
       .firstOrNull;
   if (move == null) return null;
-  String name(ch.PieceType t) => switch (t) {
-    ch.PieceType.KNIGHT => 'knight',
-    ch.PieceType.BISHOP => 'bishop',
-    ch.PieceType.ROOK => 'rook',
-    ch.PieceType.QUEEN => 'queen',
-    ch.PieceType.KING => 'king',
-    _ => 'pawn',
-  };
+  if (move.flags & ch.Chess.BITS_KSIDE_CASTLE != 0) {
+    return tr('castled kingside');
+  }
+  if (move.flags & ch.Chess.BITS_QSIDE_CASTLE != 0) {
+    return tr('castled queenside');
+  }
   final light = (from.codeUnitAt(0) + from.codeUnitAt(1)) % 2 == 1;
   final piece = switch (move.piece) {
-    ch.PieceType.PAWN => '${from[0]}-pawn',
+    ch.PieceType.PAWN => tr('{file}-pawn', {'file': from[0]}),
     ch.PieceType.BISHOP =>
-      '${light ? 'light' : 'dark'}-squared bishop on $from',
-    final t => '${name(t)} on $from',
+      light
+          ? tr('light-squared bishop on {square}', {'square': from})
+          : tr('dark-squared bishop on {square}', {'square': from}),
+    final t => tr('{piece} on {square}', {
+      'piece': _pieceName(t.name),
+      'square': from,
+    }),
   };
-  if (move.flags & ch.Chess.BITS_KSIDE_CASTLE != 0) return 'castled kingside';
-  if (move.flags & ch.Chess.BITS_QSIDE_CASTLE != 0) return 'castled queenside';
-  final promo = move.promotion == null
-      ? ''
-      : ' and made a ${name(move.promotion!)}';
-  if (move.captured case final taken?) {
-    return 'took their ${name(taken)} on $to with your $piece$promo';
+  final promoted = move.promotion?.name;
+  final args = {
+    'piece': piece,
+    'square': to,
+    'captured': _pieceName(move.captured?.name),
+    'promoted': _pieceName(promoted),
+  };
+  if (move.captured != null) {
+    return promoted == null
+        ? tr('took their {captured} on {square} with your {piece}', args)
+        : tr(
+            'took their {captured} on {square} with your {piece} and made a '
+            '{promoted}',
+            args,
+          );
   }
   if (move.piece == ch.PieceType.PAWN) {
-    return 'pushed your $piece to $to$promo';
+    return promoted == null
+        ? tr('pushed your {piece} to {square}', args)
+        : tr('pushed your {piece} to {square} and made a {promoted}', args);
   }
-  return 'moved your $piece to $to';
+  return tr('moved your {piece} to {square}', args);
 }
 
-/// Why a slip mattered, in plain words (no engine numbers).
-String _slipWhy(String? note) {
-  if (note == null) return '';
-  if (note.startsWith('Hangs the ')) {
-    return ', which left your ${note.substring(10)} undefended';
+/// The review's first sentence: [n] big slips, the first played as [move]
+/// (a [describeMove] phrase, when known), and why it mattered, in plain
+/// words (no engine numbers).
+String _slipSentence(int n, String? move, String? note) {
+  final hung = _hung(note);
+  final mate = hung == null && note == 'Allows mate in 1';
+  final args = {'move': move, 'piece': hung?.$1, 'square': hung?.$2};
+  if (n == 1) {
+    if (move == null) {
+      if (hung != null) {
+        return tr(
+          'One big slip changed the game, which left your {piece} on '
+          '{square} undefended.',
+          args,
+        );
+      }
+      if (mate) {
+        return tr(
+          'One big slip changed the game, which let them mate next move.',
+        );
+      }
+      return tr('One big slip changed the game.');
+    }
+    if (hung != null) {
+      return tr(
+        'One big slip changed the game on the turn where you {move}, which '
+        'left your {piece} on {square} undefended.',
+        args,
+      );
+    }
+    if (mate) {
+      return tr(
+        'One big slip changed the game on the turn where you {move}, which '
+        'let them mate next move.',
+        args,
+      );
+    }
+    return tr(
+      'One big slip changed the game on the turn where you {move}.',
+      args,
+    );
   }
-  if (note == 'Allows mate in 1') return ', which let them mate next move';
-  return '';
+  if (move == null) {
+    if (hung != null) {
+      return trn(
+        n,
+        '{n} big slip, the first, which left your {piece} on {square} '
+            'undefended.',
+        '{n} big slips, the first, which left your {piece} on {square} '
+            'undefended.',
+        args,
+      );
+    }
+    if (mate) {
+      return trn(
+        n,
+        '{n} big slip, the first, which let them mate next move.',
+        '{n} big slips, the first, which let them mate next move.',
+      );
+    }
+    return trn(n, '{n} big slip, the first.', '{n} big slips, the first.');
+  }
+  if (hung != null) {
+    return trn(
+      n,
+      '{n} big slip, the first on the turn where you {move}, which left your '
+          '{piece} on {square} undefended.',
+      '{n} big slips, the first on the turn where you {move}, which left '
+          'your {piece} on {square} undefended.',
+      args,
+    );
+  }
+  if (mate) {
+    return trn(
+      n,
+      '{n} big slip, the first on the turn where you {move}, which let them '
+          'mate next move.',
+      '{n} big slips, the first on the turn where you {move}, which let them '
+          'mate next move.',
+      args,
+    );
+  }
+  return trn(
+    n,
+    '{n} big slip, the first on the turn where you {move}.',
+    '{n} big slips, the first on the turn where you {move}.',
+    args,
+  );
 }
 
 /// The one takeaway from a finished game, for the results screen.
@@ -572,37 +796,47 @@ CoachPoint gameReview({
   if (blunders.isNotEmpty) {
     final (ply, first) = blunders.first;
     final what = _moveAt(uciMoves, ply, first.uci);
-    final when = what == null ? '' : ' on the turn where you $what';
-    final why = _slipWhy(first.note);
-    parts.add(
-      blunders.length == 1
-          ? 'One big slip changed the game$when$why.'
-          : '${blunders.length} big slips, the first$when$why.',
-    );
+    parts.add(_slipSentence(blunders.length, what, first.note));
   } else if (mistakes > 0) {
     parts.add(
-      'No big blunders, but $mistakes '
-      '${mistakes == 1 ? 'move' : 'moves'} gave away material.',
+      trn(
+        mistakes,
+        'No big blunders, but {n} move gave away material.',
+        'No big blunders, but {n} moves gave away material.',
+      ),
     );
   } else {
-    parts.add('No pieces were given away all game.');
+    parts.add(tr('No pieces were given away all game.'));
   }
   if (tactics.isNotEmpty) {
-    parts.add('You landed: ${tactics.join(', ')}.');
+    final landed = tactics.reduce(
+      (a, b) => tr('{list}, {item}', {'list': a, 'item': b}),
+    );
+    parts.add(tr('You landed: {tactics}.', {'tactics': landed}));
   } else if (great > 0) {
-    parts.add('You found $great strong ${great == 1 ? 'move' : 'moves'}.');
+    parts.add(
+      trn(great, 'You found {n} strong move.', 'You found {n} strong moves.'),
+    );
   }
   if (readsMade == 1) {
     parts.add(
       readsAgreed == 1
-          ? 'The board agreed with your read.'
-          : 'The board read it differently from you once.',
+          ? tr('The board agreed with your read.')
+          : tr('The board read it differently from you once.'),
     );
   } else if (readsMade > 1) {
-    parts.add('The board agreed with $readsAgreed of your $readsMade reads.');
+    parts.add(
+      trn(
+        readsMade,
+        'The board agreed with {agreed} of your {n} read.',
+        'The board agreed with {agreed} of your {n} reads.',
+        {'agreed': readsAgreed},
+      ),
+    );
   }
   if (tasksDone > 0) {
-    parts.add('$tasksDone ${tasksDone == 1 ? 'task' : 'tasks'} done.');
+    parts.add(trn(tasksDone, '{n} task done.', '{n} tasks done.'));
   }
-  return CoachPoint('review', parts.join(' '), 100);
+  final gap = I18n.instance.language.isChinese ? '' : ' ';
+  return CoachPoint('review', parts.join(gap), 100);
 }

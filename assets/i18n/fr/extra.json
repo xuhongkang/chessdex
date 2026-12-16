@@ -1,0 +1,56 @@
+{
+ "A few moves on: read it again.": "Quelques coups plus tard : relis la position.",
+ "About {minutes} min left": "Environ {minutes} min restantes",
+ "About {seconds}s left": "Environ {seconds} s restantes",
+ "Allow the install if asked, then open the new ChessDex.": "Autorise l’installation si on te le demande, puis ouvre le nouveau ChessDex.",
+ "Almost done": "Presque terminé",
+ "Any unit except the king. Pawns count too.": "N’importe quelle pièce sauf le roi. Les pions comptent aussi.",
+ "BOOK": "LIVRE",
+ "Drag ChessDex into Applications (replace the old one), then reopen.": "Fais glisser ChessDex dans Applications (remplace l’ancienne version), puis relance-le.",
+ "Extract the archive over your ChessDex folder, then reopen.": "Extrais l’archive par-dessus ton dossier ChessDex, puis relance l’app.",
+ "Extract the zip and replace your ChessDex folder, then reopen.": "Extrais le zip et remplace ton dossier ChessDex, puis relance l’app.",
+ "Fischer, a lifelong 1.e4 player, opens with 1.c4 and wins a smooth Queen's Gambit.": "Fischer, fidèle à 1.e4 toute sa vie, ouvre par 1.c4 et remporte un Gambit Dame tout en fluidité.",
+ "Install the update, then reopen ChessDex.": "Installe la mise à jour, puis relance ChessDex.",
+ "No clock": "Sans pendule",
+ "One big slip changed the game on the turn where you {move}, which left your {piece} on {square} undefended.": "Une grosse erreur a fait basculer la partie, au coup où tu as {move}, ce qui a laissé ta pièce en {square} ({piece}) sans défense.",
+ "One big slip changed the game on the turn where you {move}, which let them mate next move.": "Une grosse erreur a fait basculer la partie, au coup où tu as {move}, ce qui a permis à l’adversaire de mater au coup suivant.",
+ "One big slip changed the game on the turn where you {move}.": "Une grosse erreur a fait basculer la partie, au coup où tu as {move}.",
+ "One big slip changed the game, which left your {piece} on {square} undefended.": "Une grosse erreur a fait basculer la partie : elle a laissé ta pièce en {square} ({piece}) sans défense.",
+ "One big slip changed the game, which let them mate next move.": "Une grosse erreur a fait basculer la partie : elle a permis à l’adversaire de mater au coup suivant.",
+ "One big slip changed the game.": "Une grosse erreur a fait basculer la partie.",
+ "The position changed since your last read.": "La position a changé depuis ta dernière lecture.",
+ "This is a one-time install.": "Cette installation n’est à faire qu’une fois.",
+ "Trap — study, don’t blunder into it": "Piège — étudie-le, ne tombe pas dedans",
+ "castled kingside": "roqué côté roi",
+ "castled queenside": "roqué côté dame",
+ "moved your {piece} to {square}": "amené ta pièce ({piece}) en {square}",
+ "{items} and {count} more": "{items} et {count} de plus",
+ "{minutes} min each": "{minutes} min chacun",
+ "{minutes} min each + {seconds}s a move": "{minutes} min chacun + {seconds} s par coup",
+ "{n} big slips, the first on the turn where you {move}, which left your {piece} on {square} undefended.": {
+  "one": "{n} grosse erreur, au coup où tu as {move}, ce qui a laissé ta pièce en {square} ({piece}) sans défense.",
+  "other": "{n} grosses erreurs, la première au coup où tu as {move}, ce qui a laissé ta pièce en {square} ({piece}) sans défense."
+ },
+ "{n} big slips, the first on the turn where you {move}, which let them mate next move.": {
+  "one": "{n} grosse erreur, au coup où tu as {move}, ce qui a permis à l’adversaire de mater au coup suivant.",
+  "other": "{n} grosses erreurs, la première au coup où tu as {move}, ce qui a permis à l’adversaire de mater au coup suivant."
+ },
+ "{n} big slips, the first on the turn where you {move}.": {
+  "one": "{n} grosse erreur, au coup où tu as {move}.",
+  "other": "{n} grosses erreurs, la première au coup où tu as {move}."
+ },
+ "{n} big slips, the first, which left your {piece} on {square} undefended.": {
+  "one": "{n} grosse erreur : elle a laissé ta pièce en {square} ({piece}) sans défense.",
+  "other": "{n} grosses erreurs ; la première a laissé ta pièce en {square} ({piece}) sans défense."
+ },
+ "{n} big slips, the first, which let them mate next move.": {
+  "one": "{n} grosse erreur : elle a permis à l’adversaire de mater au coup suivant.",
+  "other": "{n} grosses erreurs ; la première a permis à l’adversaire de mater au coup suivant."
+ },
+ "{n} big slips, the first.": {
+  "one": "{n} grosse erreur.",
+  "other": "{n} grosses erreurs."
+ },
+ "{phase} · {done} MB": "{phase} · {done} Mo",
+ "{phase} · {percent}% ({done} / {total} MB)": "{phase} · {percent} % ({done} / {total} Mo)"
+}

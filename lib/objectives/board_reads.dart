@@ -1,5 +1,6 @@
 import 'package:chess/chess.dart' as ch;
 
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 
 /// A side of the board the plans talk about.
@@ -12,13 +13,17 @@ enum Wing {
   final List<String> files;
 
   String get label => switch (this) {
-    Wing.queenside => 'queenside',
-    Wing.center => 'center',
-    Wing.kingside => 'kingside',
+    Wing.queenside => tr('queenside'),
+    Wing.center => tr('center'),
+    Wing.kingside => tr('kingside'),
   };
 
   /// "on the queenside", "in the center".
-  String get where => this == Wing.center ? 'in the center' : 'on the $label';
+  String get where => switch (this) {
+    Wing.queenside => tr('on the queenside'),
+    Wing.center => tr('in the center'),
+    Wing.kingside => tr('on the kingside'),
+  };
 
   static Wing of(String sq) =>
       values.firstWhere((w) => w.files.contains(sq[0]));
@@ -722,11 +727,11 @@ class BoardReads {
 
   /// "knight", "bishop", … for the piece on [sq].
   String nameAt(String sq) => switch (chess.get(sq)?.type) {
-    ch.Chess.KNIGHT => 'knight',
-    ch.Chess.BISHOP => 'bishop',
-    ch.Chess.ROOK => 'rook',
-    ch.Chess.QUEEN => 'queen',
-    ch.Chess.KING => 'king',
-    _ => 'pawn',
+    ch.Chess.KNIGHT => tr('knight'),
+    ch.Chess.BISHOP => tr('bishop'),
+    ch.Chess.ROOK => tr('rook'),
+    ch.Chess.QUEEN => tr('queen'),
+    ch.Chess.KING => tr('king'),
+    _ => tr('pawn'),
   };
 }

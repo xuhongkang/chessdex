@@ -4,6 +4,8 @@ import 'package:chessdex/board/board_arrow.dart';
 import 'package:chessdex/board/board_lines.dart';
 import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/lists.dart';
 import 'package:chessdex/objectives/board_reads.dart';
 import 'package:chessdex/objectives/pawn_structures.dart';
 import 'package:chessdex/objectives/objective_defs.dart';
@@ -148,14 +150,19 @@ Iterable<String> _around(String sq) sync* {
 
 /// Mating force against a lone king.
 enum MateKind {
-  ladder('two heavy pieces'),
-  queen('queen'),
-  rook('rook'),
-  bishops('two bishops'),
-  bishopKnight('bishop and knight');
+  ladder,
+  queen,
+  rook,
+  bishops,
+  bishopKnight;
 
-  const MateKind(this.label);
-  final String label;
+  String get label => switch (this) {
+    ladder => tr('two heavy pieces'),
+    queen => tr('queen'),
+    rook => tr('rook'),
+    bishops => tr('two bishops'),
+    bishopKnight => tr('bishop and knight'),
+  };
 }
 
 /// The mate the player is playing for: their king stands alone (no
@@ -232,27 +239,30 @@ bool objectiveAwake(Lens c, ObjectiveContext x) {
 String sleepNote(Lens c, ObjectiveContext x) {
   final endgame = x.phase == GamePhase.endgame;
   return switch (c) {
-    Lens.fundamentals =>
+    Lens.fundamentals => tr(
       'The endgame has its own rules: the king comes out to fight.',
-    Lens.pieceSafety => 'Wakes after the first moves.',
+    ),
+    Lens.pieceSafety => tr('Wakes after the first moves.'),
     Lens.coordination ||
     Lens.pawnStructure ||
-    Lens.maneuvering => 'Wakes once three minor pieces are out.',
+    Lens.maneuvering => tr('Wakes once three minor pieces are out.'),
     Lens.initiative =>
       endgame
-          ? 'In the endgame the initiative is king activity and passers.'
-          : 'Wakes after the first moves.',
-    Lens.advantage => 'Wakes once the opening is over.',
+          ? tr('In the endgame the initiative is king activity and passers.')
+          : tr('Wakes after the first moves.'),
+    Lens.advantage => tr('Wakes once the opening is over.'),
     Lens.space =>
       endgame
-          ? 'Space matters less once the pieces are off.'
-          : 'Wakes once three minor pieces are out.',
+          ? tr('Space matters less once the pieces are off.')
+          : tr('Wakes once three minor pieces are out.'),
     Lens.attacking || Lens.defending =>
       endgame
-          ? 'In the endgame, attack and defense turn into king and pawn play.'
-          : 'Wakes once your pieces are out and your king is safe.',
-    Lens.endgame => 'Wakes when the endgame starts.',
-    Lens.counterplay => 'Wakes after the first moves.',
+          ? tr(
+              'In the endgame, attack and defense turn into king and pawn play.',
+            )
+          : tr('Wakes once your pieces are out and your king is safe.'),
+    Lens.endgame => tr('Wakes when the endgame starts.'),
+    Lens.counterplay => tr('Wakes after the first moves.'),
   };
 }
 
@@ -272,24 +282,35 @@ bool checkRelevant(Lens c, ObjectiveContext x) {
 
 /// Why a first quick check comes up now (shown above it).
 String firstAskReason(Lens c) => switch (c) {
-  Lens.fundamentals => 'Pieces are coming out: plan the king\'s home.',
-  Lens.pieceSafety => 'Before you move: what did that move change?',
-  Lens.coordination => 'Your pieces are out. Make them work together.',
-  Lens.pawnStructure => 'The pawn skeleton has formed.',
-  Lens.initiative => 'The first moves decide who sets the pace.',
-  Lens.advantage => 'The opening is over: take stock.',
-  Lens.maneuvering => 'The structure is taking shape.',
-  Lens.space => 'The pawns have staked out territory.',
-  Lens.attacking => 'Your pieces are out. Pick a target.',
-  Lens.defending => 'Before your next plan: what do they want?',
-  Lens.endgame => 'The endgame has started.',
-  Lens.counterplay => 'Their first moves are out: what did they give up?',
+  Lens.fundamentals => tr('Pieces are coming out: plan the king\'s home.'),
+  Lens.pieceSafety => tr('Before you move: what did that move change?'),
+  Lens.coordination => tr('Your pieces are out. Make them work together.'),
+  Lens.pawnStructure => tr('The pawn skeleton has formed.'),
+  Lens.initiative => tr('The first moves decide who sets the pace.'),
+  Lens.advantage => tr('The opening is over: take stock.'),
+  Lens.maneuvering => tr('The structure is taking shape.'),
+  Lens.space => tr('The pawns have staked out territory.'),
+  Lens.attacking => tr('Your pieces are out. Pick a target.'),
+  Lens.defending => tr('Before your next plan: what do they want?'),
+  Lens.endgame => tr('The endgame has started.'),
+  Lens.counterplay => tr('Their first moves are out: what did they give up?'),
 };
 
 // ------------------------------------------------------------ board reads
 
-String _list(Iterable<String> xs, {String none = 'none'}) =>
-    xs.isEmpty ? none : xs.join(', ');
+String _list(Iterable<String> xs) => xs.isEmpty ? tr('none') : listJoin(xs);
+
+/// "queenside 1, center 0, kingside 2".
+String _wingCounts(Map<Wing, List<String>> aimed) => listJoin([
+  for (final w in Wing.values)
+    tr('{wing} {count}', {'wing': w.label, 'count': aimed[w]!.length}),
+]);
+
+String _materialFact(int d) => d == 0
+    ? tr('Material is level')
+    : d > 0
+    ? tr('Material: you are up {count}', {'count': d})
+    : tr('Material: you are down {count}', {'count': -d});
 
 BoardRead readBoard(Lens c, ObjectiveContext x) => switch (c) {
   Lens.fundamentals => _readKing(x),
@@ -306,8 +327,10 @@ BoardRead readBoard(Lens c, ObjectiveContext x) => switch (c) {
   Lens.counterplay => _readFlaws(x),
 };
 
-String _pieceList(BoardReads r, Iterable<String> sqs) =>
-    _list([for (final sq in sqs) '${r.nameAt(sq)} $sq']);
+String _pieceList(BoardReads r, Iterable<String> sqs) => _list([
+  for (final sq in sqs)
+    tr('{piece} {square}', {'piece': r.nameAt(sq), 'square': sq}),
+]);
 
 BoardRead _readThreat(ObjectiveContext x) {
   final r = x.r;
@@ -319,8 +342,11 @@ BoardRead _readThreat(ObjectiveContext x) {
       : (checks.isNotEmpty || pressure.length >= 2 ? 'king' : 'nothing');
   return BoardRead(
     answer,
-    'They can win: ${_pieceList(r, hang)} · their checks: ${checks.length} · '
-    'pieces on your king: ${pressure.length}',
+    [
+      tr('They can win: {pieces}', {'pieces': _pieceList(r, hang)}),
+      tr('their checks: {count}', {'count': checks.length}),
+      tr('pieces on your king: {count}', {'count': pressure.length}),
+    ].join(' · '),
     squares: {...hang, for (final (a, _) in checks) a, ...pressure},
   );
 }
@@ -332,18 +358,25 @@ BoardRead _readGather(ObjectiveContext x) {
   );
   return BoardRead(
     aimed[best]!.isEmpty ? null : best.name,
-    'Your pieces aimed at their camp: '
-    '${[for (final w in Wing.values) '${w.label} ${aimed[w]!.length}'].join(', ')}',
+    tr('Your pieces aimed at their camp: {wings}', {
+      'wings': _wingCounts(aimed),
+    }),
     squares: aimed[best]!.toSet(),
   );
 }
 
 BoardRead _readPawns(ObjectiveContext x) {
   final r = x.r;
-  String faults(bool mine) =>
-      '${r.islands(mine: mine)} islands, ${r.isolated(mine: mine).length} '
-      'isolated, ${r.doubled(mine: mine).length} doubled, '
-      '${r.backward(mine: mine).length} backward';
+  String faults(bool mine) => tr(
+    '{islands} islands, {isolated} isolated, {doubled} doubled, '
+    '{backward} backward',
+    {
+      'islands': r.islands(mine: mine),
+      'isolated': r.isolated(mine: mine).length,
+      'doubled': r.doubled(mine: mine).length,
+      'backward': r.backward(mine: mine).length,
+    },
+  );
   final mine = r.pawnFaults(mine: true);
   final theirs = r.pawnFaults(mine: false);
   final answer = theirs - mine >= 2
@@ -351,7 +384,8 @@ BoardRead _readPawns(ObjectiveContext x) {
       : (mine - theirs >= 2 ? 'worse' : 'even');
   return BoardRead(
     answer,
-    'You: ${faults(true)} · them: ${faults(false)}',
+    '${tr('You: {faults}', {'faults': faults(true)})} · '
+    '${tr('them: {faults}', {'faults': faults(false)})}',
     squares: {
       ...r.weakPawns(mine: true),
       ...r.doubled(mine: true),
@@ -370,9 +404,14 @@ BoardRead _readInitiative(ObjectiveContext x) {
       : (lead <= -2 || (theirs.isNotEmpty && mine.isEmpty) ? 'theirs' : 'none');
   return BoardRead(
     answer,
-    'Development: you ${x.developed}, them '
-    '${x.h.minorsDevelopedFor(!x.playerIsWhite)} · you threaten '
-    '${_pieceList(r, mine)} · they threaten ${_pieceList(r, theirs)}',
+    [
+      tr('Development: you {mine}, them {theirs}', {
+        'mine': x.developed,
+        'theirs': x.h.minorsDevelopedFor(!x.playerIsWhite),
+      }),
+      tr('you threaten {pieces}', {'pieces': _pieceList(r, mine)}),
+      tr('they threaten {pieces}', {'pieces': _pieceList(r, theirs)}),
+    ].join(' · '),
     squares: {...mine, ...theirs},
   );
 }
@@ -381,9 +420,7 @@ BoardRead _readMaterial(ObjectiveContext x) {
   final d = x.settledDelta;
   return BoardRead(
     d >= 2 ? 'ahead' : (d <= -2 ? 'behind' : 'even'),
-    d == 0
-        ? 'Material is level'
-        : 'Material: you are ${d > 0 ? 'up' : 'down'} ${d.abs()}',
+    _materialFact(d),
   );
 }
 
@@ -419,18 +456,27 @@ BoardRead _readKing(ObjectiveContext x) {
   final long = side(const ['b', 'c', 'd'], const ['a', 'b', 'c']);
   final canShort = rights.contains(x.playerIsWhite ? 'K' : 'k');
   final canLong = rights.contains(x.playerIsWhite ? 'Q' : 'q');
-  String fact(String name, bool can, _CastleSide s) => !can
-      ? '$name: no right'
-      : '$name: ${s.clear ? 'path clear' : 'pieces in the way'}, '
-            '${s.moved == 0 ? 'cover intact' : '${s.moved} cover pawn moved'}'
-            '${s.aimed > 0 ? ', ${s.aimed} enemy aimed' : ''}';
+  String fact(bool isShort, bool can, _CastleSide s) {
+    if (!can) return isShort ? tr('Short: no right') : tr('Long: no right');
+    final facts = listJoin([
+      s.clear ? tr('path clear') : tr('pieces in the way'),
+      s.moved == 0
+          ? tr('cover intact')
+          : trn(s.moved, '{n} cover pawn moved', '{n} cover pawn moved'),
+      if (s.aimed > 0) trn(s.aimed, '{n} enemy aimed', '{n} enemy aimed'),
+    ]);
+    return isShort
+        ? tr('Short: {facts}', {'facts': facts})
+        : tr('Long: {facts}', {'facts': facts});
+  }
+
   bool good(bool can, _CastleSide s) => can && s.moved == 0 && s.aimed <= 1;
   final answer = good(canShort, short)
       ? 'short'
       : (good(canLong, long) ? 'long' : null);
   return BoardRead(
     answer,
-    '${fact('Short', canShort, short)} · ${fact('Long', canLong, long)}',
+    '${fact(true, canShort, short)} · ${fact(false, canLong, long)}',
     squares: {...short.squares, ...long.squares},
   );
 }
@@ -444,8 +490,9 @@ BoardRead _readStructure(ObjectiveContext x) {
       : (open.length >= 2 || central ? 'open' : 'semi');
   return BoardRead(
     answer,
-    'Locked pawns: ${_list([for (final (a, b) in locked) '$a/$b'])} · '
-    'open files: ${_list(open)}',
+    '${tr('Locked pawns: {pairs}', {
+      'pairs': _list([for (final (a, b) in locked) '$a/$b']),
+    })} · ${tr('open files: {files}', {'files': _list(open)})}',
     squares: {
       for (final (a, b) in locked) ...[a, b],
       for (final f in open)
@@ -462,7 +509,10 @@ BoardRead _readSpace(ObjectiveContext x) {
       : (theirs - mine >= 2 ? 'less' : 'even');
   return BoardRead(
     answer,
-    'Squares your pawns guard in their half: you $mine, them $theirs',
+    tr('Squares your pawns guard in their half: you {mine}, them {theirs}', {
+      'mine': mine,
+      'theirs': theirs,
+    }),
     squares: x.r.spaceSquares(mine: true),
   );
 }
@@ -483,8 +533,8 @@ BoardRead _readAttack(ObjectiveContext x) {
       : (x.r.castled(mine: false) ? Wing.of(king) : Wing.center);
   return BoardRead(
     wing?.name,
-    'Their king: ${king ?? '?'} · your pieces aimed: '
-    '${[for (final w in Wing.values) '${w.label} ${aimed[w]!.length}'].join(', ')}',
+    '${tr('Their king: {square}', {'square': king ?? '?'})} · '
+    '${tr('your pieces aimed: {wings}', {'wings': _wingCounts(aimed)})}',
     squares: {?king, ...aimed[wing]?.toSet() ?? const <String>{}},
   );
 }
@@ -503,8 +553,9 @@ BoardRead _readThreats(ObjectiveContext x) {
   final answer = weight(best) >= 2 ? best.name : 'quiet';
   return BoardRead(
     answer,
-    'Their pieces aimed at your camp: '
-    '${[for (final w in Wing.values) '${w.label} ${aimed[w]!.length}'].join(', ')}',
+    tr('Their pieces aimed at your camp: {wings}', {
+      'wings': _wingCounts(aimed),
+    }),
     squares: {for (final l in aimed.values) ...l},
   );
 }
@@ -517,8 +568,8 @@ BoardRead _readEnding(ObjectiveContext x) {
     final box = kingBox(x);
     return BoardRead(
       'mate',
-      'Their king stands alone against your ${mate.label} · its box: '
-          '${box.length} squares',
+      '${tr('Their king stands alone against your {force}', {'force': mate.label})} · '
+          '${trn(box.length, 'its box: {n} squares', 'its box: {n} squares')}',
       squares: {?tk, ...box},
     );
   }
@@ -530,9 +581,17 @@ BoardRead _readEnding(ObjectiveContext x) {
   final d = x.settledDelta;
   return BoardRead(
     d >= 2 ? 'winning' : (d <= -2 ? 'holding' : 'level'),
-    '${d == 0 ? 'Material is level' : 'Material: you are ${d > 0 ? 'up' : 'down'} ${d.abs()}'} · '
-    'kings to the center: you $steps, them $theirSteps · passers: you '
-    '${_list(mine)}, them ${_list(theirs)}',
+    [
+      _materialFact(d),
+      tr('kings to the center: you {mine}, them {theirs}', {
+        'mine': steps,
+        'theirs': theirSteps,
+      }),
+      tr('passers: you {mine}, them {theirs}', {
+        'mine': _list(mine),
+        'theirs': _list(theirs),
+      }),
+    ].join(' · '),
     squares: {...mine, ...theirs},
   );
 }
@@ -589,15 +648,40 @@ BoardRead _readFlaws(ObjectiveContext x) {
   return BoardRead(
     answer,
     [
-      'Loose: ${_pieceList(r, loose)}',
+      tr('Loose: {pieces}', {'pieces': _pieceList(r, loose)}),
       if (opening)
-        'development: you ${x.developed}, them ${x.theirDeveloped}'
-            '${repeats.isEmpty ? '' : ', their ${r.nameAt(repeats.first.$1)} moved ${repeats.first.$2} times'}',
+        repeats.isEmpty
+            ? tr('development: you {mine}, them {theirs}', {
+                'mine': x.developed,
+                'theirs': x.theirDeveloped,
+              })
+            : trn(
+                repeats.first.$2,
+                'development: you {mine}, them {theirs}, their {piece} moved '
+                    '{n} time',
+                'development: you {mine}, them {theirs}, their {piece} moved '
+                    '{n} times',
+                {
+                  'mine': x.developed,
+                  'theirs': x.theirDeveloped,
+                  'piece': r.nameAt(repeats.first.$1),
+                },
+              ),
       if (!endgame && king != null)
-        'their king: $king${r.castled(mine: false) ? ' (castled)' : ''}, '
-            '${pressure.length} of yours on it',
-      'pawn islands: you ${islands.$1}, them ${islands.$2}',
-      'their weak pawns: ${_list(weak)}',
+        r.castled(mine: false)
+            ? tr('their king: {square} (castled), {count} of yours on it', {
+                'square': king,
+                'count': pressure.length,
+              })
+            : tr('their king: {square}, {count} of yours on it', {
+                'square': king,
+                'count': pressure.length,
+              }),
+      tr('pawn islands: you {mine}, them {theirs}', {
+        'mine': islands.$1,
+        'theirs': islands.$2,
+      }),
+      tr('their weak pawns: {squares}', {'squares': _list(weak)}),
     ].join(' · '),
     squares: {...loose, ...weak, ?queen, if (kingFlaw) ?king},
   );
@@ -693,7 +777,11 @@ LiveTask? _task(
       mem,
       id,
       x.r.backward(mine: false),
-      (sq, n) => 'Pile up on the backward pawn on $sq ($n/2 hitting it)',
+      (sq, n) => tr(
+        'Pile up on the backward pawn on {square} ({count}/2 '
+        'hitting it)',
+        {'square': sq, 'count': n},
+      ),
     ),
     TaskId.spaceWatch => _spaceWatch(x),
     TaskId.worstPiece => _worstPiece(x, mem),
@@ -708,7 +796,11 @@ LiveTask? _task(
         ...x.r.overextended(mine: false),
         ...x.r.weakPawns(mine: false),
       ].where((p) => wing.files.contains(p[0])).toList(),
-      (sq, n) => 'Hit the weak spot on $sq ($n/2 of your pieces on it)',
+      (sq, n) => tr(
+        'Hit the weak spot on {square} ({count}/2 of your pieces '
+        'on it)',
+        {'square': sq, 'count': n},
+      ),
     ),
     TaskId.watchCounterplay => _counterplay(x, wing),
     TaskId.coverEntry => _entries(x, branch == 'quiet' ? null : wing),
@@ -724,7 +816,11 @@ LiveTask? _task(
         ...x.r.overextended(mine: false),
         ...x.r.weakPawns(mine: false),
       ].where((p) => branch == 'quiet' || !wing.files.contains(p[0])).toList(),
-      (sq, n) => 'Counterattack the pawn on $sq ($n/2 of your pieces on it)',
+      (sq, n) => tr(
+        'Counterattack the pawn on {square} ({count}/2 of your '
+        'pieces on it)',
+        {'square': sq, 'count': n},
+      ),
     ),
     TaskId.avoidTrades => _avoidTrades(x, mem),
     TaskId.gainSpace => _gainSpace(x),
@@ -741,7 +837,11 @@ LiveTask? _task(
       mem,
       id,
       x.r.weakPawns(mine: false),
-      (sq, n) => 'Win the weak pawn on $sq ($n/2 attackers, king counts)',
+      (sq, n) => tr(
+        'Win the weak pawn on {square} ({count}/2 attackers, king '
+        'counts)',
+        {'square': sq, 'count': n},
+      ),
       withKing: true,
     ),
     TaskId.tradeWhenAhead => _tradeAhead(x, mem),
@@ -801,9 +901,11 @@ LiveTask? _task(
       mem,
       id,
       {...x.r.weakPawns(mine: false), ...x.r.doubled(mine: false)}.toList(),
-      (sq, n) =>
-          'Pile up on their weak pawn on $sq ($n/2 hitting it; they have '
-          '${x.r.islands(mine: false)} pawn islands)',
+      (sq, n) => tr(
+        'Pile up on their weak pawn on {square} ({count}/2 hitting it; they '
+        'have {islands} pawn islands)',
+        {'square': sq, 'count': n, 'islands': x.r.islands(mine: false)},
+      ),
     ),
     TaskId.paralyze => _paralyze(x, mem),
     TaskId.removeDefender => _removeDefender(x, wing, mem),
@@ -856,13 +958,13 @@ LiveTask? _trap(ObjectiveContext x, TaskMemory mem) {
     return _goal(
       TaskId.trapAhead,
       trap.rationale.isEmpty
-          ? 'A known trap is one move away. Check every capture.'
-          : trap.rationale,
+          ? tr('A known trap is one move away. Check every capture.')
+          : trap.shownRationale,
       false,
     );
   }
   if (mem['trap'] == true) {
-    return _goal(TaskId.trapAhead, 'The trap line is behind you', true);
+    return _goal(TaskId.trapAhead, tr('The trap line is behind you'), true);
   }
   return null;
 }
@@ -876,7 +978,10 @@ LiveTask? _develop(ObjectiveContext x) {
       : const ['b8', 'c8', 'f8', 'g8'];
   return _goal(
     TaskId.developMinors,
-    'Develop your minor pieces (you $dev/4, them $theirs/4)',
+    tr('Develop your minor pieces (you {mine}/4, them {theirs}/4)', {
+      'mine': dev,
+      'theirs': theirs,
+    }),
     dev >= 4 || (dev >= 3 && x.r.castled(mine: true)),
     squares: {
       for (final sq in home)
@@ -899,18 +1004,32 @@ LiveTask? _castle(ObjectiveContext x, String? read) {
     for (final f in files)
       if (x.chess.get('$f$rank') != null) '$f$rank',
   ];
+  final other = read == 'short' && !short || read == 'long' && short;
+  final shortWay = blockers(const ['f', 'g']);
+  final longWay = blockers(const ['b', 'c', 'd']);
   final text = switch (read) {
     _ when castled =>
-      'Castled ${short ? 'short' : 'long'}'
-          '${read == 'short' && !short || read == 'long' && short ? ' (the other side after all)' : ''}',
+      short
+          ? (other
+                ? tr('Castled short (the other side after all)')
+                : tr('Castled short'))
+          : (other
+                ? tr('Castled long (the other side after all)')
+                : tr('Castled long')),
     'short' =>
-      'Castle short: ${_list(blockers(const ['f', 'g']), none: 'the path is clear')}'
-          '${blockers(const ['f', 'g']).isEmpty ? '' : ' still in the way'}',
+      shortWay.isEmpty
+          ? tr('Castle short: the path is clear')
+          : tr('Castle short: {squares} still in the way', {
+              'squares': listJoin(shortWay),
+            }),
     'long' =>
-      'Castle long: ${_list(blockers(const ['b', 'c', 'd']), none: 'the path is clear')}'
-          '${blockers(const ['b', 'c', 'd']).isEmpty ? '' : ' still in the way'}',
-    'center' => 'King in the center for now: castle once the center opens',
-    _ => 'Castle before the center opens',
+      longWay.isEmpty
+          ? tr('Castle long: the path is clear')
+          : tr('Castle long: {squares} still in the way', {
+              'squares': listJoin(longWay),
+            }),
+    'center' => tr('King in the center for now: castle once the center opens'),
+    _ => tr('Castle before the center opens'),
   };
   return _goal(
     TaskId.castle,
@@ -929,7 +1048,7 @@ LiveTask? _center(ObjectiveContext x) {
   const center = ['d4', 'e4', 'd5', 'e5'];
   return _goal(
     TaskId.contestCenter,
-    'Put a pawn in the center (d4, e4, d5, e5)',
+    tr('Put a pawn in the center (d4, e4, d5, e5)'),
     center.any((s) => x.r.isType(s, ch.Chess.PAWN, mine: true)),
     squares: center.toSet(),
   );
@@ -941,9 +1060,14 @@ LiveTask? _shield(ObjectiveContext x) {
   return _watch(
     TaskId.keepShield,
     open >= 2
-        ? '$open of the files in front of your king have no pawn cover: no '
-              'more pawn moves there without a reason'
-        : 'Pawn shield holds (${3 - open} of 3 files covered)',
+        ? tr(
+            '{count} of the files in front of your king have no pawn cover: '
+            'no more pawn moves there without a reason',
+            {'count': open},
+          )
+        : tr('Pawn shield holds ({count} of 3 files covered)', {
+            'count': 3 - open,
+          }),
     open >= 2,
     squares: {...x.r.shieldPawns(mine: true), ?x.r.king(mine: true)},
   );
@@ -962,7 +1086,9 @@ LiveTask? _luft(ObjectiveContext x, TaskMemory mem) {
     mem['luft'] = true;
     return _goal(
       TaskId.makeLuft,
-      'Give the king a flight square: it has none on $k',
+      tr('Give the king a flight square: it has none on {square}', {
+        'square': k,
+      }),
       false,
       squares: {k},
     );
@@ -970,7 +1096,7 @@ LiveTask? _luft(ObjectiveContext x, TaskMemory mem) {
   return mem['luft'] == true
       ? _goal(
           TaskId.makeLuft,
-          'The king has air: ${flight.first}',
+          tr('The king has air: {square}', {'square': flight.first}),
           true,
           squares: {flight.first},
         )
@@ -982,7 +1108,7 @@ LiveTask? _connect(ObjectiveContext x) {
   if (!x.r.kingTucked(mine: true) || rooks.length < 2) return null;
   return _goal(
     TaskId.connectRooks,
-    'Connect the rooks (${rooks.join(', ')})',
+    tr('Connect the rooks ({squares})', {'squares': listJoin(rooks)}),
     x.h.rooksConnectedFor(x.playerIsWhite),
     squares: rooks.toSet(),
   );
@@ -999,8 +1125,11 @@ LiveTask? _badBishop(ObjectiveContext x, TaskMemory mem) {
     mem['badLight'] = bad!.light;
     return _goal(
       TaskId.fixBadBishop,
-      'Your ${bad.square} bishop bites on granite: $wall is guarded by a '
-      'pawn. Find it another diagonal, or break that pawn chain',
+      tr(
+        'Your {square} bishop bites on granite: {pawn} is guarded by a '
+        'pawn. Find it another diagonal, or break that pawn chain',
+        {'square': bad.square, 'pawn': wall},
+      ),
       false,
       squares: {bad.square, wall},
     );
@@ -1017,11 +1146,17 @@ LiveTask? _badBishop(ObjectiveContext x, TaskMemory mem) {
     return _goal(
       TaskId.fixBadBishop,
       free
-          ? 'Your ${bad.square} bishop got outside the chain '
-                '(${bad.room} squares)'
-          : 'Your ${bad.square} bishop is bad: ${bad.sameColorCenter} of '
-                'your center pawns stand on its color. Trade it or get it '
-                'outside the chain',
+          ? trn(
+              bad.room,
+              'Your {square} bishop got outside the chain ({n} square)',
+              'Your {square} bishop got outside the chain ({n} squares)',
+              {'square': bad.square},
+            )
+          : tr(
+              'Your {square} bishop is bad: {count} of your center pawns '
+              'stand on its color. Trade it or get it outside the chain',
+              {'square': bad.square, 'count': bad.sameColorCenter},
+            ),
       free,
       squares: {
         bad.square,
@@ -1035,8 +1170,8 @@ LiveTask? _badBishop(ObjectiveContext x, TaskMemory mem) {
   return _goal(
     TaskId.fixBadBishop,
     still
-        ? 'Your bishop has a working diagonal again'
-        : 'Your bad bishop is off the board',
+        ? tr('Your bishop has a working diagonal again')
+        : tr('Your bad bishop is off the board'),
     true,
   );
 }
@@ -1055,9 +1190,11 @@ LiveTask? _goodBishop(ObjectiveContext x) {
   return _goal(
     TaskId.aimGoodBishop,
     hit != null
-        ? 'Your good bishop hits $hit'
-        : 'Aim your good ${good.square} bishop at '
-              '${targets.take(3).join(', ')}',
+        ? tr('Your good bishop hits {square}', {'square': hit})
+        : tr('Aim your good {square} bishop at {targets}', {
+            'square': good.square,
+            'targets': listJoin(targets.take(3)),
+          }),
     hit != null,
     squares: {good.square, ...targets.take(3)},
   );
@@ -1072,8 +1209,10 @@ LiveTask? _longDiagonal(ObjectiveContext x) {
   return _goal(
     TaskId.longDiagonal,
     on != null
-        ? 'Your bishop holds the long diagonal from ${on.square}'
-        : 'Put a bishop on a long diagonal (a1–h8 or h1–a8)',
+        ? tr('Your bishop holds the long diagonal from {square}', {
+            'square': on.square,
+          })
+        : tr('Put a bishop on a long diagonal (a1–h8 or h1–a8)'),
     on != null,
     squares: on != null
         ? {on.square}
@@ -1092,8 +1231,8 @@ LiveTask? _openFile(ObjectiveContext x) {
   return _goal(
     TaskId.rookOpenFile,
     on.isNotEmpty
-        ? 'You hold the open $f-file'
-        : 'Put a rook or queen on the open $f-file',
+        ? tr('You hold the open {file}-file', {'file': f})
+        : tr('Put a rook or queen on the open {file}-file', {'file': f}),
     on.isNotEmpty,
     squares: _file(f),
     arrows: fileRuns(x.chess, [f]),
@@ -1108,7 +1247,7 @@ LiveTask? _outpost(ObjectiveContext x) {
   if (on != null) {
     return _goal(
       TaskId.occupyOutpost,
-      'Your knight on $on owns the outpost',
+      tr('Your knight on {square} owns the outpost', {'square': on}),
       true,
       squares: {on},
     );
@@ -1120,7 +1259,9 @@ LiveTask? _outpost(ObjectiveContext x) {
   if (free.isEmpty) return null;
   return _goal(
     TaskId.occupyOutpost,
-    'Plant a knight on an outpost: ${free.take(3).join(', ')}',
+    tr('Plant a knight on an outpost: {squares}', {
+      'squares': listJoin(free.take(3)),
+    }),
     false,
     squares: free.take(3).toSet(),
     arrows: routesTo(x.chess, free, x.me, types: {ch.Chess.KNIGHT}),
@@ -1145,7 +1286,9 @@ LiveTask? _supportKnight(ObjectiveContext x, TaskMemory mem) {
     mem['knight'] = loose;
     return _goal(
       TaskId.supportKnight,
-      'Support your knight on $loose with a pawn or a second knight',
+      tr('Support your knight on {square} with a pawn or a second knight', {
+        'square': loose,
+      }),
       false,
       squares: {loose},
     );
@@ -1154,7 +1297,7 @@ LiveTask? _supportKnight(ObjectiveContext x, TaskMemory mem) {
   if (was is String && advanced.contains(was)) {
     return _goal(
       TaskId.supportKnight,
-      'Your knight on $was is chained in',
+      tr('Your knight on {square} is chained in', {'square': was}),
       true,
       squares: {was},
     );
@@ -1173,8 +1316,10 @@ LiveTask? _prepareBreak(ObjectiveContext x, TaskMemory mem) {
       final c = fresh.first;
       return _goal(
         TaskId.prepareBreak,
-        'The break is on: your ${c.substring(0, 2)} pawn hits '
-        '${c.substring(2)}',
+        tr('The break is on: your {square} pawn hits {target}', {
+          'square': c.substring(0, 2),
+          'target': c.substring(2),
+        }),
         true,
         squares: {c.substring(0, 2), c.substring(2)},
       );
@@ -1198,8 +1343,16 @@ LiveTask? _prepareBreak(ObjectiveContext x, TaskMemory mem) {
   final atBase = hits.any((t) => r.isChainBase(t, ofMine: false));
   return _goal(
     TaskId.prepareBreak,
-    'Prepare the $to break: it hits ${hits.join(' and ')}'
-    '${atBase ? ', the base of their chain' : ''}',
+    atBase
+        ? tr(
+            'Prepare the {square} break: it hits {targets}, the base of '
+            'their chain',
+            {'square': to, 'targets': andJoin(hits)},
+          )
+        : tr('Prepare the {square} break: it hits {targets}', {
+            'square': to,
+            'targets': andJoin(hits),
+          }),
     false,
     squares: {to, ...hits},
   );
@@ -1222,7 +1375,7 @@ LiveTask? _target(
   if (was is String && !r.isType(was, ch.Chess.PAWN, mine: false)) {
     return _goal(
       id,
-      'The pawn on $was is gone',
+      tr('The pawn on {square} is gone', {'square': was}),
       true,
       key: '${id.name}:$was',
       squares: {was},
@@ -1257,9 +1410,15 @@ LiveTask _spaceWatch(ObjectiveContext x) {
   return _watch(
     TaskId.spaceWatch,
     squeezed
-        ? 'Squeezed: their pawns guard $theirs squares in your half, yours '
-              '$mine in theirs. Trade a piece or break out'
-        : 'Space: you $mine, them $theirs',
+        ? tr(
+            'Squeezed: their pawns guard {theirs} squares in your half, '
+            'yours {mine} in theirs. Trade a piece or break out',
+            {'theirs': theirs, 'mine': mine},
+          )
+        : tr('Space: you {mine}, them {theirs}', {
+            'mine': mine,
+            'theirs': theirs,
+          }),
     squeezed,
     squares: squeezed
         ? x.r.spaceSquares(mine: false)
@@ -1277,13 +1436,19 @@ LiveTask? _worstPiece(ObjectiveContext x, TaskMemory mem) {
     final room = was['room'] as int;
     final count = was['count'] as int;
     final pt = type == 'knight' ? ch.Chess.KNIGHT : ch.Chess.BISHOP;
+    final name = _minorName(type);
     final left = r.piecesOf(pt, mine: true);
     if (r.isType(sq, pt, mine: true)) {
       final now = r.scan.mobility(sq).length;
       if (now >= room + 3) {
         return _goal(
           TaskId.worstPiece,
-          'Your $type on $sq came to life ($now squares)',
+          trn(
+            now,
+            'Your {piece} on {square} came to life ({n} square)',
+            'Your {piece} on {square} came to life ({n} squares)',
+            {'piece': name, 'square': sq},
+          ),
           true,
           key: 'worstPiece:$sq',
           squares: {sq},
@@ -1291,8 +1456,7 @@ LiveTask? _worstPiece(ObjectiveContext x, TaskMemory mem) {
       }
       return _goal(
         TaskId.worstPiece,
-        'Free your worst piece: the $type on $sq has $now '
-        '${now == 1 ? 'square' : 'squares'}',
+        _freeWorst(name, sq, now),
         false,
         key: 'worstPiece:$sq',
         squares: {sq},
@@ -1301,7 +1465,7 @@ LiveTask? _worstPiece(ObjectiveContext x, TaskMemory mem) {
     if (left.length < count) {
       return _goal(
         TaskId.worstPiece,
-        'Your stuck $type was traded off',
+        tr('Your stuck {piece} was traded off', {'piece': name}),
         true,
         key: 'worstPiece:$sq',
       );
@@ -1312,7 +1476,12 @@ LiveTask? _worstPiece(ObjectiveContext x, TaskMemory mem) {
     if (best != null && best.$2 >= room + 3) {
       return _goal(
         TaskId.worstPiece,
-        'Your $type got out: ${best.$2} squares from ${best.$1}',
+        trn(
+          best.$2,
+          'Your {piece} got out: {n} square from {square}',
+          'Your {piece} got out: {n} squares from {square}',
+          {'piece': name, 'square': best.$1},
+        ),
         true,
         key: 'worstPiece:$sq',
         squares: {best.$1},
@@ -1323,7 +1492,7 @@ LiveTask? _worstPiece(ObjectiveContext x, TaskMemory mem) {
   final stuck = r.stuckMinors(mine: true);
   if (stuck.isEmpty) return null;
   final (sq, room) = stuck.first;
-  final type = r.nameAt(sq);
+  final type = r.isType(sq, ch.Chess.KNIGHT, mine: true) ? 'knight' : 'bishop';
   mem['worst'] = {
     'sq': sq,
     'type': type,
@@ -1337,13 +1506,23 @@ LiveTask? _worstPiece(ObjectiveContext x, TaskMemory mem) {
   };
   return _goal(
     TaskId.worstPiece,
-    'Free your worst piece: the $type on $sq has $room '
-    '${room == 1 ? 'square' : 'squares'}',
+    _freeWorst(_minorName(type), sq, room),
     false,
     key: 'worstPiece:$sq',
     squares: {sq},
   );
 }
+
+/// [type] is the id 'knight' or 'bishop'.
+String _minorName(String type) =>
+    type == 'knight' ? tr('knight') : tr('bishop');
+
+String _freeWorst(String piece, String sq, int room) => trn(
+  room,
+  'Free your worst piece: the {piece} on {square} has {n} square',
+  'Free your worst piece: the {piece} on {square} has {n} squares',
+  {'piece': piece, 'square': sq},
+);
 
 // --------------------------------------------------------------- attacking
 
@@ -1354,17 +1533,44 @@ LiveTask _mass(ObjectiveContext x, Wing wing) {
       ? _kingDefenders(x).length
       : 0;
   final done = aimed.length >= 3 && aimed.length > defenders;
-  final versus = defenders > 0 ? ', $defenders defend their king' : '';
+  final args = {
+    'count': aimed.length,
+    'where': wing.where,
+    'defenders': defenders,
+  };
+  final versus = defenders > 0;
   return _goal(
     TaskId.massAttack,
     done
-        ? '${aimed.length} of your pieces aim at their camp ${wing.where}'
-              '$versus'
+        ? versus
+              ? tr(
+                  '{count} of your pieces aim at their camp {where}, '
+                  '{defenders} defend their king',
+                  args,
+                )
+              : tr('{count} of your pieces aim at their camp {where}', args)
         : aimed.length >= 3
-        ? 'Outnumber the defenders ${wing.where}: ${aimed.length} of yours '
-              'aim there$versus'
-        : 'Bring three pieces to the attack ${wing.where} '
-              '(${aimed.length}/3 aim there$versus)',
+        ? versus
+              ? tr(
+                  'Outnumber the defenders {where}: {count} of yours aim '
+                  'there, {defenders} defend their king',
+                  args,
+                )
+              : tr(
+                  'Outnumber the defenders {where}: {count} of yours aim '
+                  'there',
+                  args,
+                )
+        : versus
+        ? tr(
+            'Bring three pieces to the attack {where} ({count}/3 aim there, '
+            '{defenders} defend their king)',
+            args,
+          )
+        : tr(
+            'Bring three pieces to the attack {where} ({count}/3 aim there)',
+            args,
+          ),
     done,
     key: 'massAttack:${wing.name}',
     squares: {...aimed, ...zone},
@@ -1391,9 +1597,12 @@ LiveTask? _openRoute(ObjectiveContext x, Wing wing, TaskMemory mem) {
     return _goal(
       TaskId.openRoute,
       levers.isEmpty
-          ? 'Open a file ${wing.where} with a pawn lever'
-          : 'Your ${levers.first.$1} pawn already hits ${levers.first.$2}: '
-                'a trade there opens a file',
+          ? tr('Open a file {where} with a pawn lever', {'where': wing.where})
+          : tr(
+              'Your {square} pawn already hits {target}: a trade there opens '
+              'a file',
+              {'square': levers.first.$1, 'target': levers.first.$2},
+            ),
       false,
       key: 'openRoute:${wing.name}',
       squares: {
@@ -1404,7 +1613,7 @@ LiveTask? _openRoute(ObjectiveContext x, Wing wing, TaskMemory mem) {
   if (mem[slot] != true) return null;
   return _goal(
     TaskId.openRoute,
-    'The ${free.first}-file is open for you',
+    tr('The {file}-file is open for you', {'file': free.first}),
     true,
     key: 'openRoute:${wing.name}',
     squares: _file(free.first),
@@ -1430,8 +1639,10 @@ LiveTask? _rookRoute(ObjectiveContext x, Wing wing) {
   return _goal(
     TaskId.rookRoute,
     held != null
-        ? 'Your heavy piece is on the $f-file, the road in'
-        : 'Turn the $f-file into a route: put a rook on it',
+        ? tr('Your heavy piece is on the {file}-file, the road in', {'file': f})
+        : tr('Turn the {file}-file into a route: put a rook on it', {
+            'file': f,
+          }),
     held != null,
     key: 'rookRoute:$f',
     squares: _file(f),
@@ -1452,11 +1663,21 @@ LiveTask _counterplay(ObjectiveContext x, Wing wing) {
   return _watch(
     TaskId.watchCounterplay,
     alert
-        ? 'Counterplay ${other.where}: '
-              '${files.isNotEmpty ? 'their heavy piece on the ${files.first}-file' : '${aimed.length} of their pieces aim there'}. '
-              'Lock it or trade them'
-        : 'Quiet ${other.where} (${aimed.length} of their pieces aim '
-              'there)',
+        ? files.isNotEmpty
+              ? tr(
+                  'Counterplay {where}: their heavy piece on the {file}-file. '
+                  'Lock it or trade them',
+                  {'where': other.where, 'file': files.first},
+                )
+              : tr(
+                  'Counterplay {where}: {count} of their pieces aim there. '
+                  'Lock it or trade them',
+                  {'where': other.where, 'count': aimed.length},
+                )
+        : tr('Quiet {where} ({count} of their pieces aim there)', {
+            'where': other.where,
+            'count': aimed.length,
+          }),
     alert,
     squares: {...aimed, ...camp},
   );
@@ -1485,9 +1706,16 @@ LiveTask? _entries(ObjectiveContext x, Wing? wing) {
   return _goal(
     TaskId.coverEntry,
     done == entries.length
-        ? 'Entry squares covered: ${entries.join(', ')}'
-        : 'Cover the entry squares their pieces eye: ${entries.join(', ')} '
-              '($done/${entries.length})',
+        ? tr('Entry squares covered: {squares}', {'squares': listJoin(entries)})
+        : tr(
+            'Cover the entry squares their pieces eye: {squares} '
+            '({count}/{total})',
+            {
+              'squares': listJoin(entries),
+              'count': done,
+              'total': entries.length,
+            },
+          ),
     done == entries.length,
     key: 'coverEntry:${entries.join()}',
     squares: entries.toSet(),
@@ -1506,8 +1734,11 @@ LiveTask? _contestFile(ObjectiveContext x, Wing wing) {
   return _goal(
     TaskId.contestFile,
     mine
-        ? 'You contest the $f-file'
-        : 'Contest the $f-file: their ${x.r.nameAt(x.r.heavyOn(f, mine: false).first)} is on it',
+        ? tr('You contest the {file}-file', {'file': f})
+        : tr('Contest the {file}-file: their {piece} is on it', {
+            'file': f,
+            'piece': x.r.nameAt(x.r.heavyOn(f, mine: false).first),
+          }),
     mine,
     key: 'contestFile:$f',
     squares: _file(f),
@@ -1524,14 +1755,14 @@ LiveTask? _tradeAttacker(ObjectiveContext x, TaskMemory mem) {
     if (theirs < armed) {
       return _goal(
         TaskId.tradeAttacker,
-        'One of their attackers came off',
+        tr('One of their attackers came off'),
         true,
       );
     }
     if (pressure.length <= 1) {
       return _goal(
         TaskId.tradeAttacker,
-        'The pressure on your king eased',
+        tr('The pressure on your king eased'),
         true,
       );
     }
@@ -1543,8 +1774,9 @@ LiveTask? _tradeAttacker(ObjectiveContext x, TaskMemory mem) {
   mem['attackers'] = armed is int ? armed : theirs;
   return _goal(
     TaskId.tradeAttacker,
-    'Trade one of their attackers: '
-    '${[for (final p in pressure.take(3)) '${r.nameAt(p)} $p'].join(', ')}',
+    tr('Trade one of their attackers: {pieces}', {
+      'pieces': _pieceList(r, pressure.take(3)),
+    }),
     false,
     squares: pressure,
   );
@@ -1557,7 +1789,11 @@ LiveTask? _kingWalk(ObjectiveContext x, TaskMemory mem) {
   final here = Wing.of(k);
   final from = Wing.byName(mem['walkFrom'] as String?);
   if (from != null && here != from) {
-    return _goal(TaskId.kingWalk, 'Your king left the ${from.label}', true);
+    return _goal(
+      TaskId.kingWalk,
+      tr('Your king left the {wing}', {'wing': from.label}),
+      true,
+    );
   }
   if (!r.queensOff) return null;
   final aimed = r.aimedAt(r.camp(here, mine: true), byMine: false);
@@ -1565,8 +1801,17 @@ LiveTask? _kingWalk(ObjectiveContext x, TaskMemory mem) {
   mem['walkFrom'] = here.name;
   return _goal(
     TaskId.kingWalk,
-    'Queens are off: walk the king away ${here == Wing.center ? 'from the center' : 'from the ${here.label}'} '
-    '(${aimed.length} of their pieces aim there)',
+    here == Wing.center
+        ? tr(
+            'Queens are off: walk the king away from the center ({count} of '
+            'their pieces aim there)',
+            {'count': aimed.length},
+          )
+        : tr(
+            'Queens are off: walk the king away from the {wing} ({count} of '
+            'their pieces aim there)',
+            {'wing': here.label, 'count': aimed.length},
+          ),
     false,
     squares: {k, ...aimed},
   );
@@ -1585,9 +1830,16 @@ LiveTask? _stopBreak(ObjectiveContext x, Wing? wing) {
   return _goal(
     TaskId.stopBreak,
     ours > theirs
-        ? 'Their $to break is restrained ($ours vs $theirs on $to)'
-        : 'Stop their $to break: you hit $to $ours×, they cover it '
-              '$theirs×',
+        ? tr(
+            'Their {square} break is restrained ({mine} vs {theirs} on '
+            '{square})',
+            {'square': to, 'mine': ours, 'theirs': theirs},
+          )
+        : tr(
+            'Stop their {square} break: you hit {square} {mine}×, they '
+            'cover it {theirs}×',
+            {'square': to, 'mine': ours, 'theirs': theirs},
+          ),
     ours > theirs,
     key: 'stopBreak:$to',
     squares: {to, ...hits},
@@ -1604,8 +1856,16 @@ LiveTask _avoidTrades(ObjectiveContext x, TaskMemory mem) {
   return _watch(
     TaskId.avoidTrades,
     traded
-        ? '${armed - now} pieces came off since your read: keep the rest on'
-        : 'No trades since your read ($now pieces on the board)',
+        ? trn(
+            armed - now,
+            '{n} piece came off since your read: keep the rest on',
+            '{n} pieces came off since your read: keep the rest on',
+          )
+        : trn(
+            now,
+            'No trades since your read ({n} piece on the board)',
+            'No trades since your read ({n} pieces on the board)',
+          ),
     traded,
   );
 }
@@ -1623,8 +1883,10 @@ LiveTask? _gainSpace(ObjectiveContext x) {
   return _goal(
     TaskId.gainSpace,
     staked.isNotEmpty
-        ? 'Your pawn on ${staked.first} stakes out their half'
-        : 'Stake a pawn in their half, guarded by another pawn',
+        ? tr('Your pawn on {square} stakes out their half', {
+            'square': staked.first,
+          })
+        : tr('Stake a pawn in their half, guarded by another pawn'),
     staked.isNotEmpty,
     squares: staked.isNotEmpty ? {staked.first} : const {},
   );
@@ -1651,8 +1913,13 @@ LiveTask? _claimHole(ObjectiveContext x) {
   return _goal(
     TaskId.claimHole,
     on != null
-        ? 'Your ${r.nameAt(on)} holds the outpost on $on'
-        : 'Claim an outpost in their camp: ${free.join(', ')}',
+        ? tr('Your {piece} holds the outpost on {square}', {
+            'piece': r.nameAt(on),
+            'square': on,
+          })
+        : tr('Claim an outpost in their camp: {squares}', {
+            'squares': listJoin(free),
+          }),
     on != null,
     squares: on != null ? {on} : free.toSet(),
     arrows: on != null ? const [] : routesTo(x.chess, free, x.me),
@@ -1674,8 +1941,14 @@ LiveTask? _blockade(ObjectiveContext x) {
     return _goal(
       TaskId.blockadePawn,
       blocked
-          ? 'Your ${r.nameAt(stop)} blockades the weak pawn on $p'
-          : 'Blockade the weak pawn on $p: a piece on $stop',
+          ? tr('Your {piece} blockades the weak pawn on {square}', {
+              'piece': r.nameAt(stop),
+              'square': p,
+            })
+          : tr('Blockade the weak pawn on {square}: a piece on {stop}', {
+              'square': p,
+              'stop': stop,
+            }),
       blocked,
       key: 'blockadePawn:$p',
       squares: {p, stop},
@@ -1691,12 +1964,15 @@ LiveTask? _tradeForAir(ObjectiveContext x, TaskMemory mem) {
   final armed = mem['air'];
   if (armed is int) {
     if (now < armed) {
-      return _goal(TaskId.tradeForAir, 'A trade gave you room', true);
+      return _goal(TaskId.tradeForAir, tr('A trade gave you room'), true);
     }
     if (theirs < mine + 2) {
       return _goal(
         TaskId.tradeForAir,
-        'The squeeze is over (you $mine, them $theirs)',
+        tr('The squeeze is over (you {mine}, them {theirs})', {
+          'mine': mine,
+          'theirs': theirs,
+        }),
         true,
       );
     }
@@ -1708,8 +1984,11 @@ LiveTask? _tradeForAir(ObjectiveContext x, TaskMemory mem) {
   mem['air'] = armed is int ? armed : now;
   return _goal(
     TaskId.tradeForAir,
-    'Trade a piece to make room (their pawns guard $theirs squares, '
-    'yours $mine)',
+    tr(
+      'Trade a piece to make room (their pawns guard {theirs} squares, '
+      'yours {mine})',
+      {'theirs': theirs, 'mine': mine},
+    ),
     false,
     squares: x.r.spaceSquares(mine: false),
   );
@@ -1726,8 +2005,12 @@ LiveTask? _centralize(ObjectiveContext x, TaskMemory mem) {
   return _goal(
     TaskId.centralizeKing,
     steps <= 1
-        ? 'Your king is in the middle ($k)'
-        : 'Centralize your king: $steps steps from the center',
+        ? tr('Your king is in the middle ({square})', {'square': k})
+        : trn(
+            steps,
+            'Centralize your king: {n} step from the center',
+            'Centralize your king: {n} steps from the center',
+          ),
     steps <= 1,
     squares: {k, 'd4', 'e4', 'd5', 'e5'},
   );
@@ -1746,9 +2029,11 @@ LiveTask? _opposition(ObjectiveContext x) {
   return _goal(
     TaskId.takeOpposition,
     facing && theirMove
-        ? 'You have the opposition'
-        : 'Take the opposition: kings face each other, one square between, '
-              'them to move',
+        ? tr('You have the opposition')
+        : tr(
+            'Take the opposition: kings face each other, one square '
+            'between, them to move',
+          ),
     facing && theirMove,
     squares: {k, tk},
   );
@@ -1761,8 +2046,8 @@ LiveTask? _createPasser(ObjectiveContext x, TaskMemory mem) {
   return _goal(
     TaskId.createPasser,
     mine.isNotEmpty
-        ? 'You have a passed pawn on ${mine.first}'
-        : 'Create a passed pawn with your majority',
+        ? tr('You have a passed pawn on {square}', {'square': mine.first})
+        : tr('Create a passed pawn with your majority'),
     mine.isNotEmpty,
     squares: mine.toSet(),
   );
@@ -1775,8 +2060,10 @@ LiveTask? _pushPasser(ObjectiveContext x) {
   return _goal(
     TaskId.pushPasser,
     far != null
-        ? 'Your passer on $far is in their half'
-        : 'Push your passer on ${mine.first} past the middle',
+        ? tr('Your passer on {square} is in their half', {'square': far})
+        : tr('Push your passer on {square} past the middle', {
+            'square': mine.first,
+          }),
     far != null,
     squares: {far ?? mine.first},
     arrows: passerRuns(x.chess, [far ?? mine.first]),
@@ -1797,7 +2084,7 @@ LiveTask? _rookBehind(ObjectiveContext x) {
       if (r.relRank(rook, mine: mine) < r.relRank(p, mine: mine)) {
         return _goal(
           TaskId.rookBehindPasser,
-          'Your rook stands behind the passer on $p',
+          tr('Your rook stands behind the passer on {square}', {'square': p}),
           true,
           squares: {rook, p},
         );
@@ -1807,7 +2094,7 @@ LiveTask? _rookBehind(ObjectiveContext x) {
   final (p, _) = passers.first;
   return _goal(
     TaskId.rookBehindPasser,
-    'Put a rook behind the passed pawn on $p',
+    tr('Put a rook behind the passed pawn on {square}', {'square': p}),
     false,
     squares: {p, ...rooks},
   );
@@ -1817,7 +2104,7 @@ LiveTask? _tradeAhead(ObjectiveContext x, TaskMemory mem) {
   final now = x.r.officerCount;
   final armed = mem['ahead'];
   if (armed is int && now < armed && x.settledDelta >= 2) {
-    return _goal(TaskId.tradeWhenAhead, 'Traded down while ahead', true);
+    return _goal(TaskId.tradeWhenAhead, tr('Traded down while ahead'), true);
   }
   if (x.settledDelta < 2) {
     mem.remove('ahead');
@@ -1826,7 +2113,7 @@ LiveTask? _tradeAhead(ObjectiveContext x, TaskMemory mem) {
   mem['ahead'] = armed is int ? armed : now;
   return _goal(
     TaskId.tradeWhenAhead,
-    'Up ${x.settledDelta}: trade pieces, not pawns',
+    tr('Up {count}: trade pieces, not pawns', {'count': x.settledDelta}),
     false,
   );
 }
@@ -1842,9 +2129,12 @@ LiveTask? _queenHome(ObjectiveContext x) {
   return _watch(
     TaskId.queenHome,
     out
-        ? 'Your queen is out early on $q: expect their pieces to hit it with '
-              'tempo'
-        : 'Queen at home while the minor pieces come out',
+        ? tr(
+            'Your queen is out early on {square}: expect their pieces to hit '
+            'it with tempo',
+            {'square': q},
+          )
+        : tr('Queen at home while the minor pieces come out'),
     out,
     squares: {q},
   );
@@ -1863,9 +2153,14 @@ LiveTask? _pawnStorm(ObjectiveContext x, Wing wing) {
   return _goal(
     TaskId.pawnStorm,
     storm.length >= 2
-        ? 'Your pawns roll at their king: ${storm.join(', ')}'
-        : 'Kings on opposite wings: storm with your pawns '
-              '${wing.where} (${storm.length}/2 advanced)',
+        ? tr('Your pawns roll at their king: {squares}', {
+            'squares': listJoin(storm),
+          })
+        : tr(
+            'Kings on opposite wings: storm with your pawns {where} '
+            '({count}/2 advanced)',
+            {'where': wing.where, 'count': storm.length},
+          ),
     storm.length >= 2,
     key: 'pawnStorm:${wing.name}',
     squares: {...storm, theirs},
@@ -1886,11 +2181,19 @@ LiveTask? _activateRook(ObjectiveContext x) {
   return _goal(
     TaskId.activateRook,
     best != null
-        ? 'Your rook on $best is active (${r.scan.mobility(best).length} '
-              'squares)'
-        : 'Activate your rook on $worst: '
-              '${r.scan.mobility(worst).length} squares, aim for the 7th or '
-              'an open file',
+        ? trn(
+            r.scan.mobility(best).length,
+            'Your rook on {square} is active ({n} square)',
+            'Your rook on {square} is active ({n} squares)',
+            {'square': best},
+          )
+        : trn(
+            r.scan.mobility(worst).length,
+            'Activate your rook on {square}: {n} square, aim for the 7th or an open file',
+            'Activate your rook on {square}: {n} squares, aim for the 7th or '
+                'an open file',
+            {'square': worst},
+          ),
     best != null,
     squares: {best ?? worst},
   );
@@ -1915,9 +2218,14 @@ LiveTask? _cutOff(ObjectiveContext x) {
   return _goal(
     TaskId.cutOffKing,
     cut != null
-        ? 'Your rook on $cut cuts their king off from the passer'
-        : 'Cut off their king: a rook on a file between $king and your '
-              'passer on $passer',
+        ? tr('Your rook on {square} cuts their king off from the passer', {
+            'square': cut,
+          })
+        : tr(
+            'Cut off their king: a rook on a file between {king} and your '
+            'passer on {passer}',
+            {'king': king, 'passer': passer},
+          ),
     cut != null,
     squares: {king, passer, ?cut},
   );
@@ -1932,10 +2240,13 @@ LiveTask _makeThreat(ObjectiveContext x) {
   return _goal(
     TaskId.makeThreat,
     check
-        ? 'Check: they must answer'
+        ? tr('Check: they must answer')
         : targets.isNotEmpty
-        ? 'You threaten their ${r.nameAt(targets.first)} on ${targets.first}'
-        : 'Make a threat: hit something they must answer',
+        ? tr('You threaten their {piece} on {square}', {
+            'piece': r.nameAt(targets.first),
+            'square': targets.first,
+          })
+        : tr('Make a threat: hit something they must answer'),
     done,
     squares: targets.toSet(),
     arrows: attackArrows(x.chess, targets, x.me, color: ArrowTone.plan),
@@ -1949,9 +2260,15 @@ LiveTask? _developLead(ObjectiveContext x) {
   return _watch(
     TaskId.developLead,
     behind
-        ? 'They lead in development ($theirs vs ${x.developed}): catch up '
-              'before you attack'
-        : 'Development: you ${x.developed}, them $theirs',
+        ? tr(
+            'They lead in development ({theirs} vs {mine}): catch up before '
+            'you attack',
+            {'theirs': theirs, 'mine': x.developed},
+          )
+        : tr('Development: you {mine}, them {theirs}', {
+            'mine': x.developed,
+            'theirs': theirs,
+          }),
     behind,
   );
 }
@@ -1967,9 +2284,15 @@ LiveTask? _openCenter(ObjectiveContext x) {
   return _goal(
     TaskId.openCenterLead,
     open.isNotEmpty
-        ? 'The ${open.first}-file is open and their king is still on $king'
-        : 'Their king is still on $king: open the d- or e-file while you '
-              'lead in development',
+        ? tr('The {file}-file is open and their king is still on {square}', {
+            'file': open.first,
+            'square': king,
+          })
+        : tr(
+            'Their king is still on {square}: open the d- or e-file while '
+            'you lead in development',
+            {'square': king},
+          ),
     open.isNotEmpty,
     squares: {king, ..._file('d'), ..._file('e')},
   );
@@ -1979,14 +2302,14 @@ LiveTask? _castleNow(ObjectiveContext x, TaskMemory mem) {
   final r = x.r;
   if (r.castled(mine: true)) {
     return mem['castle'] == true
-        ? _goal(TaskId.castleNow, 'King castled: out of the center', true)
+        ? _goal(TaskId.castleNow, tr('King castled: out of the center'), true)
         : null;
   }
   if (!x.h.canCastleFor(x.playerIsWhite)) return null;
   mem['castle'] = true;
   return _goal(
     TaskId.castleNow,
-    'Get your king out of the center: castle',
+    tr('Get your king out of the center: castle'),
     false,
     squares: {?r.king(mine: true)},
   );
@@ -2003,8 +2326,14 @@ LiveTask _gather(ObjectiveContext x, Wing wing) {
   return _goal(
     TaskId.gatherPieces,
     aimed.length >= 3
-        ? '${aimed.length} of your pieces work together ${wing.where}'
-        : 'Point three pieces ${wing.where} (${aimed.length}/3 aim there)',
+        ? tr('{count} of your pieces work together {where}', {
+            'count': aimed.length,
+            'where': wing.where,
+          })
+        : tr('Point three pieces {where} ({count}/3 aim there)', {
+            'where': wing.where,
+            'count': aimed.length,
+          }),
     aimed.length >= 3,
     key: 'gatherPieces:${wing.name}',
     squares: aimed.toSet(),
@@ -2036,10 +2365,16 @@ LiveTask? _battery(ObjectiveContext x) {
   return _goal(
     TaskId.formBattery,
     found != null
-        ? 'Battery: ${r.nameAt(found.$1)} ${found.$1} and '
-              '${r.nameAt(found.$2)} ${found.$2} on one line'
-        : 'Line up a battery: queen and bishop on a diagonal, or two '
-              'heavy pieces on a file',
+        ? tr('Battery: {piece} {square} and {other} {target} on one line', {
+            'piece': r.nameAt(found.$1),
+            'square': found.$1,
+            'other': r.nameAt(found.$2),
+            'target': found.$2,
+          })
+        : tr(
+            'Line up a battery: queen and bishop on a diagonal, or two '
+            'heavy pieces on a file',
+          ),
     found != null,
     squares: found == null ? const {} : {found.$1, found.$2},
   );
@@ -2050,8 +2385,10 @@ LiveTask _noLoose(ObjectiveContext x) {
   return _watch(
     TaskId.noLoosePieces,
     loose.isEmpty
-        ? 'Every piece has a defender'
-        : 'Loose, no defender: ${_pieceList(x.r, loose.take(3))}',
+        ? tr('Every piece has a defender')
+        : tr('Loose, no defender: {pieces}', {
+            'pieces': _pieceList(x.r, loose.take(3)),
+          }),
     loose.isNotEmpty,
     squares: loose.toSet(),
   );
@@ -2074,8 +2411,12 @@ LiveTask? _defendWeak(ObjectiveContext x, TaskMemory mem) {
   return _goal(
     TaskId.defendWeakPawn,
     bare.isEmpty
-        ? 'Your weak pawns are guarded: ${weak.join(', ')}'
-        : 'Guard your weak pawn on ${bare.first} with a piece',
+        ? tr('Your weak pawns are guarded: {squares}', {
+            'squares': listJoin(weak),
+          })
+        : tr('Guard your weak pawn on {square} with a piece', {
+            'square': bare.first,
+          }),
     bare.isEmpty,
     squares: weak.toSet(),
   );
@@ -2098,8 +2439,18 @@ LiveTask? _majority(ObjectiveContext x, TaskMemory mem) {
   return _goal(
     TaskId.useMajority,
     passer != null
-        ? 'Your majority made a passer on $passer'
-        : 'Roll your $side majority ($mine vs $theirs) into a passed pawn',
+        ? tr('Your majority made a passer on {square}', {'square': passer})
+        : tr(
+            'Roll your {wing} majority ({mine} vs {theirs}) into a passed '
+            'pawn',
+            {
+              'wing': side == 'queenside'
+                  ? Wing.queenside.label
+                  : Wing.kingside.label,
+              'mine': mine,
+              'theirs': theirs,
+            },
+          ),
     passer != null,
     key: 'useMajority:$side',
     squares: {
@@ -2118,8 +2469,13 @@ LiveTask _keepStructure(ObjectiveContext x, TaskMemory mem) {
   return _watch(
     TaskId.keepStructure,
     worse
-        ? 'New pawn weakness: ${_list([...r.isolated(mine: true), ...r.doubled(mine: true)])}'
-        : 'Pawn faults: $now, no new ones',
+        ? tr('New pawn weakness: {squares}', {
+            'squares': _list([
+              ...r.isolated(mine: true),
+              ...r.doubled(mine: true),
+            ]),
+          })
+        : tr('Pawn faults: {count}, no new ones', {'count': now}),
     worse,
     squares: {...r.isolated(mine: true), ...r.doubled(mine: true)},
   );
@@ -2132,15 +2488,17 @@ LiveTask? _saveLoose(ObjectiveContext x, TaskMemory mem) {
     mem['hang'] = true;
     return _goal(
       TaskId.saveLoose,
-      'Save your ${r.nameAt(hang.first)} on ${hang.first}: they win it by '
-      'exchange',
+      tr('Save your {piece} on {square}: they win it by exchange', {
+        'piece': r.nameAt(hang.first),
+        'square': hang.first,
+      }),
       false,
       squares: hang.toSet(),
       arrows: attackArrows(x.chess, hang, x.them),
     );
   }
   return mem['hang'] == true
-      ? _goal(TaskId.saveLoose, 'Nothing of yours hangs now', true)
+      ? _goal(TaskId.saveLoose, tr('Nothing of yours hangs now'), true)
       : null;
 }
 
@@ -2150,10 +2508,13 @@ LiveTask _coverChecks(ObjectiveContext x) {
   return _watch(
     TaskId.coverChecks,
     checks.isEmpty
-        ? 'They have no checks'
-        : 'They have ${checks.length} '
-              '${checks.length == 1 ? 'check' : 'checks'}, from '
-              '${_pieceList(x.r, from.take(3))}',
+        ? tr('They have no checks')
+        : trn(
+            checks.length,
+            'They have {n} check, from {pieces}',
+            'They have {n} checks, from {pieces}',
+            {'pieces': _pieceList(x.r, from.take(3))},
+          ),
     checks.isNotEmpty,
     squares: from,
     arrows: [
@@ -2174,16 +2535,23 @@ LiveTask _lineWatch(ObjectiveContext x) {
       ? const <String>[]
       : r.linesTo(queen, byMine: false);
   final first = onKing.isNotEmpty
-      ? (onKing.first, 'king', king!)
+      ? (onKing.first, tr('king'), king!)
       : onQueen.isNotEmpty
-      ? (onQueen.first, 'queen', queen!)
+      ? (onQueen.first, tr('queen'), queen!)
       : null;
   return _watch(
     TaskId.lineWatch,
     first == null
-        ? 'No enemy line runs to your king or queen'
-        : 'Their ${r.nameAt(first.$1)} on ${first.$1} lines up with your '
-              '${first.$2}: a pin or skewer waiting',
+        ? tr('No enemy line runs to your king or queen')
+        : tr(
+            'Their {piece} on {square} lines up with your {target}: a pin or '
+            'skewer waiting',
+            {
+              'piece': r.nameAt(first.$1),
+              'square': first.$1,
+              'target': first.$2,
+            },
+          ),
     first != null,
     squares: {...onKing, ...onQueen, ?king, ?queen},
     arrows: [
@@ -2205,12 +2573,19 @@ LiveTask _killCounterplay(ObjectiveContext x) {
   return _watch(
     TaskId.killCounterplay,
     !alert
-        ? 'No counterplay: nothing loose, king safe, no runners'
+        ? tr('No counterplay: nothing loose, king safe, no runners')
         : hang.isNotEmpty
-        ? 'Counterplay: your ${r.nameAt(hang.first)} on ${hang.first} hangs'
+        ? tr('Counterplay: your {piece} on {square} hangs', {
+            'piece': r.nameAt(hang.first),
+            'square': hang.first,
+          })
         : runners.isNotEmpty
-        ? 'Counterplay: their passer on ${runners.first} is running'
-        : 'Counterplay: ${pressure.length} of their pieces press your king',
+        ? tr('Counterplay: their passer on {square} is running', {
+            'square': runners.first,
+          })
+        : tr('Counterplay: {count} of their pieces press your king', {
+            'count': pressure.length,
+          }),
     alert,
     squares: {...hang, ...runners, ...pressure},
   );
@@ -2224,8 +2599,12 @@ LiveTask? _secondWeakness(ObjectiveContext x) {
   return _goal(
     TaskId.secondWeakness,
     two
-        ? 'Two targets on different wings: ${weak.take(3).join(', ')}'
-        : 'One target (${weak.first}). Create a second on the other wing',
+        ? tr('Two targets on different wings: {squares}', {
+            'squares': listJoin(weak.take(3)),
+          })
+        : tr('One target ({square}). Create a second on the other wing', {
+            'square': weak.first,
+          }),
     two,
     squares: weak.toSet(),
   );
@@ -2239,9 +2618,12 @@ LiveTask _keepPawns(ObjectiveContext x, TaskMemory mem) {
   return _watch(
     TaskId.keepPawns,
     lost
-        ? '${armed - now} of your pawns came off since your read: trade '
-              'pieces instead'
-        : 'Pawns kept: $now (trade pieces, not pawns)',
+        ? tr(
+            '{count} of your pawns came off since your read: trade pieces '
+            'instead',
+            {'count': armed - now},
+          )
+        : tr('Pawns kept: {count} (trade pieces, not pawns)', {'count': now}),
     lost,
   );
 }
@@ -2262,12 +2644,16 @@ LiveTask? _oppositeBishops(ObjectiveContext x) {
   return _goal(
     TaskId.oppositeBishops,
     done
-        ? 'Opposite-colored bishops: real drawing chances'
+        ? tr('Opposite-colored bishops: real drawing chances')
         : opposite
-        ? 'Opposite bishops, but with heavy pieces on they favor the '
-              'attacker: trade the rooks and queens too'
-        : 'Steer toward opposite-colored bishops: trade so one bishop each '
-              'is left, on different colors',
+        ? tr(
+            'Opposite bishops, but with heavy pieces on they favor the '
+            'attacker: trade the rooks and queens too',
+          )
+        : tr(
+            'Steer toward opposite-colored bishops: trade so one bishop '
+            'each is left, on different colors',
+          ),
     done,
     squares: {
       for (final b in [...mine, ...theirs]) b.square,
@@ -2285,9 +2671,13 @@ LiveTask? _knightRim(ObjectiveContext x) {
   return _watch(
     TaskId.knightRim,
     rim.isEmpty
-        ? 'No knight on the rim'
-        : 'Knight on the rim: ${rim.first} reaches only '
-              '${x.r.scan.attacksFrom(rim.first).length} squares',
+        ? tr('No knight on the rim')
+        : trn(
+            x.r.scan.attacksFrom(rim.first).length,
+            'Knight on the rim: {square} reaches only {n} square',
+            'Knight on the rim: {square} reaches only {n} squares',
+            {'square': rim.first},
+          ),
     rim.isNotEmpty,
     squares: rim.toSet(),
   );
@@ -2306,8 +2696,11 @@ LiveTask? _centralKnight(ObjectiveContext x) {
   return _goal(
     TaskId.centralKnight,
     central != null
-        ? 'Your knight on $central reaches both wings'
-        : 'Bring a knight to the center (c- to f-file, your 4th to 6th rank)',
+        ? tr('Your knight on {square} reaches both wings', {'square': central})
+        : tr(
+            'Bring a knight to the center (c- to f-file, your 4th to 6th '
+            'rank)',
+          ),
     central != null,
     squares: {...knights},
   );
@@ -2321,8 +2714,8 @@ LiveTask? _rookSeventh(ObjectiveContext x) {
   return _goal(
     TaskId.rookSeventh,
     on != null
-        ? 'Rook on the 7th: $on hits their home rank'
-        : 'Get a rook to the 7th rank, where their pawns start',
+        ? tr('Rook on the 7th: {square} hits their home rank', {'square': on})
+        : tr('Get a rook to the 7th rank, where their pawns start'),
     on != null,
     squares: {...rooks},
   );
@@ -2340,8 +2733,10 @@ LiveTask? _queenChecks(ObjectiveContext x) {
   return _watch(
     TaskId.queenChecks,
     checks.isEmpty
-        ? 'Their queen has no check'
-        : 'Their queen can check from ${_list([for (final (_, b) in checks.take(3)) b])}',
+        ? tr('Their queen has no check')
+        : tr('Their queen can check from {squares}', {
+            'squares': _list([for (final (_, b) in checks.take(3)) b]),
+          }),
     checks.isNotEmpty,
     squares: {
       for (final (a, b) in checks) ...[a, b],
@@ -2359,9 +2754,12 @@ LiveTask _forkWatch(ObjectiveContext x) {
   return _watch(
     TaskId.forkWatch,
     f == null
-        ? 'No fork for them next move'
-        : 'Their ${x.r.nameAt(f.from)} to ${f.to} forks '
-              '${_pieceList(x.r, f.targets.take(2))}',
+        ? tr('No fork for them next move')
+        : tr('Their {piece} to {square} forks {pieces}', {
+            'piece': x.r.nameAt(f.from),
+            'square': f.to,
+            'pieces': _pieceList(x.r, f.targets.take(2)),
+          }),
     f != null,
     squares: f == null ? const {} : {f.to, ...f.targets},
     arrows: [
@@ -2376,7 +2774,7 @@ LiveTask? _guardWeakSquare(ObjectiveContext x, TaskMemory mem) {
   final sq = weakFSquare(white: x.playerIsWhite);
   if (!r.isType(sq, ch.Chess.PAWN, mine: true)) {
     return mem['weakSq'] == true
-        ? _goal(TaskId.guardWeakSquare, 'Your f-pawn has moved on', true)
+        ? _goal(TaskId.guardWeakSquare, tr('Your f-pawn has moved on'), true)
         : null;
   }
   final hits = r.hitters(sq, byMine: false);
@@ -2386,8 +2784,16 @@ LiveTask? _guardWeakSquare(ObjectiveContext x, TaskMemory mem) {
   return _goal(
     TaskId.guardWeakSquare,
     hits.length <= guards.length
-        ? '$sq holds: ${guards.length} guards, ${hits.length} hitting it'
-        : 'Guard $sq: ${hits.length} of theirs hit it, ${guards.length} guard it',
+        ? tr('{square} holds: {guards} guards, {hits} hitting it', {
+            'square': sq,
+            'guards': guards.length,
+            'hits': hits.length,
+          })
+        : tr('Guard {square}: {hits} of theirs hit it, {guards} guard it', {
+            'square': sq,
+            'hits': hits.length,
+            'guards': guards.length,
+          }),
     hits.length <= guards.length,
     squares: {sq, ...hits},
     arrows: [
@@ -2401,15 +2807,26 @@ LiveTask? _relieveDefender(ObjectiveContext x, TaskMemory mem) {
   final over = x.r.overloaded(mine: true);
   if (over.isEmpty) {
     return mem['overload'] == true
-        ? _goal(TaskId.relieveDefender, 'No defender has two jobs now', true)
+        ? _goal(
+            TaskId.relieveDefender,
+            tr('No defender has two jobs now'),
+            true,
+          )
         : null;
   }
   mem['overload'] = true;
   final e = over.entries.first;
   return _goal(
     TaskId.relieveDefender,
-    'Your ${x.r.nameAt(e.key)} on ${e.key} alone guards '
-    '${_list(e.value.take(2))}: add a guard or move one',
+    tr(
+      'Your {piece} on {square} alone guards {squares}: add a guard or move '
+      'one',
+      {
+        'piece': x.r.nameAt(e.key),
+        'square': e.key,
+        'squares': _list(e.value.take(2)),
+      },
+    ),
     false,
     squares: {e.key, ...e.value},
   );
@@ -2433,20 +2850,27 @@ LiveTask? _freeIqp(ObjectiveContext x, TaskMemory mem) {
       .firstOrNull;
   if (d == null) {
     return mem['iqp'] == true
-        ? _goal(TaskId.freeIqp, 'Your isolated pawn has moved on', true)
+        ? _goal(TaskId.freeIqp, tr('Your isolated pawn has moved on'), true)
         : null;
   }
   mem['iqp'] = true;
   final stop = r.stopSquare(d, ofMine: true);
   if (r.relRank(d, mine: true) >= 5 || stop == null) {
-    return _goal(TaskId.freeIqp, 'Your d-pawn reached $d: lines open', true);
+    return _goal(
+      TaskId.freeIqp,
+      tr('Your d-pawn reached {square}: lines open', {'square': d}),
+      true,
+    );
   }
   final ours = r.hitters(stop, byMine: true).length;
   final theirs = r.hitters(stop, byMine: false).length;
   return _goal(
     TaskId.freeIqp,
-    'Prepare $d-$stop: back the push with your pieces '
-    '(you hit it $ours times, they $theirs)',
+    tr(
+      'Prepare {square}-{stop}: back the push with your pieces (you hit it '
+      '{mine} times, they {theirs})',
+      {'square': d, 'stop': stop, 'mine': ours, 'theirs': theirs},
+    ),
     false,
     squares: {d, stop},
   );
@@ -2461,9 +2885,17 @@ LiveTask _tradeDown(ObjectiveContext x, TaskMemory mem) {
   return _goal(
     TaskId.tradeDown,
     traded
-        ? 'A trade is in: their weak pawns have fewer friends'
-        : 'Trade a pair of pieces: their weak pawns lose their activity '
-              '(${weak.isEmpty ? 'none weak yet' : weak.join(', ')})',
+        ? tr('A trade is in: their weak pawns have fewer friends')
+        : weak.isEmpty
+        ? tr(
+            'Trade a pair of pieces: their weak pawns lose their activity '
+            '(none weak yet)',
+          )
+        : tr(
+            'Trade a pair of pieces: their weak pawns lose their activity '
+            '({squares})',
+            {'squares': listJoin(weak)},
+          ),
     traded,
     squares: weak.toSet(),
   );
@@ -2485,10 +2917,16 @@ LiveTask? _minority(ObjectiveContext x) {
   return _goal(
     TaskId.minorityAttack,
     c == null
-        ? 'Their c-pawn is gone: the c-file is yours to use'
+        ? tr('Their c-pawn is gone: the c-file is yours to use')
         : done
-        ? 'Your b-pawn reached $b: now hit $c'
-        : 'Minority attack: push the b-pawn to $target to hit $c',
+        ? tr('Your b-pawn reached {square}: now hit {target}', {
+            'square': b,
+            'target': c,
+          })
+        : tr('Minority attack: push the b-pawn to {square} to hit {target}', {
+            'square': target,
+            'target': c,
+          }),
     done,
     squares: {b, target, ?c},
   );
@@ -2523,11 +2961,21 @@ LiveTask? _greekGift(ObjectiveContext x) {
   return _goal(
     TaskId.greekGift,
     done
-        ? 'Greek gift setup: bishop $bishop on $h7, knight $knight in reach '
-              'of $g5'
-        : 'Greek gift setup: aim a bishop at $h7 '
-              '(${bishop == null ? 'not yet' : 'ready'}) and bring a knight '
-              'within reach of $g5 (${knight == null ? 'not yet' : 'ready'})',
+        ? tr(
+            'Greek gift setup: bishop {bishop} on {target}, knight {knight} '
+            'in reach of {square}',
+            {'bishop': bishop, 'target': h7, 'knight': knight, 'square': g5},
+          )
+        : tr(
+            'Greek gift setup: aim a bishop at {target} ({bishop}) and bring '
+            'a knight within reach of {square} ({knight})',
+            {
+              'target': h7,
+              'bishop': bishop == null ? tr('not yet') : tr('ready'),
+              'square': g5,
+              'knight': knight == null ? tr('not yet') : tr('ready'),
+            },
+          ),
     done,
     squares: {h7, g5, ?bishop, ?knight},
   );
@@ -2551,8 +2999,14 @@ LiveTask? _fianchettoLever(ObjectiveContext x) {
   return _goal(
     TaskId.fianchettoLever,
     done
-        ? 'Your h-pawn on $h hits the fianchetto: open the h-file'
-        : 'Pry open their fianchetto: push the h-pawn to $target to hit $g6',
+        ? tr('Your h-pawn on {square} hits the fianchetto: open the h-file', {
+            'square': h,
+          })
+        : tr(
+            'Pry open their fianchetto: push the h-pawn to {square} to hit '
+            '{target}',
+            {'square': target, 'target': g6},
+          ),
     done,
     squares: {h, target, g6},
   );
@@ -2583,10 +3037,13 @@ LiveTask? _bishopPawns(ObjectiveContext x) {
     return _goal(
       TaskId.bishopGuardsPawns,
       exposed.isEmpty
-          ? 'Fortress: your pawns stand where your bishop can guard them'
-          : 'Holding: your pawns on ${_list(exposed.take(3))} are fixed '
-                'where your bishop can\'t guard them. Keep pawns on its '
-                'color, where it holds them',
+          ? tr('Fortress: your pawns stand where your bishop can guard them')
+          : tr(
+              'Holding: your pawns on {squares} are fixed where your bishop '
+              'can\'t guard them. Keep pawns on its color, where it holds '
+              'them',
+              {'squares': _list(exposed.take(3))},
+            ),
       exposed.isEmpty,
       key: 'bishopGuardsPawns:hold',
       squares: {b.square, ...exposed},
@@ -2600,13 +3057,19 @@ LiveTask? _bishopPawns(ObjectiveContext x) {
   return _goal(
     TaskId.bishopGuardsPawns,
     done
-        ? 'Your bishop runs free and no fixed pawn hangs off its color'
+        ? tr('Your bishop runs free and no fixed pawn hangs off its color')
         : exposed.isNotEmpty
-        ? 'Your pawns on ${_list(exposed.take(3))} are fixed on the color '
-              'your bishop can\'t guard: their king, bishop or knight picks '
-              'them off. Guard them with the king or a pawn'
-        : 'Capablanca: in the ending put your pawns on the other color from '
-              'your bishop. ${_list(blockers.take(3))} on its color block it',
+        ? tr(
+            'Your pawns on {squares} are fixed on the color your bishop '
+            'can\'t guard: their king, bishop or knight picks them off. '
+            'Guard them with the king or a pawn',
+            {'squares': _list(exposed.take(3))},
+          )
+        : tr(
+            'Capablanca: in the ending put your pawns on the other color '
+            'from your bishop. {squares} on its color block it',
+            {'squares': _list(blockers.take(3))},
+          ),
     done,
     key: 'bishopGuardsPawns:free',
     squares: {b.square, ...exposed, ...blockers},
@@ -2636,9 +3099,16 @@ LiveTask? _keySquares(ObjectiveContext x) {
   return _goal(
     TaskId.keySquares,
     on
-        ? 'Your king stands on a key square ($k): the $p pawn promotes'
-        : 'Reach a key square for your $p pawn: ${keys.join(', ')}. Take the '
-              'opposition to get there, and triangulate to lose a tempo',
+        ? tr(
+            'Your king stands on a key square ({square}): the {pawn} pawn '
+            'promotes',
+            {'square': k, 'pawn': p},
+          )
+        : tr(
+            'Reach a key square for your {pawn} pawn: {squares}. Take the '
+            'opposition to get there, and triangulate to lose a tempo',
+            {'pawn': p, 'squares': listJoin(keys)},
+          ),
     on,
     key: 'keySquares:$p',
     squares: {p, ...keys},
@@ -2666,13 +3136,24 @@ LiveTask? _centerSecure(ObjectiveContext x, Wing wing) {
   return _watch(
     TaskId.centerSecure,
     alert
-        ? 'Their central break to ${breaks.first.$1} can answer your wing '
-              'attack: hold the center first'
-              '${opposite ? ' (kings on opposite wings: count whose attack is faster)' : ''}'
+        ? opposite
+              ? tr(
+                  'Their central break to {square} can answer your wing '
+                  'attack: hold the center first (kings on opposite wings: '
+                  'count whose attack is faster)',
+                  {'square': breaks.first.$1},
+                )
+              : tr(
+                  'Their central break to {square} can answer your wing '
+                  'attack: hold the center first',
+                  {'square': breaks.first.$1},
+                )
         : locked
-        ? 'The center is locked: the wing attack is safe from a central '
-              'counter'
-        : 'No central break for them: the center holds',
+        ? tr(
+            'The center is locked: the wing attack is safe from a central '
+            'counter',
+          )
+        : tr('No central break for them: the center holds'),
     alert,
     squares: {
       if (alert) ...{breaks.first.$1, ...breaks.first.$2},
@@ -2725,7 +3206,7 @@ LiveTask? _badKnight(ObjectiveContext x, TaskMemory mem) {
     return was is String
         ? _goal(
             TaskId.badKnight,
-            'Your knights are well placed again',
+            tr('Your knights are well placed again'),
             true,
             key: 'badKnight:$was',
           )
@@ -2734,14 +3215,34 @@ LiveTask? _badKnight(ObjectiveContext x, TaskMemory mem) {
   final (sq, room) = bad.first;
   mem['knight'] = sq;
   final target = _knightTarget(x, sq);
-  final squares = room == 1 ? 'square' : 'squares';
   return _goal(
     TaskId.badKnight,
     target == null
-        ? 'Your knight on $sq is bad ($room $squares): find it a road to '
-              'the center or an outpost'
-        : 'Your knight on $sq is bad ($room $squares): reroute it toward '
-              '${target.$1}${target.$2 ? ', even if the way starts with a step back' : ''}',
+        ? trn(
+            room,
+            'Your knight on {square} is bad ({n} square): find it a road to '
+                'the center or an outpost',
+            'Your knight on {square} is bad ({n} squares): find it a road to '
+                'the center or an outpost',
+            {'square': sq},
+          )
+        : target.$2
+        ? trn(
+            room,
+            'Your knight on {square} is bad ({n} square): reroute it toward '
+                '{target}, even if the way starts with a step back',
+            'Your knight on {square} is bad ({n} squares): reroute it toward '
+                '{target}, even if the way starts with a step back',
+            {'square': sq, 'target': target.$1},
+          )
+        : trn(
+            room,
+            'Your knight on {square} is bad ({n} square): reroute it toward '
+                '{target}',
+            'Your knight on {square} is bad ({n} squares): reroute it toward '
+                '{target}',
+            {'square': sq, 'target': target.$1},
+          ),
     false,
     key: 'badKnight:$sq',
     squares: {sq, ?target?.$1},
@@ -2756,10 +3257,24 @@ LiveTask? _oneMoveEach(ObjectiveContext x) {
   return _watch(
     TaskId.oneMoveEach,
     alert
-        ? 'Your ${x.r.nameAt(first.$1)} on ${first.$1} has moved '
-              '${first.$2} times: each extra move is a tempo they spend '
-              'developing (you ${x.developed}, them ${x.theirDeveloped})'
-        : 'One move per piece so far (${x.developed} minor pieces out)',
+        ? trn(
+            first.$2,
+            'Your {piece} on {square} has moved {n} time: each extra move is '
+                'a tempo they spend developing (you {mine}, them {theirs})',
+            'Your {piece} on {square} has moved {n} times: each extra move is '
+                'a tempo they spend developing (you {mine}, them {theirs})',
+            {
+              'piece': x.r.nameAt(first.$1),
+              'square': first.$1,
+              'mine': x.developed,
+              'theirs': x.theirDeveloped,
+            },
+          )
+        : trn(
+            x.developed,
+            'One move per piece so far ({n} minor piece out)',
+            'One move per piece so far ({n} minor pieces out)',
+          ),
     alert,
     squares: {?first?.$1},
   );
@@ -2773,9 +3288,15 @@ LiveTask? _islandWatch(ObjectiveContext x) {
   return _watch(
     TaskId.islandWatch,
     alert
-        ? 'Pawn islands: you $mine, them $theirs. Each island is a target: '
-              'don\'t split your pawns further'
-        : 'Pawn islands: you $mine, them $theirs',
+        ? tr(
+            'Pawn islands: you {mine}, them {theirs}. Each island is a '
+            'target: don\'t split your pawns further',
+            {'mine': mine, 'theirs': theirs},
+          )
+        : tr('Pawn islands: you {mine}, them {theirs}', {
+            'mine': mine,
+            'theirs': theirs,
+          }),
     alert,
   );
 }
@@ -2795,10 +3316,16 @@ LiveTask? _stopInfiltration(ObjectiveContext x) {
   return _watch(
     TaskId.stopInfiltration,
     alert
-        ? 'Their king is $theirs steps from your pawn on $target, yours '
-              '$ours: get your king between'
-        : 'Your king guards the way in (their king $theirs steps from '
-              '$target, yours $ours)',
+        ? tr(
+            'Their king is {theirs} steps from your pawn on {square}, yours '
+            '{mine}: get your king between',
+            {'theirs': theirs, 'square': target, 'mine': ours},
+          )
+        : tr(
+            'Your king guards the way in (their king {theirs} steps from '
+            '{square}, yours {mine})',
+            {'theirs': theirs, 'square': target, 'mine': ours},
+          ),
     alert,
     squares: {k, tk, target},
   );
@@ -2831,10 +3358,16 @@ LiveTask? _spareTempi(ObjectiveContext x) {
   return _watch(
     TaskId.spareTempi,
     alert
-        ? 'Spare pawn moves: you $mine, them $theirs. Run out first and your '
-              'king must give way (zugzwang): keep yours, use theirs up'
-        : 'Spare pawn moves: you $mine, them $theirs (the side that runs '
-              'out must give way)',
+        ? tr(
+            'Spare pawn moves: you {mine}, them {theirs}. Run out first and '
+            'your king must give way (zugzwang): keep yours, use theirs up',
+            {'mine': mine, 'theirs': theirs},
+          )
+        : tr(
+            'Spare pawn moves: you {mine}, them {theirs} (the side that runs '
+            'out must give way)',
+            {'mine': mine, 'theirs': theirs},
+          ),
     alert,
   );
 }
@@ -2867,19 +3400,26 @@ LiveTask? _avoidDraw(ObjectiveContext x) {
       'ah'.contains(rookFile) &&
       isLightSquare('$rookFile$queening') != myB.first.light;
   final trap = pawns.isEmpty && !heavy && !pair
-      ? 'No pawns left and no mating force: that is a draw. Keep a pawn on'
+      ? tr('No pawns left and no mating force: that is a draw. Keep a pawn on')
       : onlyBishops && myB.first.light != theirB.first.light
-      ? 'Opposite-colored bishops: even two pawns up is often a draw. Keep '
-            'other pieces on, or make passers on both wings'
+      ? tr(
+          'Opposite-colored bishops: even two pawns up is often a draw. Keep '
+          'other pieces on, or make passers on both wings',
+        )
       : wrongRook
-      ? 'Wrong rook pawn: your bishop doesn\'t cover $rookFile$queening, so '
-            'their king in the corner draws'
+      ? tr(
+          'Wrong rook pawn: your bishop doesn\'t cover {square}, so their '
+          'king in the corner draws',
+          {'square': '$rookFile$queening'},
+        )
       : null;
   return _watch(
     TaskId.avoidDraw,
     trap ??
-        'No drawing trap in sight: go slowly, keep pawns on both wings, '
-            'trade pieces',
+        tr(
+          'No drawing trap in sight: go slowly, keep pawns on both wings, '
+          'trade pieces',
+        ),
     trap != null,
   );
 }
@@ -2890,7 +3430,9 @@ LiveTask? _tradePawns(ObjectiveContext x, TaskMemory mem) {
   if (armed is int && theirs < armed) {
     return _goal(
       TaskId.tradePawns,
-      'Their pawns are down to $theirs: the draw gets closer',
+      tr('Their pawns are down to {count}: the draw gets closer', {
+        'count': theirs,
+      }),
       true,
     );
   }
@@ -2901,8 +3443,11 @@ LiveTask? _tradePawns(ObjectiveContext x, TaskMemory mem) {
   mem['theirPawns'] = armed is int ? armed : theirs;
   return _goal(
     TaskId.tradePawns,
-    'Behind: trade pawns, not pieces (they have $theirs; with none left '
-    'they can\'t win)',
+    tr(
+      'Behind: trade pawns, not pieces (they have {count}; with none left '
+      'they can\'t win)',
+      {'count': theirs},
+    ),
     false,
   );
 }
@@ -2926,9 +3471,16 @@ LiveTask? _blockPasser(ObjectiveContext x) {
   return _goal(
     TaskId.blockPasser,
     blocker != null
-        ? 'Your ${r.nameAt(blocker)} on $blocker stops their passer on $p'
-        : 'Stop their passer on $p: put a piece in front of it (the king '
-              'is best)',
+        ? tr('Your {piece} on {square} stops their passer on {passer}', {
+            'piece': r.nameAt(blocker),
+            'square': blocker,
+            'passer': p,
+          })
+        : tr(
+            'Stop their passer on {passer}: put a piece in front of it (the '
+            'king is best)',
+            {'passer': p},
+          ),
     blocker != null,
     key: 'blockPasser:$p',
     squares: {p, ...ahead.take(2), ?blocker},
@@ -2980,28 +3532,41 @@ LiveTask? _mateBox(ObjectiveContext x, TaskMemory mem) {
   if (kind == null) return null;
   final box = kingBox(x);
   final how = switch (kind) {
-    MateKind.queen =>
+    MateKind.queen => tr(
       'keep the queen a knight\'s move from their king as it retreats',
-    MateKind.rook =>
+    ),
+    MateKind.rook => tr(
       'cut a line with the rook, bring your king, and check when the kings '
-          'face each other',
-    MateKind.ladder =>
+      'face each other',
+    ),
+    MateKind.ladder => tr(
       'one heavy piece fences a line while the other checks on the next',
-    MateKind.bishops =>
+    ),
+    MateKind.bishops => tr(
       'the bishops on neighboring diagonals make a wall, your king takes '
-          'the squares in front',
-    MateKind.bishopKnight =>
+      'the squares in front',
+    ),
+    MateKind.bishopKnight => tr(
       'your king leads, bishop and knight build the fence on both colors',
+    ),
   };
   return _shrinkGoal(
     x,
     mem,
     TaskId.mateBox,
     box,
-    open:
-        'Their king has ${box.length} squares to roam: shrink the box '
-        '($how)',
-    shrank: (was) => 'The box shrank: ${box.length} squares left (it was $was)',
+    open: trn(
+      box.length,
+      'Their king has {n} square to roam: shrink the box ({how})',
+      'Their king has {n} squares to roam: shrink the box ({how})',
+      {'how': how},
+    ),
+    shrank: (was) => trn(
+      box.length,
+      'The box shrank: {n} square left (it was {was})',
+      'The box shrank: {n} squares left (it was {was})',
+      {'was': was},
+    ),
   );
 }
 
@@ -3066,21 +3631,30 @@ LiveTask? _mateNet(ObjectiveContext x, TaskMemory mem) {
       if (room.contains(s)) s,
   ];
   final where = flights.isEmpty
-      ? 'it has no flight square now: a check could be mate'
-      : 'its flight squares: ${_list(flights.take(4))}';
+      ? tr('it has no flight square now: a check could be mate')
+      : tr('its flight squares: {squares}', {
+          'squares': _list(flights.take(4)),
+        });
   return _shrinkGoal(
     x,
     mem,
     TaskId.mateNet,
     room,
-    open:
-        'Their king is in the open: build a mating net. It reaches '
-        '${room.length} squares in two steps ($where). Take squares before '
-        'you check; a check that drives it home to its pieces wastes the '
-        'attack',
-    shrank: (was) =>
-        'The net tightens: their king reaches ${room.length} squares in two '
-        'steps (it was $was)',
+    open: trn(
+      room.length,
+      'Their king is in the open: build a mating net. It reaches {n} square in two steps ({flights}). Take squares before you check; a check that drives it home to its pieces wastes the attack',
+      'Their king is in the open: build a mating net. It reaches {n} squares '
+          'in two steps ({flights}). Take squares before you check; a check '
+          'that drives it home to its pieces wastes the attack',
+      {'flights': where},
+    ),
+    shrank: (was) => trn(
+      room.length,
+      'The net tightens: their king reaches {n} square in two steps (it was {was})',
+      'The net tightens: their king reaches {n} squares in two steps (it was '
+          '{was})',
+      {'was': was},
+    ),
     extra: {tk},
   );
 }
@@ -3096,11 +3670,15 @@ LiveTask? _mateEdge(ObjectiveContext x) {
     return _goal(
       TaskId.mateEdge,
       near != null
-          ? 'Their king is in the $near corner, your bishop\'s color'
-          : 'Drive their king to ${corners.join(' or ')}, the corners your '
-                'bishop covers. From the wrong corner the knight walks a W '
-                'along the edge; when no knight move helps, wait with the '
-                'bishop',
+          ? tr('Their king is in the {square} corner, your bishop\'s color', {
+              'square': near,
+            })
+          : tr(
+              'Drive their king to {corners}, the corners your bishop covers. '
+              'From the wrong corner the knight walks a W along the edge; '
+              'when no knight move helps, wait with the bishop',
+              {'corners': orJoin(corners)},
+            ),
       near != null,
       squares: {tk, ...corners},
     );
@@ -3110,10 +3688,12 @@ LiveTask? _mateEdge(ObjectiveContext x) {
     TaskId.mateEdge,
     edge
         ? kind == MateKind.queen
-              ? 'Their king is on the edge: stop moving the queen and bring '
-                    'your king'
-              : 'Their king is on the edge: now the mate'
-        : 'Drive their king to the edge: mate only happens there',
+              ? tr(
+                  'Their king is on the edge: stop moving the queen and '
+                  'bring your king',
+                )
+              : tr('Their king is on the edge: now the mate')
+        : tr('Drive their king to the edge: mate only happens there'),
     edge,
     squares: {tk},
   );
@@ -3130,12 +3710,23 @@ LiveTask? _mateKing(ObjectiveContext x) {
     TaskId.mateKing,
     d <= 2
         ? kind == MateKind.rook
-              ? 'Your king is close: take the opposition (kings facing, one '
-                    'square between), then check. If it sidesteps, wait '
-                    'with the rook along its line'
-              : 'Your king stands close to theirs ($d steps)'
-        : 'Bring your king: it is $d steps from theirs, and your '
-              '${kind.label} can\'t mate alone',
+              ? tr(
+                  'Your king is close: take the opposition (kings facing, '
+                  'one square between), then check. If it sidesteps, wait '
+                  'with the rook along its line',
+                )
+              : trn(
+                  d,
+                  'Your king stands close to theirs ({n} step)',
+                  'Your king stands close to theirs ({n} steps)',
+                )
+        : trn(
+            d,
+            'Bring your king: it is {n} step from theirs, and your {force} can\'t mate alone',
+            'Bring your king: it is {n} steps from theirs, and your {force} '
+                'can\'t mate alone',
+            {'force': kind.label},
+          ),
     d <= 2,
     squares: {k, tk},
   );
@@ -3155,12 +3746,21 @@ LiveTask? _noStalemate(ObjectiveContext x) {
   return _watch(
     TaskId.noStalemate,
     !alert
-        ? 'Their king has ${flights.length} squares: no stalemate yet'
+        ? trn(
+            flights.length,
+            'Their king has {n} square: no stalemate yet',
+            'Their king has {n} squares: no stalemate yet',
+          )
         : flights.isEmpty
-        ? 'Their king has no square: your next move must give it one, or '
-              'give check'
-        : 'Their king has one square left (${flights.first}): don\'t take '
-              'it without check',
+        ? tr(
+            'Their king has no square: your next move must give it one, or '
+            'give check',
+          )
+        : tr(
+            'Their king has one square left ({square}): don\'t take it '
+            'without check',
+            {'square': flights.first},
+          ),
     alert,
     squares: {tk, ...flights},
   );
@@ -3176,16 +3776,25 @@ LiveTask? _cashTempo(ObjectiveContext x, TaskMemory mem) {
   if (mem['cash'] != true) return null;
   final done = x.r.castled(mine: true) && x.developed >= 3;
   final first = repeats.firstOrNull;
-  final flaw = first != null
-      ? 'Their ${x.r.nameAt(first.$1)} on ${first.$1} has moved ${first.$2} '
-            'times'
-      : 'They are behind in development';
+  final args = {'mine': x.developed, 'theirs': x.theirDeveloped};
   return _goal(
     TaskId.cashTempo,
     done
-        ? 'Developed and castled while they lost time: now open it up'
-        : '$flaw: develop and castle before they catch up (you '
-              '${x.developed}, them ${x.theirDeveloped})',
+        ? tr('Developed and castled while they lost time: now open it up')
+        : first != null
+        ? trn(
+            first.$2,
+            'Their {piece} on {square} has moved {n} time: develop and castle '
+                'before they catch up (you {mine}, them {theirs})',
+            'Their {piece} on {square} has moved {n} times: develop and '
+                'castle before they catch up (you {mine}, them {theirs})',
+            {...args, 'piece': x.r.nameAt(first.$1), 'square': first.$1},
+          )
+        : tr(
+            'They are behind in development: develop and castle before they '
+            'catch up (you {mine}, them {theirs})',
+            args,
+          ),
     done,
     squares: {?first?.$1},
   );
@@ -3206,9 +3815,14 @@ LiveTask? _hitEarlyQueen(ObjectiveContext x) {
   return _goal(
     TaskId.hitEarlyQueen,
     hit != null
-        ? 'Your ${r.nameAt(hit)} hits their queen: a tempo gained'
-        : 'Their queen is out early on $q: first check what it threatens, '
-              'then hit it with a developing piece, not pawns',
+        ? tr('Your {piece} hits their queen: a tempo gained', {
+            'piece': r.nameAt(hit),
+          })
+        : tr(
+            'Their queen is out early on {square}: first check what it '
+            'threatens, then hit it with a developing piece, not pawns',
+            {'square': q},
+          ),
     hit != null,
     key: 'hitEarlyQueen:$q',
     squares: {q, ?hit},
@@ -3228,7 +3842,7 @@ LiveTask? _stopCastling(ObjectiveContext x, TaskMemory mem) {
     return mem['castling'] == true
         ? _goal(
             TaskId.stopCastling,
-            'Their king lost the right to castle',
+            tr('Their king lost the right to castle'),
             true,
             squares: {tk},
           )
@@ -3247,9 +3861,15 @@ LiveTask? _stopCastling(ObjectiveContext x, TaskMemory mem) {
   return _goal(
     TaskId.stopCastling,
     done
-        ? 'Their king can\'t castle right now: you hit its path'
-        : 'Keep their king in the center: hit '
-              '${[for (final p in paths) p.join(' or ')].join(', and ')}',
+        ? tr('Their king can\'t castle right now: you hit its path')
+        : paths.length == 2
+        ? tr('Keep their king in the center: hit {short}, and {long}', {
+            'short': orJoin(paths.first),
+            'long': orJoin(paths.last),
+          })
+        : tr('Keep their king in the center: hit {squares}', {
+            'squares': orJoin(paths.first),
+          }),
     done,
     squares: {tk, for (final p in paths) ...p},
   );
@@ -3265,7 +3885,10 @@ LiveTask? _hitLoose(ObjectiveContext x) {
   if (hit != null) {
     return _goal(
       TaskId.hitLoose,
-      'You hit their ${r.nameAt(hit)} on $hit',
+      tr('You hit their {piece} on {square}', {
+        'piece': r.nameAt(hit),
+        'square': hit,
+      }),
       true,
       key: 'hitLoose:$hit',
       squares: {hit},
@@ -3275,7 +3898,10 @@ LiveTask? _hitLoose(ObjectiveContext x) {
   if (first == null) return null;
   return _goal(
     TaskId.hitLoose,
-    'Their ${r.nameAt(first)} on $first has no defender: hit it',
+    tr('Their {piece} on {square} has no defender: hit it', {
+      'piece': r.nameAt(first),
+      'square': first,
+    }),
     false,
     key: 'hitLoose:$first',
     squares: loose.take(2).toSet(),
@@ -3292,10 +3918,14 @@ LiveTask? _paralyze(ObjectiveContext x, TaskMemory mem) {
       return _watch(
         TaskId.paralyze,
         out
-            ? 'Their ${r.nameAt(was)} on $was got out ($room squares): shut '
-                  'it in again or trade it'
-            : 'Their ${r.nameAt(was)} on $was has $room '
-                  '${room == 1 ? 'square' : 'squares'}: keep it shut in',
+            ? trn(
+                room,
+                'Their {piece} on {square} got out ({n} square): shut it in again or trade it',
+                'Their {piece} on {square} got out ({n} squares): shut it in '
+                    'again or trade it',
+                {'piece': r.nameAt(was), 'square': was},
+              )
+            : _shutIn(r.nameAt(was), was, room),
         out,
         squares: {was},
       );
@@ -3308,12 +3938,18 @@ LiveTask? _paralyze(ObjectiveContext x, TaskMemory mem) {
   mem['shut'] = sq;
   return _watch(
     TaskId.paralyze,
-    'Their ${r.nameAt(sq)} on $sq has $room '
-    '${room == 1 ? 'square' : 'squares'}: keep it shut in',
+    _shutIn(r.nameAt(sq), sq, room),
     false,
     squares: {sq},
   );
 }
+
+String _shutIn(String piece, String sq, int room) => trn(
+  room,
+  'Their {piece} on {square} has {n} square: keep it shut in',
+  'Their {piece} on {square} has {n} squares: keep it shut in',
+  {'piece': piece, 'square': sq},
+);
 
 // --------------------------------------------------------------- the king
 
@@ -3341,7 +3977,9 @@ LiveTask? _removeDefender(ObjectiveContext x, Wing wing, TaskMemory mem) {
   if (armed is int && defs.length < armed) {
     return _goal(
       TaskId.removeDefender,
-      'A defender of their king is gone (${defs.length} left)',
+      tr('A defender of their king is gone ({count} left)', {
+        'count': defs.length,
+      }),
       true,
       squares: defs.toSet(),
     );
@@ -3353,8 +3991,11 @@ LiveTask? _removeDefender(ObjectiveContext x, Wing wing, TaskMemory mem) {
   mem['defenders'] = armed is int ? armed : defs.length;
   return _goal(
     TaskId.removeDefender,
-    'Remove a defender: ${_pieceList(x.r, defs.take(3))} guard their king. '
-    'Trade it, chase it, or lure it away',
+    tr(
+      'Remove a defender: {pieces} guard their king. Trade it, chase it, or '
+      'lure it away',
+      {'pieces': _pieceList(x.r, defs.take(3))},
+    ),
     false,
     squares: {...defs, ?x.r.king(mine: false)},
   );
@@ -3374,10 +4015,22 @@ LiveTask? _isolateKing(ObjectiveContext x, Wing wing, TaskMemory mem) {
   return _goal(
     TaskId.isolateKing,
     done
-        ? 'Their king stands nearly alone (${defs.length} '
-              '${defs.length == 1 ? 'defender' : 'defenders'} near it)'
-        : 'Cut their king off: ${defs.length} pieces guard it'
-              '${far.isEmpty ? '' : ', ${far.length} more are far away. Keep those out'}',
+        ? trn(
+            defs.length,
+            'Their king stands nearly alone ({n} defender near it)',
+            'Their king stands nearly alone ({n} defenders near it)',
+          )
+        : far.isEmpty
+        ? trn(
+            defs.length,
+            'Cut their king off: {n} piece guards it',
+            'Cut their king off: {n} pieces guard it',
+          )
+        : tr(
+            'Cut their king off: {count} pieces guard it, {far} more are far '
+            'away. Keep those out',
+            {'count': defs.length, 'far': far.length},
+          ),
     done,
     key: 'isolateKing:${wing.name}',
     squares: {tk, ...far},
@@ -3403,9 +4056,16 @@ LiveTask? _undermine(ObjectiveContext x, Wing wing) {
   return _goal(
     TaskId.undermineShield,
     hit != null
-        ? 'You hit their shield pawn on $hit${lever != null ? ' with a pawn' : ''}'
-        : 'Undermine their king\'s pawn cover (${shield.join(', ')}): hit a '
-              'shield pawn with a pawn lever or two pieces',
+        ? lever != null
+              ? tr('You hit their shield pawn on {square} with a pawn', {
+                  'square': hit,
+                })
+              : tr('You hit their shield pawn on {square}', {'square': hit})
+        : tr(
+            'Undermine their king\'s pawn cover ({squares}): hit a shield '
+            'pawn with a pawn lever or two pieces',
+            {'squares': listJoin(shield)},
+          ),
     hit != null,
     key: 'undermineShield:${wing.name}',
     squares: shield.toSet(),

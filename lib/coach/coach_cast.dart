@@ -1,5 +1,8 @@
+// i18n: content
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/lists.dart';
 import 'package:chessdex/objectives/objective_defs.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 
@@ -155,22 +158,32 @@ enum CoachId {
   const CoachId({
     required this.level,
     required this.title,
-    required this.role,
+    required this._role,
     required this.accent,
     required this.objectives,
-    required this.blurb,
+    required this._blurb,
     required this.voice,
   });
 
   final CoachLevel level;
   final String title;
-  final String role;
+  final String _role;
   final Color accent;
 
   /// The objectives this coach trains (one to three): the game's
   /// objectives. Coaches who share a set differ in voice.
   final List<Objective> objectives;
-  final String blurb;
+  final String _blurb;
+
+  String get role => tr(_role);
+  String get blurb => tr(_blurb);
+
+  /// [title] in the reader's language; [title] itself is stored in records.
+  String get shownName => tr(title);
+
+  /// [role] and [blurb] in English, for the dialogue writer's prompt.
+  String get roleEn => _role;
+  String get blurbEn => _blurb;
 
   /// How they talk, for the dialogue writer.
   final String voice;
@@ -207,7 +220,9 @@ enum CoachId {
       CoachId.values.where((c) => c.title == key).firstOrNull ??
       _legacy[key];
 
-  List<String> lines(CoachCue cue) => coachLines[this]?[cue] ?? const [];
+  List<String> lines(CoachCue cue) => [
+    for (final l in coachLines[this]?[cue] ?? const <String>[]) tr(l),
+  ];
 }
 
 /// Hand-written lines, always said to the player ("you") about the
@@ -235,7 +250,7 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
       'King in the corner, nice and snug. Now the real work.',
     ],
     CoachCue.great: [
-      'Oh, that was a good one. I saw it too. ...Almost.',
+      'Oh, that was a good one. I saw it too. Almost.',
       'Very nice. That one goes in my notebook.',
       'That move fits like a well-cut joint.',
     ],
@@ -493,7 +508,7 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
       'Wonderful. I want you to explain that to me afterward.',
     ],
     CoachCue.blunder: [
-      'Why? Tell me why you played that. ...Exactly.',
+      'Why? Tell me why you played that. Exactly.',
       'Check what is hanging. Every move. Every single move.',
       'Stop. Before the next move, list everything they attack.',
     ],
@@ -572,7 +587,7 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
       'Hm. I suppose that was the right move.',
     ],
     CoachCue.brilliant: [
-      '...Fine. That was really good. Where did you learn that?',
+      'Fine. That was really good. Where did you learn that?',
       'Okay. I\'m annoyed I didn\'t see that.',
     ],
     CoachCue.blunder: [
@@ -674,7 +689,7 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
       'Free piece. Don\'t think, take. Okay, think a little.',
     ],
     CoachCue.tactic: [
-      '{tactic}! That\'s the trick I\'ve been waiting for.',
+      'A {tactic}! That\'s the trick I\'ve been waiting for.',
       'A {tactic}! Smooth.',
       'Ha, a {tactic}! They walked right into it.',
     ],
@@ -742,7 +757,7 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
       'Ha! Incredible. That one\'s going up on the café wall.',
     ],
     CoachCue.blunder: [
-      'Ha! Oh no, you gave it for free! ...Okay, okay, we continue.',
+      'Ha! Oh no, you gave it for free! Okay, okay, we continue.',
       'Ohh. That one hurts. Drink some water, look again.',
       'Oops! Well, the game isn\'t over until the coffee is cold.',
     ],
@@ -880,7 +895,7 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
   CoachId.volkov: {
     CoachCue.start: [
       'Another game. Try not to embarrass the pieces.',
-      'Steinitz: the threat is stronger than its execution. Remember it.',
+      'Nimzowitsch: the threat is stronger than its execution. Remember it.',
       'Sit. Concentrate. Chess does not forgive.',
     ],
     CoachCue.book: [
@@ -904,7 +919,7 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
       'Correct. Even I would play this.',
     ],
     CoachCue.brilliant: [
-      'Tal would play this. ...Very well done.',
+      'Tal would play this. Very well done.',
       'Morphy at the opera, 1858. You know that game? Good.',
     ],
     CoachCue.blunder: [
@@ -948,7 +963,7 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
       'Pawns are the soul of chess. Philidor. Look at yours.',
     ],
     CoachCue.win: [
-      'A win. ...Good. Now go study rook endings.',
+      'A win. Good. Now go study rook endings.',
       'You won. Now find your worst move in this game.',
     ],
     CoachCue.loss: [
@@ -966,17 +981,19 @@ const coachLines = <CoachId, Map<CoachCue, List<String>>>{
 String objectiveStyle(List<Objective> set) {
   final key = ([for (final o in set) o.index]..sort()).join();
   return switch (key) {
-    '0' =>
+    '0' => tr(
       'The basics, strictly: safe moves, quick development, simple endings.',
-    '1' => 'Pressure: make them answer your threats.',
-    '2' => 'Control: own the squares, improve your pieces.',
-    '3' => 'Counter: read their plan and turn it against them.',
-    '12' => 'Build and strike: improve everything, then break through.',
-    '23' =>
+    ),
+    '1' => tr('Pressure: make them answer your threats.'),
+    '2' => tr('Control: own the squares, improve your pieces.'),
+    '3' => tr('Counter: read their plan and turn it against them.'),
+    '12' => tr('Build and strike: improve everything, then break through.'),
+    '23' => tr(
       'The squeeze: restrict their pieces and kill their plans until they '
-          'crack.',
-    '13' => 'Sharp play: threats both ways, attacks and counterattacks.',
-    '123' => 'Universal: whatever the position asks for.',
-    _ => set.map((o) => o.label).join(' and '),
+      'crack.',
+    ),
+    '13' => tr('Sharp play: threats both ways, attacks and counterattacks.'),
+    '123' => tr('Universal: whatever the position asks for.'),
+    _ => andJoin(set.map((o) => o.label)),
   };
 }

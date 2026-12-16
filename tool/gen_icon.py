@@ -181,8 +181,8 @@ def pawn_rows():
 
 def large():
     """128 cells (8 px each at 1024): the full dex with lit edges, a lid
-    seam, a ringed lens, glowing lights, a screwed bezel, a bevelled board
-    under glass, a shaded pawn and detailed controls."""
+    seam, a ringed lens, a screwed bezel, a bevelled board under glass, a
+    shaded pawn and detailed controls."""
     c = Canvas(128, ORANGE)
     # A soft pool of light behind the dex, stepped like the rest.
     for x, y in rect(0, 0, 128, 128):
@@ -228,16 +228,6 @@ def large():
     c.fill(rect(lx - 3, ly - 3, lx - 1, ly - 1), WHITE)
     c.put(lx + 2, ly + 2, CYAN)
 
-    # Three status lights in a recessed strip, each with a glint.
-    c.fill(rect(37, 15, 61, 23), VOID)
-    c.fill(rect(38, 16, 60, 22), INK)
-    c.fill(rect(38, 16, 60, 17), INK_LIGHT)
-    for x, color, light in ((40, RED, PEACH), (47, COIN, COIN_LIGHT),
-                            (54, GREEN, LIME_LIGHT)):
-        c.fill(rect(x, 17, x + 4, 21), color)
-        c.put(x, 17, light)
-        c.put(x + 3, 20, tuple(v * 3 // 4 for v in color))
-
     # The bezel: a lit top and left, shaded bottom and right, and a screw in
     # each corner.
     c.fill(rect(16, 32, 108, 96), VOID)
@@ -265,14 +255,13 @@ def large():
         elif fy % 8 == 7:
             c.tint({(x, y)}, VOID, 0.18)
 
-    # The pawn, lit from the upper left, casting a shadow to its right.
+    # The pawn, lit from the upper left.
     cx = 62
     pawn = set()
     for i, half in enumerate(pawn_rows()):
         h = round(half)
         pawn |= {(x, 42 + i) for x in range(cx - h, cx + h)}
     body_outline = grow(pawn, 2)
-    c.tint((shift(body_outline, 3, 2) & board) - body_outline, VOID, 0.22)
     c.fill(body_outline & board, VOID)
     c.fill(pawn, COIN)
     for y in range(42, 86):

@@ -26,7 +26,7 @@ abstract final class PixelPalette {
 
 /// Semantic roles mapped onto [PixelPalette].
 abstract final class AppColors {
-  static const background = PixelPalette.ink;
+  static const background = PixelPalette.navy;
   static const surface = Color(0xFF242842);
   static const surfaceElevated = PixelPalette.steel;
   static const border = PixelPalette.slate;

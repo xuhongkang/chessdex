@@ -14,8 +14,9 @@ PRODUCT_BUNDLE_IDENTIFIER = com.chessdex.chessdex
 PRODUCT_COPYRIGHT = Copyright © 2026 com.chessdex. All rights reserved.
 
 // Ad-hoc signing by default. `tool/macos_signing.sh setup` writes
-// Signing.local.xcconfig to sign with a stable self-signed identity instead,
-// so the keychain keeps trusting rebuilt apps.
+// Signing.local.xcconfig (not committed) to sign with Developer ID when that
+// certificate is installed, or a stable self-signed identity otherwise, so
+// the keychain keeps trusting rebuilt apps.
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
 #include? "Signing.local.xcconfig"

@@ -22,6 +22,7 @@ import 'package:chessdex/game/game_session.dart';
 import 'package:chessdex/history/famous_games.dart';
 import 'package:chessdex/history/game_history.dart';
 import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/keywords/keyword_definition.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
 import 'package:chessdex/ui/arcade/px_loader.dart';
@@ -45,10 +46,22 @@ import '../support/fake_session.dart';
 
 /// Renders screens with the bundled pixel fonts into build/screens/*.png.
 /// Run: flutter test --tags visual test/visual
+/// Other languages: CHESSDEX_LANG=zh_Hans (zh_Hant, fr, ru, es) writes to
+/// build/screens/<code>/ instead.
+final _language = AppLanguage.values.firstWhere(
+  (l) => l.code == Platform.environment['CHESSDEX_LANG'],
+  orElse: () => AppLanguage.en,
+);
+final _outDir = _language == AppLanguage.en
+    ? 'build/screens'
+    : 'build/screens/${_language.code}';
+
 Future<void> _loadFonts() async {
   for (final (family, path) in [
     (AppType.displayFamily, 'assets/fonts/PressStart2P-Regular.ttf'),
     (AppType.bodyFamily, 'assets/fonts/Jersey10-Regular.ttf'),
+    (AppType.pixelSC, 'assets/fonts/FusionPixel-SC.otf'),
+    (AppType.pixelTC, 'assets/fonts/FusionPixel-TC.otf'),
   ]) {
     final bytes = File(path).readAsBytesSync();
     final loader = FontLoader(family)
@@ -64,13 +77,16 @@ Future<void> _capture(WidgetTester tester, String name) async {
   await tester.runAsync(() async {
     final image = await boundary.toImage();
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    final out = File('build/screens/$name.png')..createSync(recursive: true);
+    final out = File('$_outDir/$name.png')..createSync(recursive: true);
     out.writeAsBytesSync(png!.buffer.asUint8List());
   });
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    await _loadFonts();
+    await I18n.instance.use(_language);
+  });
   setUp(() => FeedbackSystem.instance.debugSink = (_) {});
 
   Future<void> pump(
@@ -306,7 +322,7 @@ void main() {
       expect(h.session.outOfBook, isTrue);
       await tester.pump(const Duration(milliseconds: 100));
       if (size.width < 600) {
-        await tester.tap(find.text('LESSON'));
+        await tester.tap(find.text(tr('LESSON')));
       }
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -375,7 +391,7 @@ void main() {
 
     testWidgets('settings $name', (tester) async {
       await pump(tester, const HomeScreen(), size);
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(find.byTooltip(tr('Settings')));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -403,7 +419,9 @@ void main() {
         if (section == DbSection.openings) {
           await tester.enterText(find.byType(TextField), 'najdorf');
           await tester.pump(const Duration(milliseconds: 100));
-          await tester.tap(find.textContaining('Najdorf').first);
+          await tester.tap(
+            find.textContaining(tr('Najdorf Variation').split(' ').last).first,
+          );
           await tester.pump(const Duration(milliseconds: 300));
         }
         await _capture(tester, 'database_${section.name}_$name');
@@ -438,7 +456,7 @@ void main() {
         }
         if (section == DbSection.keywords && name == 'desktop') {
           for (final id in ['storm', 'space', 'initiative', 'trap']) {
-            await tester.tap(find.widgetWithText(PxChip, id).first);
+            await tester.tap(find.widgetWithText(PxChip, tr(id)).first);
             await tester.pump(const Duration(milliseconds: 200));
             await _capture(tester, 'keyword_${id}_$name');
           }

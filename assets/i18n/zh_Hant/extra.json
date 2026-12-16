@@ -1,0 +1,50 @@
+{
+ "A few moves on: read it again.": "已經過了幾步：重新判斷一次。",
+ "About {minutes} min left": "大約還剩{minutes}分鐘",
+ "About {seconds}s left": "大約還剩{seconds}秒",
+ "Allow the install if asked, then open the new ChessDex.": "如果系統詢問，請允許安裝，然後開啟新的 ChessDex。",
+ "Almost done": "快完成了",
+ "Any unit except the king. Pawns count too.": "除了國王以外的任何一個子，士兵也算在內。",
+ "BOOK": "棋譜",
+ "Drag ChessDex into Applications (replace the old one), then reopen.": "把 ChessDex 拖到「應用程式」資料夾（取代舊版），然後重新開啟。",
+ "Extract the archive over your ChessDex folder, then reopen.": "把壓縮檔解壓縮並覆蓋你的 ChessDex 資料夾，然後重新開啟。",
+ "Extract the zip and replace your ChessDex folder, then reopen.": "解壓縮 zip 檔並取代你的 ChessDex 資料夾，然後重新開啟。",
+ "Fischer, a lifelong 1.e4 player, opens with 1.c4 and wins a smooth Queen's Gambit.": "一輩子都下 1.e4 的費雪，這次以 1.c4 開局，順暢地贏下一盤后翼棄兵。",
+ "Install the update, then reopen ChessDex.": "安裝更新，然後重新開啟 ChessDex。",
+ "No clock": "不計時",
+ "One big slip changed the game on the turn where you {move}, which left your {piece} on {square} undefended.": "一次重大失誤改變了戰局：那一步你{move}，讓你{square}的{piece}失去保護。",
+ "One big slip changed the game on the turn where you {move}, which let them mate next move.": "一次重大失誤改變了戰局：那一步你{move}，讓對方下一步就能將死你。",
+ "One big slip changed the game on the turn where you {move}.": "一次重大失誤改變了戰局：那一步你{move}。",
+ "One big slip changed the game, which left your {piece} on {square} undefended.": "一次重大失誤改變了戰局：它讓你{square}的{piece}失去保護。",
+ "One big slip changed the game, which let them mate next move.": "一次重大失誤改變了戰局：它讓對方下一步就能將死你。",
+ "One big slip changed the game.": "一次重大失誤改變了戰局。",
+ "The position changed since your last read.": "自從你上次判斷後，局面已經變了。",
+ "This is a one-time install.": "這只需要安裝一次。",
+ "Trap — study, don’t blunder into it": "陷阱：要研究，別自己踩進去",
+ "castled kingside": "進行了短易位",
+ "castled queenside": "進行了長易位",
+ "moved your {piece} to {square}": "把你的{piece}走到{square}",
+ "{items} and {count} more": "{items}，還有另外{count}個",
+ "{minutes} min each": "每方{minutes}分鐘",
+ "{minutes} min each + {seconds}s a move": "每方{minutes}分鐘，每步加{seconds}秒",
+ "{n} big slips, the first on the turn where you {move}, which left your {piece} on {square} undefended.": {
+  "other": "{n}次重大失誤，第一次是你{move}的那一步，讓你{square}的{piece}失去保護。"
+ },
+ "{n} big slips, the first on the turn where you {move}, which let them mate next move.": {
+  "other": "{n}次重大失誤，第一次是你{move}的那一步，讓對方下一步就能將死你。"
+ },
+ "{n} big slips, the first on the turn where you {move}.": {
+  "other": "{n}次重大失誤，第一次是你{move}的那一步。"
+ },
+ "{n} big slips, the first, which left your {piece} on {square} undefended.": {
+  "other": "{n}次重大失誤，第一次讓你{square}的{piece}失去保護。"
+ },
+ "{n} big slips, the first, which let them mate next move.": {
+  "other": "{n}次重大失誤，第一次讓對方下一步就能將死你。"
+ },
+ "{n} big slips, the first.": {
+  "other": "這盤棋出現了{n}次重大失誤。"
+ },
+ "{phase} · {done} MB": "{phase} · {done} MB",
+ "{phase} · {percent}% ({done} / {total} MB)": "{phase} · {percent}%（{done} / {total} MB）"
+}

@@ -67,6 +67,7 @@ windows/flutter/generated_plugins.cmake
 .env
 .env.*
 *.p12
+*.p8
 *.pem
 *.key
 *.keystore

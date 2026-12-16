@@ -2307,7 +2307,7 @@
    [
     1,
     "c",
-    "C4. Quiet opening. You'd probably overthink this."
+    "c4. Quiet opening. You'd probably overthink this."
    ],
    [
     9,
@@ -6020,7 +6020,7 @@
    [
     1,
     "c",
-    "One, two, three... standard. Boring, actually."
+    "One, two, three. Standard. Boring, actually."
    ],
    [
     9,
@@ -6246,7 +6246,7 @@
    [
     73,
     "c",
-    "Rook takes the bishop. You just won material, but..."
+    "Rook takes the bishop. You just won material, but watch out."
    ],
    [
     77,
@@ -8373,7 +8373,7 @@
    [
     1,
     "c",
-    "D4 opens the door for the center! Botvinnik is ready to strike."
+    "d4 opens the door for the center! Botvinnik is ready to strike."
    ],
    [
     10,
@@ -13089,7 +13089,7 @@
    [
     56,
     "c",
-    "Spassky rook to a7. Holding the line, but..."
+    "Spassky rook to a7. Holding the line, for now."
    ],
    [
     59,
@@ -13116,7 +13116,7 @@
    [
     25,
     "c",
-    "Plos! They trade pawns. Material is even, but the tension just jumped a notch."
+    "Pop! They trade pawns. Material is even, but the tension just jumped a notch."
    ],
    [
     28,
@@ -13814,7 +13814,7 @@
    [
     7,
     "c",
-    "F3. Solid defense, but Spassky stares at the clock."
+    "Knight to f3. Solid defense, but Spassky stares at the clock."
    ],
    [
     11,
@@ -14131,7 +14131,7 @@
    [
     81,
     "c",
-    "Queen to f4. The end. Spassky resigns, Fischer takes the match."
+    "Queen to f4. The end. Spassky resigns, Fischer takes the game."
    ]
   ],
   "leo": [
@@ -14372,7 +14372,7 @@
    [
     81,
     "c",
-    "Spassky resigns. Fischer wins the match."
+    "Spassky resigns. Fischer wins the game."
    ]
   ],
   "dre": [
@@ -15328,7 +15328,7 @@
    [
     1,
     "c",
-    "Spasov opens with e4. Standard, safe, just getting started."
+    "Spassky opens with e4. Standard, safe, just getting started."
    ],
    [
     14,
@@ -15338,7 +15338,7 @@
    [
     21,
     "c",
-    "Spasov mirrors the castling. Neither takes the risk early."
+    "Spassky mirrors the castling. Neither takes the risk early."
    ],
    [
     27,
@@ -15403,7 +15403,7 @@
    [
     137,
     "c",
-    "Rook checks on d1. Spasov fights back."
+    "Rook checks on d1. Spassky fights back."
    ],
    [
     143,
@@ -15413,7 +15413,7 @@
    [
     148,
     "c",
-    "Fischer pushes f2. Spasov resigns. Fischer wins the match."
+    "Fischer pushes f2. Spassky resigns. Fischer wins the game."
    ]
   ],
   "volkov": [
@@ -20850,7 +20850,7 @@
    [
     1,
     "c",
-    "Topalov strikes early. D4 is sharp, but risky for a king in the center."
+    "Topalov strikes early. d4 is sharp, but risky for a king in the center."
    ],
    [
     6,
@@ -20860,7 +20860,7 @@
    [
     10,
     "c",
-    "H6. Anand is prophylactic. He anticipates the pawn storm before it happens."
+    "h6. Anand is prophylactic. He anticipates the pawn storm before it happens."
    ],
    [
     15,
@@ -21048,7 +21048,7 @@
    [
     25,
     "c",
-    "Knight takes h7! Aronian is up a pawn. But wait... is this bait?"
+    "Knight takes h7! Aronian is up a pawn. But wait, is this bait?"
    ],
    [
     28,
@@ -21080,7 +21080,7 @@
    [
     1,
     "c",
-    "D4 starts the Queen's Gambit. Aronian opens the center wide."
+    "d4 starts the Queen's Gambit. Aronian opens the center wide."
    ],
    [
     12,
@@ -21115,7 +21115,7 @@
    [
     41,
     "c",
-    "Aronian tries to hold the edge. Two pawns up, but..."
+    "Aronian tries to hold the edge. Two pawns up, but not safe yet."
    ],
    [
     46,
@@ -21263,12 +21263,12 @@
    [
     1,
     "c",
-    "D4. Solid start. Check if you control the center."
+    "d4. Solid start. Check if you control the center."
    ],
    [
     12,
     "c",
-    "Anand recaptures on C4. Material stays even for now."
+    "Anand recaptures on c4. Material stays even for now."
    ],
    [
     17,
@@ -21278,32 +21278,32 @@
    [
     25,
     "c",
-    "Knight takes H7. Aronian is a pawn up now."
+    "Knight takes h7. Aronian is a pawn up now."
    ],
    [
     28,
     "c",
-    "Anand trades on D4. The imbalance continues."
+    "Anand trades on d4. The imbalance continues."
    ],
    [
     32,
     "c",
-    "Knight to E5. Aronian is a piece up. A sacrifice."
+    "Knight to e5. Aronian is a piece up. A sacrifice."
    ],
    [
     36,
     "c",
-    "Knight takes G4. Aronian is a rook up. Still sacrificing."
+    "Knight takes g4. Aronian is a rook up. Still sacrificing."
    ],
    [
     41,
     "c",
-    "Pawn to H3. Aronian is two pawns up. Deep preparation."
+    "Pawn to h3. Aronian is two pawns up. Deep preparation."
    ],
    [
     46,
     "c",
-    "Bishop to E3. Aronian resigns. Anand wins it all."
+    "Bishop to e3. Aronian resigns. Anand wins it all."
    ]
   ],
   "volkov": [
@@ -21525,7 +21525,7 @@
    [
     1,
     "c",
-    "D4 opens the game. Why d4?"
+    "d4 opens the game. Why d4?"
    ],
    [
     10,
@@ -22269,7 +22269,7 @@
    [
     26,
     "c",
-    "B6. A bit slow, maybe?"
+    "b6. A bit slow, maybe?"
    ],
    [
     29,
@@ -22279,7 +22279,7 @@
    [
     32,
     "c",
-    "C5. Pushing into the center."
+    "c5. Pushing into the center."
    ],
    [
     35,
@@ -23854,7 +23854,7 @@
    [
     67,
     "c",
-    "Roxb5! Carlsen recovers. The pawn is back."
+    "Rxb5! Carlsen recovers. The pawn is back."
    ],
    [
     78,
@@ -23874,7 +23874,7 @@
    [
     159,
     "c",
-    "Roxf7! Carlsen sacrifices a piece. Two pawns down."
+    "Rxf7! Carlsen sacrifices a piece. Two pawns down."
    ],
    [
     173,
@@ -26934,7 +26934,7 @@
    [
     136,
     "c",
-    "Bishop takes f4. Ding resigns the game. Ding becomes champion."
+    "Bishop takes f4. Nepo resigns the game. Ding becomes champion."
    ]
   ],
   "karim": [
@@ -27180,7 +27180,7 @@
    [
     72,
     "c",
-    "H6. Waiting for what?"
+    "h6. Waiting for what?"
    ],
    [
     80,
@@ -29363,7 +29363,7 @@
    [
     1,
     "c",
-    "C4! Ding opens up the center right away."
+    "c4! Ding opens up the center right away."
    ],
    [
     4,
@@ -29440,7 +29440,7 @@
    [
     1,
     "c",
-    "C4 first? Ding is staking the claim early. Watch how that pawn sets the rhythm."
+    "c4 first? Ding is staking the claim early. Watch how that pawn sets the rhythm."
    ],
    [
     4,
@@ -29517,7 +29517,7 @@
    [
     1,
     "c",
-    "C4, very proper. Let's see if Gukesh keeps up this time."
+    "c4, very proper. Let's see if Gukesh keeps up this time."
    ],
    [
     4,
@@ -29594,7 +29594,7 @@
    [
     1,
     "c",
-    "C4. Ding opens it up early. Let's see the pressure build."
+    "c4. Ding opens it up early. Let's see the pressure build."
    ],
    [
     4,
@@ -29820,7 +29820,7 @@
    [
     1,
     "c",
-    "C4. Botvinnik said solid is a virtue. Let's see if he holds that line."
+    "c4. Botvinnik said solid is a virtue. Let's see if he holds that line."
    ],
    [
     4,

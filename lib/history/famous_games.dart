@@ -1,4 +1,8 @@
+// i18n: content
+
 import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/notation.dart';
 
 /// Broad eras for browsing [famousGames].
 enum FamousEra {
@@ -7,9 +11,11 @@ enum FamousEra {
   modern('Modern', '1970–2009'),
   today('Today', '2010 on');
 
-  const FamousEra(this.label, this.span);
-  final String label;
-  final String span;
+  const FamousEra(this._label, this._span);
+  final String _label;
+  final String _span;
+  String get label => tr(_label);
+  String get span => tr(_span);
 
   static FamousEra of(int year) => year < 1900
       ? romantic
@@ -24,19 +30,20 @@ enum FamousEra {
 class FamousGame {
   const FamousGame({
     required this.id,
-    required this.title,
+    required this._title,
     required this.white,
     required this.black,
     required this.year,
     required this.event,
     required this.result,
-    required this.summary,
-    required this.why,
+    required this._summary,
+    required this._why,
     required this.moves,
   });
 
   final String id;
-  final String title;
+  final String _title;
+  String get title => Notation.line(tr(_title));
   final String white;
   final String black;
   final int year;
@@ -44,10 +51,12 @@ class FamousGame {
   final String result;
 
   /// One line on what happens.
-  final String summary;
+  final String _summary;
+  String get summary => Notation.line(tr(_summary));
 
   /// Why people still show it to each other.
-  final String why;
+  final String _why;
+  String get why => Notation.line(tr(_why));
 
   /// PGN movetext.
   final String moves;
@@ -658,8 +667,8 @@ const famousGames = <FamousGame>[
     event: 'World Championship, Reykjavík',
     result: '1-0',
     summary:
-        'Fischer opens with 1.c4 for the first time in his life and wins a '
-        'smooth Queen\'s Gambit.',
+        'Fischer, a lifelong 1.e4 player, opens with 1.c4 and wins a smooth '
+        'Queen\'s Gambit.',
     why:
         'Spassky himself applauded at the end. It put Fischer ahead for '
         'good in the Match of the Century.',

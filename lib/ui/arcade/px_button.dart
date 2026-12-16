@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/arcade/px_icons.dart';
 import 'package:chessdex/ui/arcade/px_pressable.dart';
 import 'package:chessdex/ui/arcade/px_tokens.dart';
@@ -104,27 +105,15 @@ class PxButton extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      keepCase ? title : title.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: dense
-                          ? AppType.bodyPrimary(
-                              size: AppType.body,
-                              weight: FontWeight.w700,
-                              color: ink,
-                            )
-                          : AppType.display(size: 16, color: ink),
-                    ),
+                    Text(_titleText, maxLines: 2, style: _titleStyle(ink)),
                     if (subtitle != null) ...[
                       SizedBox(height: dense ? 2 : 6),
                       Text(
                         subtitle!,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: AppType.bodySecondary(
-                          size: AppType.minBody,
-                          height: 1,
+                          size: dense ? AppType.minBody : AppType.body,
+                          height: 1.25,
                           color: primary
                               ? PixelPalette.ink.withValues(alpha: 0.75)
                               : AppColors.textSecondary,
@@ -143,8 +132,44 @@ class PxButton extends StatelessWidget {
     );
   }
 
+  /// Fusion Pixel menus (zh/ru) stay in the body face; Latin menus keep
+  /// Press Start uppercase.
+  bool get _fusionTitle =>
+      !dense &&
+      !keepCase &&
+      (I18n.instance.language.isChinese ||
+          I18n.instance.language == AppLanguage.ru);
+
+  String get _titleText =>
+      keepCase || _fusionTitle ? title : title.toUpperCase();
+
+  TextStyle _titleStyle(Color ink) {
+    if (dense) {
+      return AppType.bodyPrimary(
+        size: AppType.body,
+        weight: FontWeight.w700,
+        color: ink,
+      );
+    }
+    if (_fusionTitle) {
+      return AppType.bodyPrimary(size: AppType.title, color: ink);
+    }
+    return AppType.display(size: 16, color: ink);
+  }
+
   static Widget _fit(bool expand, Widget child) =>
-      expand ? Expanded(child: child) : child;
+      expand ? Expanded(child: child) : Flexible(child: child);
+}
+
+/// Tightens the padding of every [PxIconButton] below it, for crowded bars.
+class PxDenseIcons extends InheritedWidget {
+  const PxDenseIcons({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PxDenseIcons>() != null;
+
+  @override
+  bool updateShouldNotify(PxDenseIcons oldWidget) => false;
 }
 
 /// Square HUD key with a pixel icon and optional inline label.
@@ -189,11 +214,11 @@ class PxIconButton extends StatelessWidget {
               : (s.active ? accent : AppColors.border),
           shadowDepth: Px.border,
           pressed: s.pressed,
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(PxDenseIcons.of(context) ? 4 : 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              PxIcon(icon, size: 16, color: ink),
+              PxIcon(icon, size: 32, color: ink),
               if (label != null) ...[
                 const SizedBox(width: 8),
                 Text(
@@ -242,6 +267,8 @@ class PxChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onPressed;
   final Color accent;
+
+  /// Minimum width; longer labels widen the chip.
   final double? width;
   final bool focusOnHover;
 
@@ -254,8 +281,8 @@ class PxChip extends StatelessWidget {
       focusNode: focusNode,
       builder: (context, s) {
         final ink = selected ? PixelPalette.ink : AppColors.textPrimary;
-        return SizedBox(
-          width: width,
+        return ConstrainedBox(
+          constraints: BoxConstraints(minWidth: width ?? 0),
           child: PxBox(
             fill: selected ? accent : AppColors.surface,
             edge: selected

@@ -8,6 +8,7 @@ import 'package:chessdex/ui/feedback/feedback_system.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_motion.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Modal with a stepped pop-in and a dark ink barrier.
 Future<T?> showPxDialog<T>({
@@ -19,7 +20,7 @@ Future<T?> showPxDialog<T>({
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    barrierLabel: 'Dismiss',
+    barrierLabel: tr('Dismiss'),
     barrierColor: PixelPalette.ink.withValues(alpha: 0.82),
     transitionDuration: AppMotion.slow,
     pageBuilder: (context, _, _) =>

@@ -11,6 +11,9 @@ import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/game/game_phase.dart';
 import 'package:chessdex/history/famous_games.dart';
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/notation.dart';
+import 'package:chessdex/i18n/opening_names.dart';
 import 'package:chessdex/keywords/chess_people.dart';
 import 'package:chessdex/keywords/keyword_definition.dart';
 import 'package:chessdex/keywords/keyword_registry.dart';
@@ -40,16 +43,23 @@ import 'package:chessdex/ui/widgets/settings_dialog.dart';
 import 'package:chessdex/ui/widgets/tag_chip.dart';
 
 enum DbSection {
-  openings('Openings'),
-  keywords('Keywords'),
-  objectives('Objectives'),
-  grades('Grades'),
-  coaches('Coaches'),
-  famous('Famous'),
-  tips('Tips');
+  openings,
+  keywords,
+  objectives,
+  grades,
+  coaches,
+  famous,
+  tips;
 
-  const DbSection(this.label);
-  final String label;
+  String get label => switch (this) {
+    openings => tr('Openings'),
+    keywords => tr('Keywords'),
+    objectives => tr('Objectives'),
+    grades => tr('Grades'),
+    coaches => tr('Coaches'),
+    famous => tr('Famous'),
+    tips => tr('Tips'),
+  };
 }
 
 /// The collection: every opening position, keyword, objective (with its
@@ -87,7 +97,7 @@ class _DatabaseScreenState extends ConsumerState<DatabaseScreen> {
       DbSection.openings =>
         _ready
             ? _OpeningsSection(openings: openings)
-            : const PxLoader(label: 'Loading openings'),
+            : PxLoader(label: tr('Loading openings')),
       DbSection.keywords => const _KeywordsSection(),
       DbSection.objectives => const _ObjectivesSection(),
       DbSection.grades => const _GradesSection(),
@@ -96,8 +106,9 @@ class _DatabaseScreenState extends ConsumerState<DatabaseScreen> {
       DbSection.tips => const _TipsSection(),
     };
     return PxScaffold(
+      dex: DexSize.slim,
       top: PxTopBar(
-        title: 'Database',
+        title: tr('Database'),
         onBack: () => context.go('/'),
         actions: const [SettingsButton()],
       ),
@@ -195,7 +206,18 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) => TagChip(text, color: color);
 }
 
-String _tagLabel(OpeningTag t) => t.wire.replaceAll('_', ' ').toUpperCase();
+String _tagLabel(OpeningTag t) => switch (t) {
+  OpeningTag.gambit => tr('GAMBIT'),
+  OpeningTag.aggressive => tr('AGGRESSIVE'),
+  OpeningTag.trappy => tr('TRAPPY'),
+  OpeningTag.solid => tr('SOLID'),
+  OpeningTag.positional => tr('POSITIONAL'),
+  OpeningTag.counterGambit => tr('COUNTER GAMBIT'),
+  OpeningTag.kingSafetyCritical => tr('KING SAFETY CRITICAL'),
+  OpeningTag.openGame => tr('OPEN GAME'),
+  OpeningTag.closed => tr('CLOSED'),
+  OpeningTag.semiOpen => tr('SEMI OPEN'),
+};
 
 Color _tagColor(OpeningTag t) => switch (t) {
   OpeningTag.gambit || OpeningTag.counterGambit => AppColors.accentHot,
@@ -302,13 +324,13 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
           children: [
             PxIconButton(
               icon: PxIcons.back,
-              tooltip: 'Back one move',
+              tooltip: tr('Back one move'),
               enabled: _uci.isNotEmpty,
               onPressed: () => _jump(_uci.length - 1),
             ),
             const SizedBox(width: 8),
             PxButton(
-              title: 'Start',
+              title: tr('Start'),
               dense: true,
               expand: false,
               onPressed: _uci.isEmpty ? null : () => _jump(0),
@@ -324,7 +346,7 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
               PxPressable(
                 onPressed: () => _jump(i + 1),
                 builder: (context, s) => Text(
-                  '${i.isEven ? '${i ~/ 2 + 1}.' : ''}$san',
+                  '${i.isEven ? '${i ~/ 2 + 1}.' : ''}${Notation.san(san)}',
                   style: AppType.mono(
                     color: i == _san.length - 1
                         ? AppColors.accent
@@ -349,8 +371,11 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
         children: [
           Text(
             _uci.isEmpty
-                ? 'STARTING POSITION'
-                : (here?.name ?? line?.name ?? 'Off the named lines'),
+                ? tr('STARTING POSITION')
+                : switch (here?.name ?? line?.name) {
+                    final name? => OpeningNames.display(name),
+                    null => tr('Off the named lines'),
+                  },
             style: AppType.bodyPrimary(
               size: AppType.questTitle,
               color: AppColors.textPrimary,
@@ -368,7 +393,7 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
                 _Tag(_tagLabel(t), _tagColor(t)),
               if (trap != null)
                 _Tag(
-                  trap.severity == TrapSeverity.avoid ? 'TRAP' : 'WARN',
+                  trap.severity == TrapSeverity.avoid ? tr('TRAP') : tr('WARN'),
                   AppColors.accentHot,
                 ),
             ],
@@ -384,7 +409,7 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
                     SizedBox(
                       width: 64,
                       child: Text(
-                        white ? 'WHITE' : 'BLACK',
+                        white ? tr('WHITE') : tr('BLACK'),
                         style: AppType.label(),
                       ),
                     ),
@@ -399,20 +424,25 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
               ),
             if (plan.structure.isNotEmpty)
               Text(
-                'Structure: ${plan.structure.replaceAll('_', ' ')}',
+                tr('Structure: {structure}', {
+                  'structure': plan.structure.replaceAll('_', ' '),
+                }),
                 style: _dim,
               ),
           ],
           if (trap != null && trap.rationale.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(trap.rationale, style: _body),
+            Text(trap.shownRationale, style: _body),
           ],
         ],
       ),
     );
 
     final main = <Widget>[
-      PxTextField(controller: _query, label: 'Search openings (name or ECO)'),
+      PxTextField(
+        controller: _query,
+        label: tr('Search openings (name or ECO)'),
+      ),
       if (hits.isNotEmpty) ...[
         const SizedBox(height: 8),
         for (final l in hits.take(12))
@@ -423,7 +453,9 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
       info,
       const SizedBox(height: 12),
       PxHeader(
-        next.isEmpty ? 'End of book' : 'Book moves (${next.length})',
+        next.isEmpty
+            ? tr('End of book')
+            : tr('Book moves ({count})', {'count': next.length}),
         accent: AppColors.accent,
       ),
       const SizedBox(height: 8),
@@ -461,7 +493,7 @@ class _LineRow extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              line.name,
+              OpeningNames.display(line.name),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: s.active ? _body : _dim,
@@ -496,7 +528,7 @@ class _NextMoveRow extends StatelessWidget {
         : card.isTrap
         ? AppColors.accentHot
         : null;
-    final trapName = card.trap?.name ?? '';
+    final trapName = card.trap?.shownName ?? '';
     final row = PxPressable(
       key: ValueKey('db-move-${card.uci}'),
       onPressed: onPressed,
@@ -511,7 +543,7 @@ class _NextMoveRow extends StatelessWidget {
             SizedBox(
               width: 64,
               child: Text(
-                card.moveSan,
+                Notation.san(card.moveSan),
                 style: AppType.display(
                   size: 14,
                   color: card.isMistake
@@ -526,10 +558,10 @@ class _NextMoveRow extends StatelessWidget {
                 children: [
                   Text(
                     card.isPunish && trapName.isNotEmpty
-                        ? 'Springs $trapName'
+                        ? tr('Springs {trap}', {'trap': trapName})
                         : card.isMistake && trapName.isNotEmpty
-                        ? 'Falls into $trapName'
-                        : card.name,
+                        ? tr('Falls into {trap}', {'trap': trapName})
+                        : OpeningNames.display(card.name),
                     style: _body,
                   ),
                   const SizedBox(height: 2),
@@ -544,12 +576,12 @@ class _NextMoveRow extends StatelessWidget {
                       for (final t in card.tags.take(2))
                         _Tag(_tagLabel(t), _tagColor(t)),
                       if (card.isPunish)
-                        const _Tag('CAUGHT YA', AppColors.accent)
+                        _Tag(tr('CAUGHT YA'), AppColors.accent)
                       else if (card.trap != null)
                         _Tag(
                           card.trap!.severity == TrapSeverity.avoid
-                              ? 'TRAP'
-                              : 'WARN',
+                              ? tr('TRAP')
+                              : tr('WARN'),
                           edge ?? AppColors.accentHot,
                         ),
                     ],
@@ -598,7 +630,7 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
   }
 
   Widget _personTag(ChessPerson p) => PxChip(
-    key: ValueKey('kw-person-${p.name}'),
+    key: ValueKey('kw-person-${p.nameEn}'),
     label: p.name,
     selected: _person == p,
     accent: _personAccent,
@@ -607,7 +639,7 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
 
   Widget _keywordTag(String id) => PxChip(
     key: ValueKey('kw-link-$id'),
-    label: id,
+    label: tr(id),
     selected: false,
     accent: AppColors.accentGreen,
     onPressed: () => _pickKeyword(id),
@@ -624,7 +656,7 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
   );
 
   Widget _personPreview(ChessPerson p) => Column(
-    key: ValueKey('kw-person-card-${p.name}'),
+    key: ValueKey('kw-person-card-${p.nameEn}'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
@@ -634,14 +666,14 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
       const SizedBox(height: 6),
       Text(p.known, style: _dim),
       const SizedBox(height: 10),
-      Text('ABOUT', style: AppType.label(color: _personAccent)),
+      Text(tr('ABOUT'), style: AppType.label(color: _personAccent)),
       const SizedBox(height: 4),
       Text(p.about, key: const ValueKey('kw-person-about'), style: _body),
       const SizedBox(height: 10),
-      Text('IDEAS', style: AppType.label(color: _personAccent)),
+      Text(tr('IDEAS'), style: AppType.label(color: _personAccent)),
       const SizedBox(height: 4),
       Text(p.ideas, key: const ValueKey('kw-person-ideas'), style: _body),
-      _links('KEYWORDS', AppColors.accentGreen, [
+      _links(tr('KEYWORDS'), AppColors.accentGreen, [
         for (final k in p.keywords) _keywordTag(k),
       ]),
     ],
@@ -667,7 +699,7 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
           ),
           const SizedBox(height: 10),
           Text(
-            def.id.toUpperCase(),
+            def.name.toUpperCase(),
             style: AppType.display(size: 16, color: AppColors.accentGreen),
           ),
           const SizedBox(height: 6),
@@ -678,10 +710,13 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
           ],
           if (def.aliases.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('Also: ${def.aliases.join(', ')}', style: _dim),
+            Text(
+              tr('Also: {aliases}', {'aliases': def.aliases.join(', ')}),
+              style: _dim,
+            ),
           ],
           if (people.isNotEmpty)
-            _links('PEOPLE', _personAccent, [
+            _links(tr('PEOPLE'), _personAccent, [
               for (final p in people) _personTag(p),
             ]),
         ],
@@ -690,9 +725,11 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
 
     final list = <Widget>[
       Text(
-        'Hover a keyword to preview it on the board. In games, these words '
-        'glow inside objective tasks. Gold tags are the players and '
-        'teachers behind the ideas.',
+        tr(
+          'Hover a keyword to preview it on the board. In games, these words '
+          'glow inside objective tasks. Gold tags are the players and '
+          'teachers behind the ideas.',
+        ),
         style: _dim,
       ),
       const SizedBox(height: 8),
@@ -705,7 +742,7 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
               onEnter: (_) => _showKeyword(i),
               child: PxChip(
                 key: ValueKey('kw-${k.id}'),
-                label: k.id,
+                label: k.name,
                 selected: _person == null && i == _index,
                 accent: AppColors.accentGreen,
                 onPressed: () => _showKeyword(i),
@@ -714,7 +751,7 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
         ],
       ),
       const SizedBox(height: 16),
-      Text('PEOPLE', style: AppType.label(color: _personAccent)),
+      Text(tr('PEOPLE'), style: AppType.label(color: _personAccent)),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
@@ -739,24 +776,34 @@ class _ObjectivesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final defaults = [for (final c in defaultObjectives) c.label.toLowerCase()];
     return ListView(
       key: const ValueKey('db-scroll'),
       children: [
         Text(
-          'Objectives are what you train: Fundamentals, Pressure, Control '
-          'and Counter. Each keeps asking one question and looks at the '
-          'board through a few lenses that change with the stage of the '
-          'game: Pressure attacks and takes the initiative in the '
-          'middlegame, and pushes a passer in the endgame. A game trains '
-          'your coach\'s objectives, or a set that fits your level without '
-          'one (${defaultObjectives.map((c) => c.label.toLowerCase()).join(' and ')} '
-          'at club level). Each lens follows a branch, picked by your quick '
-          'check, a one-click read that comes back every few moves, or by '
-          'the board when you skip it. Each branch arms a few live tasks '
-          'from the position. They tick themselves off, hand over to the '
-          'next one, and re-arm if the board undoes them. After a read the '
-          'board says, neutrally, how it reads the position. Tasks are '
-          'training goals, never engine moves.',
+          tr(
+            'Objectives are what you train: Fundamentals, Pressure, Control '
+            'and Counter. Each keeps asking one question and looks at the '
+            'board through a few lenses that change with the stage of the '
+            'game: Pressure attacks and takes the initiative in the '
+            'middlegame, and pushes a passer in the endgame. A game trains '
+            'your coach\'s objectives, or a set that fits your level without '
+            'one ({objectives} at club level). Each lens follows a branch, '
+            'picked by your quick check, a one-click read that comes back '
+            'every few moves, or by the board when you skip it. Each branch '
+            'arms a few live tasks from the position. They tick themselves '
+            'off, hand over to the next one, and re-arm if the board undoes '
+            'them. After a read the board says, neutrally, how it reads the '
+            'position. Tasks are training goals, never engine moves.',
+            {
+              'objectives': defaults.length == 2
+                  ? tr('{first} and {second}', {
+                      'first': defaults[0],
+                      'second': defaults[1],
+                    })
+                  : defaults.join(', '),
+            },
+          ),
           style: _dim,
         ),
         const SizedBox(height: 12),
@@ -778,7 +825,7 @@ class _ObjectiveDoc extends StatelessWidget {
     final accent = objectiveAccent(objective);
     final coaches = [
       for (final c in CoachId.values)
-        if (c.objectives.contains(objective)) c.title,
+        if (c.objectives.contains(objective)) c.shownName,
     ];
     return PxBox(
       key: ValueKey('db-objective-${objective.name}'),
@@ -820,8 +867,8 @@ class _ObjectiveDoc extends StatelessWidget {
                   ),
                 _field(
                   accent,
-                  'COACHES',
-                  coaches.isEmpty ? 'None yet' : coaches.join(', '),
+                  tr('COACHES'),
+                  coaches.isEmpty ? tr('None yet') : coaches.join(', '),
                 ),
                 const SizedBox(height: 8),
                 for (final l in objective.allLenses)
@@ -883,7 +930,7 @@ class _LensDoc extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'LENS · ${lens.label.toUpperCase()}',
+            tr('LENS · {lens}', {'lens': lens.label.toUpperCase()}),
             style: AppType.label(color: accent),
           ),
           Text(lens.blurb, style: _body),
@@ -891,7 +938,10 @@ class _LensDoc extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                Text('QUICK CHECK  ', style: AppType.label(color: accent)),
+                Text(
+                  '${tr('QUICK CHECK')}  ',
+                  style: AppType.label(color: accent),
+                ),
                 Flexible(
                   child: Text(
                     def.check.question,
@@ -905,10 +955,10 @@ class _LensDoc extends StatelessWidget {
               for (final o in def.check.options)
                 TagChip(o.label, color: accent),
             ]),
-            _field(accent, 'ASKED', def.check.asks),
-            _field(accent, 'BOARD READS', def.check.boardReads),
+            _field(accent, tr('ASKED'), def.check.asks),
+            _field(accent, tr('BOARD READS'), def.check.boardReads),
           ],
-          _field(accent, 'WAKES', def.wakes),
+          _field(accent, tr('WAKES'), def.wakes),
           const SizedBox(height: 8),
           for (final b in branches)
             _BranchDoc(
@@ -951,7 +1001,7 @@ class _BranchDoc extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'BRANCH · ${branch.title.toUpperCase()}',
+            tr('BRANCH · {branch}', {'branch': branch.title.toUpperCase()}),
             style: AppType.label(color: accent),
           ),
           const SizedBox(height: 2),
@@ -966,7 +1016,7 @@ class _BranchDoc extends StatelessWidget {
                   Row(
                     children: [
                       TagChip(
-                        t.kind == TaskKind.watch ? 'Watch' : 'Goal',
+                        t.kind == TaskKind.watch ? tr('Watch') : tr('Goal'),
                         color: t.kind == TaskKind.watch
                             ? AppColors.textSecondary
                             : accent,
@@ -977,8 +1027,15 @@ class _BranchDoc extends StatelessWidget {
                   ),
                   Text(t.why, style: _dim),
                   Text(
-                    'ARMS ${t.arms}  ·  '
-                    '${t.kind == TaskKind.watch ? 'ALERTS' : 'DONE'} ${t.done}',
+                    t.kind == TaskKind.watch
+                        ? tr('ARMS {arms}  ·  ALERTS {done}', {
+                            'arms': t.arms,
+                            'done': t.done,
+                          })
+                        : tr('ARMS {arms}  ·  DONE {done}', {
+                            'arms': t.arms,
+                            'done': t.done,
+                          }),
                     style: _dim,
                   ),
                 ],
@@ -992,30 +1049,38 @@ class _BranchDoc extends StatelessWidget {
 // ------------------------------------------------------------------ grades
 
 String _gradeRule(MoveGrade g) => switch (g) {
-  MoveGrade.brilliant =>
+  MoveGrade.brilliant => tr(
     'A sacrifice that wins the material back (or more) by force.',
-  MoveGrade.great => 'The only move that wins, a strong fork, or mate.',
-  MoveGrade.interesting =>
+  ),
+  MoveGrade.great => tr('The only move that wins, a strong fork, or mate.'),
+  MoveGrade.interesting => tr(
     'A bold sacrifice near the king that does not win back right away.',
-  MoveGrade.dubious =>
+  ),
+  MoveGrade.dubious => tr(
     'Breaks a principle: an early queen sortie or a king walk.',
-  MoveGrade.mistake =>
+  ),
+  MoveGrade.mistake => tr(
     'Loses about two points of material when better existed.',
-  MoveGrade.blunder => 'Loses three or more points, or allows mate in one.',
-  MoveGrade.book => 'A known opening move from the book.',
+  ),
+  MoveGrade.blunder => tr('Loses three or more points, or allows mate in one.'),
+  MoveGrade.book => tr('A known opening move from the book.'),
 };
 
 String _tacticRule(TacticKind k) => switch (k) {
-  TacticKind.fork => 'One piece attacks two valuable targets at once.',
-  TacticKind.pin =>
+  TacticKind.fork => tr('One piece attacks two valuable targets at once.'),
+  TacticKind.pin => tr(
     'A piece cannot move without exposing something bigger behind it.',
-  TacticKind.skewer =>
+  ),
+  TacticKind.skewer => tr(
     'A big piece is attacked and must move, exposing the one behind.',
-  TacticKind.discovered =>
+  ),
+  TacticKind.discovered => tr(
     'Moving one piece unmasks an attack from another behind it.',
-  TacticKind.doubleCheck =>
+  ),
+  TacticKind.doubleCheck => tr(
     'Two pieces give check at once. Only a king move escapes.',
-  TacticKind.checkmate => 'The king is in check and has no way out.',
+  ),
+  TacticKind.checkmate => tr('The king is in check and has no way out.'),
 };
 
 /// Position, squares in danger, and the lines of force (tactic color first,
@@ -1068,55 +1133,55 @@ const _tacticDemo = <TacticKind, _Demo>{
 
 /// Mistakes drawn on the board: the bad move, and what it ignored.
 const _errorDemos =
-    <
-      ({
-        MoveGrade grade,
-        String fen,
-        String bad,
-        List<String> answer,
-        String note,
-      })
-    >[
+    <({MoveGrade grade, String fen, String bad, List<String> answer})>[
       (
         grade: MoveGrade.blunder,
         fen:
             'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
         bad: 'g8f6',
         answer: ['h5f7', 'c4f7'],
-        note:
-            'Nf6?? develops, but ignores two pieces aimed at f7. Qxf7 is mate.',
       ),
       (
         grade: MoveGrade.dubious,
         fen: 'rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2',
         bad: 'd1h5',
         answer: ['g8f6', 'b8c6'],
-        note: 'Qh5 comes out early. Black develops with tempo, hitting the queen.',
       ),
     ];
 
+/// The caption under each of [_errorDemos], in the reader's piece letters.
+String _errorNote(MoveGrade g) => Notation.line(switch (g) {
+  MoveGrade.blunder => tr(
+    'Nf6?? develops, but ignores two pieces aimed at f7. Qxf7 is mate.',
+  ),
+  MoveGrade.dubious => tr(
+    'Qh5 comes out early. Black develops with tempo, hitting the queen.',
+  ),
+  _ => '',
+});
+
 String _gradeRange(PositionGrade g) => switch (g) {
-  PositionGrade.sPlus => 'accuracy 97+',
+  PositionGrade.sPlus => tr('accuracy 97+'),
   PositionGrade.s => '92–97',
   PositionGrade.aPlus => '86–92',
   PositionGrade.a => '80–86',
-  PositionGrade.b => '70–80 (every game starts here)',
+  PositionGrade.b => tr('70–80 (every game starts here)'),
   PositionGrade.c => '60–70',
   PositionGrade.d => '50–60',
   PositionGrade.dMinus => '40–50',
-  PositionGrade.f => 'under 40',
+  PositionGrade.f => tr('under 40'),
 };
 
 String _accuracyLabel(PositionGrade g) => switch (g) {
-  PositionGrade.sPlus => 'Flawless',
-  PositionGrade.s => 'Sharp',
-  PositionGrade.aPlus => 'Strong',
-  PositionGrade.a => 'Solid',
-  PositionGrade.b => 'Steady',
-  PositionGrade.c => 'Shaky',
-  PositionGrade.d => 'Loose',
-  PositionGrade.dMinus => 'Rough',
-  PositionGrade.f => 'Collapsing',
+  PositionGrade.sPlus => tr('Flawless'),
+  PositionGrade.s => tr('Sharp'),
+  PositionGrade.aPlus => tr('Strong'),
+  PositionGrade.a => tr('Solid'),
+  PositionGrade.b => tr('Steady'),
+  PositionGrade.c => tr('Shaky'),
+  PositionGrade.d => tr('Loose'),
+  PositionGrade.dMinus => tr('Rough'),
+  PositionGrade.f => tr('Collapsing'),
 };
 
 class _GradesSection extends StatelessWidget {
@@ -1126,7 +1191,7 @@ class _GradesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       children: [
-        const PxHeader('Move grades', accent: AppColors.accent),
+        PxHeader(tr('Move grades'), accent: AppColors.accent),
         const SizedBox(height: 8),
         for (final g in MoveGrade.values)
           Padding(
@@ -1150,7 +1215,7 @@ class _GradesSection extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        const PxHeader('Tactics', accent: AppColors.accentHot),
+        PxHeader(tr('Tactics'), accent: AppColors.accentHot),
         const SizedBox(height: 8),
         Wrap(
           spacing: 12,
@@ -1187,11 +1252,13 @@ class _GradesSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        const PxHeader('Reading a mistake', accent: AppColors.danger),
+        PxHeader(tr('Reading a mistake'), accent: AppColors.danger),
         const SizedBox(height: 6),
         Text(
-          'Red is the move that went wrong. Orange is what it ignored, or how '
-          'the other side answers.',
+          tr(
+            'Red is the move that went wrong. Orange is what it ignored, or '
+            'how the other side answers.',
+          ),
           style: _dim,
         ),
         const SizedBox(height: 8),
@@ -1234,25 +1301,27 @@ class _GradesSection extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(e.note, style: _dim),
+                    Text(_errorNote(e.grade), style: _dim),
                   ],
                 ),
               ),
           ],
         ),
         const SizedBox(height: 16),
-        const PxHeader('Accuracy letter', accent: AppColors.accentBlue),
+        PxHeader(tr('Accuracy letter'), accent: AppColors.accentBlue),
         const SizedBox(height: 6),
         Text(
-          'The letter next to the material bar is your running accuracy. '
-          'Each move is scored by the winning chances it gave up compared '
-          'with the best move — a pawn matters more in a level game than in '
-          'one already won. It blends your recent form, which bounces back '
-          'within a few good moves, with the whole game, which remembers a '
-          'real blunder. Book moves and forced moves are not scored, nor are '
-          'moves once the game is already lost, and a lost game ends at C '
-          'or below. Giving chances away move after move, the way random '
-          'moves do, is an F.',
+          tr(
+            'The letter next to the material bar is your running accuracy. '
+            'Each move is scored by the winning chances it gave up compared '
+            'with the best move — a pawn matters more in a level game than '
+            'in one already won. It blends your recent form, which bounces '
+            'back within a few good moves, with the whole game, which '
+            'remembers a real blunder. Book moves and forced moves are not '
+            'scored, nor are moves once the game is already lost, and a lost '
+            'game ends at C or below. Giving chances away move after move, '
+            'the way random moves do, is an F.',
+          ),
           style: _dim,
         ),
         const SizedBox(height: 8),
@@ -1295,11 +1364,13 @@ class _CoachesSection extends StatelessWidget {
     return ListView(
       children: [
         Text(
-          'Pick an objective in the lobby, then a coach who trains it. Some '
-          'coaches train one objective, some a pair that makes a style of '
-          'play, and one trains all three of Pressure, Control and Counter. '
-          'Their objectives are yours for the game. They chat a dozen times '
-          'a game at most, and you can hide them any time.',
+          tr(
+            'Pick an objective in the lobby, then a coach who trains it. Some '
+            'coaches train one objective, some a pair that makes a style of '
+            'play, and one trains all three of Pressure, Control and Counter. '
+            'Their objectives are yours for the game. They chat a dozen times '
+            'a game at most, and you can hide them any time.',
+          ),
           style: _dim,
         ),
         const SizedBox(height: 12),
@@ -1318,7 +1389,7 @@ class _CoachesSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        c.title.toUpperCase(),
+                        c.shownName.toUpperCase(),
                         style: AppType.label(color: c.accent),
                       ),
                       Text(c.role, style: _dim),
@@ -1330,7 +1401,11 @@ class _CoachesSection extends StatelessWidget {
                       Text(c.style, style: _body),
                       const SizedBox(height: 4),
                       Text(
-                        'ASKS  ${c.objectives.map((t) => t.credited).join(' · ')}',
+                        tr('ASKS  {objectives}', {
+                          'objectives': c.objectives
+                              .map((t) => t.credited)
+                              .join(' · '),
+                        }),
                         key: ValueKey('db-coach-checks-${c.name}'),
                         style: _dim,
                       ),
@@ -1373,7 +1448,7 @@ class _FamousSectionState extends State<_FamousSection> {
       builder: (context, snap) =>
           snap.connectionState == ConnectionState.done || famousGamesReady
           ? _list(context)
-          : const PxLoader(label: 'Loading famous games'),
+          : PxLoader(label: tr('Loading famous games')),
     );
   }
 
@@ -1382,8 +1457,10 @@ class _FamousSectionState extends State<_FamousSection> {
       key: const ValueKey('db-scroll'),
       children: [
         Text(
-          'Games every player ends up seeing, from 1750 to the latest world '
-          'championship. Open one in Playback and watch it with any coach.',
+          tr(
+            'Games every player ends up seeing, from 1750 to the latest world '
+            'championship. Open one in Playback and watch it with any coach.',
+          ),
           style: _dim,
         ),
         const SizedBox(height: 12),
@@ -1393,7 +1470,7 @@ class _FamousSectionState extends State<_FamousSection> {
           children: [
             PxChip(
               key: const ValueKey('era-all'),
-              label: 'All ${famousGames.length}',
+              label: tr('All {count}', {'count': famousGames.length}),
               selected: _era == null,
               accent: AppColors.accentHot,
               onPressed: () => setState(() => _era = null),
@@ -1438,8 +1515,13 @@ class _FamousSectionState extends State<_FamousSection> {
                         style: AppType.label(color: AppColors.accentHot),
                       ),
                       Text(
-                        '${f.white} vs ${f.black} · ${f.event} ${f.year} · '
-                        '${f.result}',
+                        tr('{white} vs {black} · {event} {year} · {result}', {
+                          'white': f.white,
+                          'black': f.black,
+                          'event': f.event,
+                          'year': f.year,
+                          'result': f.result,
+                        }),
                         style: _dim,
                       ),
                       const SizedBox(height: 4),
@@ -1452,7 +1534,7 @@ class _FamousSectionState extends State<_FamousSection> {
                       const SizedBox(height: 8),
                       PxButton(
                         key: ValueKey('famous-open-${f.id}'),
-                        title: 'Open in playback',
+                        title: tr('Open in playback'),
                         dense: true,
                         expand: false,
                         accent: PixelPalette.cyan,
@@ -1478,85 +1560,124 @@ class _FamousSectionState extends State<_FamousSection> {
 
 // -------------------------------------------------------------------- tips
 
-/// Tips in themed groups: (title, sprite, accent, tips).
-const _tipGroups = <(String, String, Color, List<String>)>[
+/// Tips in themed groups: (id, title, sprite, accent, tips). The id is
+/// the English title.
+List<(String, String, String, Color, List<String>)> _tipGroups() => [
   (
     'Before every move',
+    tr('Before every move'),
     'obj_warning',
     PixelPalette.red,
     [
-      'Checks, captures, threats: for both sides, every move.',
-      'Count your loose pieces. A piece with no defender is a target.',
-      'Ask what their last move changed: what it hits, what it stopped '
-          'guarding.',
+      tr('Checks, captures, threats: for both sides, every move.'),
+      tr('Count your loose pieces. A piece with no defender is a target.'),
+      tr(
+        'Ask what their last move changed: what it hits, what it stopped '
+        'guarding.',
+      ),
     ],
   ),
   (
     'Objectives & quick checks',
+    tr('Objectives & quick checks'),
     'obj_route',
     PixelPalette.green,
     [
-      'A quick check is one click. Skip it and the objective follows the '
-          'board\'s own read until you answer.',
-      'Tasks tick themselves off from the board and re-arm if the position '
-          'undoes them. You never mark them.',
-      'Tap the little replay arrow on an objective card to read the '
-          'position again.',
+      tr(
+        'A quick check is one click. Skip it and the objective follows the '
+        'board\'s own read until you answer.',
+      ),
+      tr(
+        'Tasks tick themselves off from the board and re-arm if the position '
+        'undoes them. You never mark them.',
+      ),
+      tr(
+        'Tap the little replay arrow on an objective card to read the '
+        'position again.',
+      ),
     ],
   ),
   (
     'Plans that work',
+    tr('Plans that work'),
     'obj_sword',
     AppColors.accentHot,
     [
-      'Open position: bishops and open files. Closed: knights, outposts and '
-          'pawn breaks.',
-      'Defending is prophylaxis (Nimzowitsch): ask what they want '
-          '(Dvoretsky), then cover that square.',
-      'Five moves into a plan with a piece still stuck? Fix that piece '
-          'first (Aagaard: which piece is worst?).',
+      tr(
+        'Open position: bishops and open files. Closed: knights, outposts and '
+        'pawn breaks.',
+      ),
+      tr(
+        'Defending is prophylaxis (Nimzowitsch): ask what they want '
+        '(Dvoretsky), then cover that square.',
+      ),
+      tr(
+        'Five moves into a plan with a piece still stuck? Fix that piece '
+        'first (Aagaard: which piece is worst?).',
+      ),
     ],
   ),
   (
     'Pieces & pawns',
+    tr('Pieces & pawns'),
     'obj_pawns',
     AppColors.accent,
     [
-      'A bishop stuck behind its own pawns is a bad bishop. Trade it or free '
-          'it.',
-      'A bishop that bites on granite stares at a pawn their pawns protect. '
-          'Give it another diagonal or break the chain.',
-      'Pawns on a bishop\'s color only make it bad if it has no working '
-          'diagonal. A long diagonal that runs through their camp is power.',
-      'A knight on the rim is dim. Bring it toward the center.',
-      'Rooks belong on open files and the 7th rank (Nimzowitsch), or '
-          'behind passed pawns (Tarrasch).',
+      tr(
+        'A bishop stuck behind its own pawns is a bad bishop. Trade it or free '
+        'it.',
+      ),
+      tr(
+        'A bishop that bites on granite stares at a pawn their pawns protect. '
+        'Give it another diagonal or break the chain.',
+      ),
+      tr(
+        'Pawns on a bishop\'s color only make it bad if it has no working '
+        'diagonal. A long diagonal that runs through their camp is power.',
+      ),
+      tr('A knight on the rim is dim. Bring it toward the center.'),
+      tr(
+        'Rooks belong on open files and the 7th rank (Nimzowitsch), or '
+        'behind passed pawns (Tarrasch).',
+      ),
     ],
   ),
   (
     'Converting',
+    tr('Converting'),
     'relic_scales',
     AppColors.accentBlue,
     [
-      'Ahead? Kill counterplay first, then trade pieces, not pawns.',
-      'Behind? Keep pieces on, make threats, look for opposite-colored '
-          'bishops.',
+      tr('Ahead? Kill counterplay first, then trade pieces, not pawns.'),
+      tr(
+        'Behind? Keep pieces on, make threats, look for opposite-colored '
+        'bishops.',
+      ),
     ],
   ),
   (
     'Using the app',
+    tr('Using the app'),
     'mark_book',
     PixelPalette.mist,
     [
-      'Hover any glowing keyword to see it on the board.',
-      'Hover a book move to preview the plan it leads to; star it to pin it '
-          'to the top.',
-      'The letter grade is a quick read, not an engine. Trust your eyes '
-          'first.',
-      'In Playback, your saved games replay with their move grades, '
-          'tactics and coach lines, and every step plays its move sound.',
-      'M mutes, N toggles music. Grades, the letter and quick checks can be '
-          'turned off in Settings.',
+      tr('Hover any glowing keyword to see it on the board.'),
+      tr(
+        'Hover a book move to preview the plan it leads to; star it to pin it '
+        'to the top.',
+      ),
+      tr(
+        'The letter grade is a quick read, not an engine. Trust your eyes '
+        'first.',
+      ),
+      tr(
+        'In Playback, your saved games replay with their move grades, '
+        'tactics and coach lines, and every step plays its move sound.',
+      ),
+      tr(
+        'M toggles music, V toggles sound. Grades, the letter and quick checks can be '
+        'turned off in Settings.',
+      ),
     ],
   ),
 ];
@@ -1578,10 +1699,11 @@ class _TipsSection extends StatelessWidget {
             spacing: gap,
             runSpacing: gap,
             children: [
-              for (final (title, sprite, accent, tips) in _tipGroups)
+              for (final (id, title, sprite, accent, tips) in _tipGroups())
                 SizedBox(
                   width: width,
                   child: _TipCard(
+                    id: id,
                     title: title,
                     sprite: sprite,
                     accent: accent,
@@ -1598,12 +1720,14 @@ class _TipsSection extends StatelessWidget {
 
 class _TipCard extends StatelessWidget {
   const _TipCard({
+    required this.id,
     required this.title,
     required this.sprite,
     required this.accent,
     required this.tips,
   });
 
+  final String id;
   final String title;
   final String sprite;
   final Color accent;
@@ -1611,7 +1735,7 @@ class _TipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PxBox(
-    key: ValueKey('db-tips-$title'),
+    key: ValueKey('db-tips-$id'),
     fill: PixelPalette.ink,
     edge: accent,
     padding: const EdgeInsets.all(12),

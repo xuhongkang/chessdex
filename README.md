@@ -94,9 +94,8 @@ gaps and is useful to people.
 
 Grab the latest build from [Releases](https://github.com/xuhongkang/ChessDex/releases).
 
-- **macOS:** open the DMG and drag **ChessDex** into **Applications**. Releases are not
-  notarized yet, so the first launch needs right-click → **Open** (or
-  `xattr -dr com.apple.quarantine /Applications/ChessDex.app`).
+- **macOS:** open the DMG and drag **ChessDex** into **Applications**. Releases are signed
+  with Developer ID and notarized, so the app opens without a Gatekeeper warning.
 - **Windows** needs the WebView2 runtime (preinstalled on Windows 11 and current Windows 10).
 - **Linux** renders the site with WPE WebKit. The release targets Debian 13+, Fedora 42+ and
   Arch; install WPE WebKit first:
@@ -174,8 +173,9 @@ flutter run -d macos   # or windows / linux / an Android or iOS device
   `Linux build dependencies` step in `.github/workflows/release.yml`); with WPE WebKit older
   than 2.50, run `tool/patch_linux_plugins.sh` after `flutter pub get`.
 - **Android** builds need `tool/patch_android_plugins.sh` after `flutter pub get`.
-- **macOS:** run `tool/macos_signing.sh setup` once to create a local signing identity, so
-  the keychain stops asking for your password after every rebuild.
+- **macOS:** run `tool/macos_signing.sh setup` once, so the keychain stops asking for your
+  password after every rebuild. It signs with your Developer ID certificate if you have
+  one, or creates a self-signed identity if not.
 - Regenerate assets with the scripts in `tool/` (`gen_sprites.py`, `gen_sfx.py`,
   `build_openings_json.py --download`, `gen_opening_tags.py`).
 
@@ -196,7 +196,10 @@ flutter test --tags visual test/visual   # renders screens to build/screens/
   latest release (tick **big release** for a minor bump; **dry run** only builds). It analyzes,
   tests, builds every platform and publishes the files listed under [Download](#download).
   macOS builds are signed with the identity in the `MACOS_SIGNING_P12_BASE64` and
-  `MACOS_SIGNING_P12_PASSWORD` secrets (`tool/macos_signing.sh export` prints them). The APK
+  `MACOS_SIGNING_P12_PASSWORD` secrets (`tool/macos_signing.sh export Certificates.p12`
+  stores them). With a Developer ID identity the DMG is also notarized using an App Store
+  Connect API key in `APPLE_API_KEY_P8_BASE64`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID`
+  (`tool/macos_signing.sh notary-secrets AuthKey_XXXX.p8 KEY_ID ISSUER_ID`). The APK
   is signed with `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
   and optionally `ANDROID_KEY_PASSWORD`, or a debug key without them.
 - **Site:** `docs/` is the landing page. `tool/build_site.py` copies it and bakes in the

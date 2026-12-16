@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessdex/i18n/notation.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/ui/widgets/move_marks.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Compact numbered move list that keeps the latest move in view.
 class MoveTicker extends StatefulWidget {
@@ -45,7 +47,7 @@ class _MoveTickerState extends State<MoveTicker> {
     if (moves.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(12),
-        child: Text('WAITING FOR MOVES', style: AppType.label()),
+        child: Text(tr('WAITING FOR MOVES'), style: AppType.label()),
       );
     }
     final num = AppType.bodySecondary(color: AppColors.border, height: 1.3);
@@ -64,7 +66,7 @@ class _MoveTickerState extends State<MoveTicker> {
           : grade.glyph;
       spans.add(
         TextSpan(
-          text: ' ${moves[i]}${glyph == null ? ' ' : ''}',
+          text: ' ${Notation.san(moves[i])}${glyph == null ? ' ' : ''}',
           style: i == moves.length - 1 ? last : san,
         ),
       );

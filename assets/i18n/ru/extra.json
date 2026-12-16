@@ -1,0 +1,68 @@
+{
+ "A few moves on: read it again.": "Прошло несколько ходов: оцени позицию заново.",
+ "About {minutes} min left": "Осталось около {minutes} мин",
+ "About {seconds}s left": "Осталось около {seconds} с",
+ "Allow the install if asked, then open the new ChessDex.": "Разрешите установку, если появится запрос, затем откройте новую версию ChessDex.",
+ "Almost done": "Почти готово",
+ "Any unit except the king. Pawns count too.": "Любая единица, кроме короля. Пешки тоже считаются.",
+ "BOOK": "КНИГА",
+ "Drag ChessDex into Applications (replace the old one), then reopen.": "Перетащите ChessDex в «Программы» с заменой старой версии, затем откройте приложение снова.",
+ "Extract the archive over your ChessDex folder, then reopen.": "Распакуйте архив поверх папки ChessDex, затем откройте приложение снова.",
+ "Extract the zip and replace your ChessDex folder, then reopen.": "Распакуйте zip-архив, замените им папку ChessDex, затем откройте приложение снова.",
+ "Fischer, a lifelong 1.e4 player, opens with 1.c4 and wins a smooth Queen's Gambit.": "Фишер, всю жизнь игравший 1.e4, начинает с 1.c4 и гладко выигрывает партию, перешедшую в ферзевый гамбит.",
+ "Install the update, then reopen ChessDex.": "Установите обновление, затем снова откройте ChessDex.",
+ "No clock": "Без часов",
+ "One big slip changed the game on the turn where you {move}, which left your {piece} on {square} undefended.": "Один грубый зевок переломил партию: ход, где {move}. После него у тебя без защиты {piece} на {square}.",
+ "One big slip changed the game on the turn where you {move}, which let them mate next move.": "Один грубый зевок переломил партию: ход, где {move}. После него соперник мог поставить мат следующим ходом.",
+ "One big slip changed the game on the turn where you {move}.": "Один грубый зевок переломил партию: ход, где {move}.",
+ "One big slip changed the game, which left your {piece} on {square} undefended.": "Один грубый зевок переломил партию: после него у тебя без защиты {piece} на {square}.",
+ "One big slip changed the game, which let them mate next move.": "Один грубый зевок переломил партию: после него соперник мог поставить мат следующим ходом.",
+ "One big slip changed the game.": "Один грубый зевок переломил партию.",
+ "The position changed since your last read.": "Позиция изменилась после твоей последней оценки.",
+ "This is a one-time install.": "Установка нужна только один раз.",
+ "Trap — study, don’t blunder into it": "Ловушка: изучайте, но не попадайтесь",
+ "castled kingside": "ты делаешь короткую рокировку",
+ "castled queenside": "ты делаешь длинную рокировку",
+ "moved your {piece} to {square}": "{piece} идёт на {square}",
+ "{items} and {count} more": "{items} и ещё {count}",
+ "{minutes} min each": "По {minutes} мин",
+ "{minutes} min each + {seconds}s a move": "По {minutes} мин + {seconds} с за ход",
+ "{n} big slips, the first on the turn where you {move}, which left your {piece} on {square} undefended.": {
+  "one": "{n} грубый зевок, первый — ход, где {move}. После него у тебя без защиты {piece} на {square}.",
+  "few": "{n} грубых зевка, первый — ход, где {move}. После него у тебя без защиты {piece} на {square}.",
+  "many": "{n} грубых зевков, первый — ход, где {move}. После него у тебя без защиты {piece} на {square}.",
+  "other": "{n} грубых зевков, первый — ход, где {move}. После него у тебя без защиты {piece} на {square}."
+ },
+ "{n} big slips, the first on the turn where you {move}, which let them mate next move.": {
+  "one": "{n} грубый зевок, первый — ход, где {move}. После него соперник мог поставить мат следующим ходом.",
+  "few": "{n} грубых зевка, первый — ход, где {move}. После него соперник мог поставить мат следующим ходом.",
+  "many": "{n} грубых зевков, первый — ход, где {move}. После него соперник мог поставить мат следующим ходом.",
+  "other": "{n} грубых зевков, первый — ход, где {move}. После него соперник мог поставить мат следующим ходом."
+ },
+ "{n} big slips, the first on the turn where you {move}.": {
+  "one": "{n} грубый зевок, первый — ход, где {move}.",
+  "few": "{n} грубых зевка, первый — ход, где {move}.",
+  "many": "{n} грубых зевков, первый — ход, где {move}.",
+  "other": "{n} грубых зевков, первый — ход, где {move}."
+ },
+ "{n} big slips, the first, which left your {piece} on {square} undefended.": {
+  "one": "{n} грубый зевок; после первого у тебя без защиты {piece} на {square}.",
+  "few": "{n} грубых зевка; после первого у тебя без защиты {piece} на {square}.",
+  "many": "{n} грубых зевков; после первого у тебя без защиты {piece} на {square}.",
+  "other": "{n} грубых зевков; после первого у тебя без защиты {piece} на {square}."
+ },
+ "{n} big slips, the first, which let them mate next move.": {
+  "one": "{n} грубый зевок; после первого соперник мог поставить мат следующим ходом.",
+  "few": "{n} грубых зевка; после первого соперник мог поставить мат следующим ходом.",
+  "many": "{n} грубых зевков; после первого соперник мог поставить мат следующим ходом.",
+  "other": "{n} грубых зевков; после первого соперник мог поставить мат следующим ходом."
+ },
+ "{n} big slips, the first.": {
+  "one": "{n} грубый зевок.",
+  "few": "{n} грубых зевка.",
+  "many": "{n} грубых зевков.",
+  "other": "{n} грубых зевков."
+ },
+ "{phase} · {done} MB": "{phase} · {done} МБ",
+ "{phase} · {percent}% ({done} / {total} MB)": "{phase} · {percent}% ({done} / {total} МБ)"
+}

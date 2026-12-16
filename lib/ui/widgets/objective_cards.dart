@@ -21,6 +21,7 @@ import 'package:chessdex/ui/theme/app_motion.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/ui/widgets/interactive_keywords.dart';
 import 'package:chessdex/ui/widgets/tag_chip.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Wash behind a card or task whose board marker is under the pointer.
 final _markTint = AppColors.accentBlue.withValues(alpha: 0.14);
@@ -112,7 +113,7 @@ class _ObjectiveCardState extends State<ObjectiveCard> {
             Padding(
               padding: const EdgeInsets.only(top: 3),
               child: Text(
-                'Nothing to do here yet.',
+                tr('Nothing to do here yet.'),
                 style: AppType.bodySecondary(size: AppType.minCaption),
               ),
             ),
@@ -158,7 +159,7 @@ class _Header extends StatelessWidget {
         const SizedBox(width: 6),
         if (AppSettings.instance.objectiveMarks) ...[
           Tooltip(
-            message: 'Its marker on the board',
+            message: tr('Its marker on the board'),
             child: MarkGlyph(
               c.index,
               key: ValueKey('objective-mark-${c.name}'),
@@ -169,7 +170,7 @@ class _Header extends StatelessWidget {
         Expanded(
           child: Tooltip(
             message: state.boardBranch
-                ? 'The board\'s read until you answer the quick check.\n'
+                ? '${tr('The board\'s read until you answer the quick check.')}\n'
                       '${state.branchDef.theory}'
                 : state.branchDef.theory,
             child: Text.rich(
@@ -196,14 +197,16 @@ class _Header extends StatelessWidget {
         ),
         if (onToggle != null)
           Tooltip(
-            message: expanded ? 'Show the top task only' : 'Show all tasks',
+            message: expanded
+                ? tr('Show the top task only')
+                : tr('Show all tasks'),
             child: PxPressable(
               key: ValueKey('objective-more-${c.name}'),
               onPressed: onToggle,
               builder: (context, s) => Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Text(
-                  expanded ? 'LESS' : '+$more',
+                  expanded ? tr('LESS') : '+$more',
                   style: AppType.label(
                     color: s.active
                         ? AppColors.textPrimary
@@ -215,7 +218,7 @@ class _Header extends StatelessWidget {
           ),
         if (!state.due && objs.checksEnabled)
           Tooltip(
-            message: 'Read it again now',
+            message: tr('Read it again now'),
             child: PxPressable(
               key: ValueKey('objective-reread-${c.name}'),
               onPressed: () => objs.askNow(c),
@@ -342,14 +345,16 @@ class QuickCheckBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Tooltip(
-                    message: 'Quick check: one click, then the board shows its own read',
+                    message: tr(
+                      'Quick check: one click, then the board shows its own read',
+                    ),
                     child: PxBlink(
                       child: Container(width: 6, height: 6, color: accent),
                     ),
                   ),
                   const Spacer(),
                   Tooltip(
-                    message: 'Later (asks again in a couple of moves)',
+                    message: tr('Later (asks again in a couple of moves)'),
                     child: PxPressable(
                       key: ValueKey('quick-check-later-${objective.name}'),
                       onPressed: () {
@@ -550,15 +555,15 @@ class _ReadFeedbackCardState extends State<ReadFeedbackCard>
     if (f == null) return const SizedBox.shrink();
     final accent = objectiveAccent(objective);
     final (verdict, tone) = switch (f.agrees) {
-      true => ('BOARD AGREES', AppColors.accentGreen),
+      true => (tr('BOARD AGREES'), AppColors.accentGreen),
       false => (
-        'BOARD SAYS ${f.board?.toUpperCase() ?? '?'}',
+        tr('BOARD SAYS {answer}', {'answer': f.board?.toUpperCase() ?? '?'}),
         AppColors.accentHot,
       ),
       null => (
         f.board == null
-            ? 'BOARD: IN BETWEEN'
-            : 'BOARD SAYS ${f.board!.toUpperCase()}',
+            ? tr('BOARD: IN BETWEEN')
+            : tr('BOARD SAYS {answer}', {'answer': f.board!.toUpperCase()}),
         AppColors.textSecondary,
       ),
     };
@@ -621,7 +626,9 @@ class _ReadFeedbackCardState extends State<ReadFeedbackCard>
                             stage(
                               0,
                               Text(
-                                'YOU SAID ${f.you.toUpperCase()}',
+                                tr('YOU SAID {answer}', {
+                                  'answer': f.you.toUpperCase(),
+                                }),
                                 style: AppType.label(
                                   color: AppColors.textPrimary,
                                 ),
@@ -634,7 +641,7 @@ class _ReadFeedbackCardState extends State<ReadFeedbackCard>
                       const SizedBox(width: 4),
                       _CheckKey(
                         key: ValueKey('feedback-ok-${objective.name}'),
-                        label: 'Got it',
+                        label: tr('Got it'),
                         accent: accent,
                         onPressed: () {
                           FeedbackSystem.instance.emit(
@@ -669,7 +676,7 @@ class _ReadFeedbackCardState extends State<ReadFeedbackCard>
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
-                              'NEXT',
+                              tr('NEXT'),
                               style: AppType.label(color: accent),
                             ),
                           ),

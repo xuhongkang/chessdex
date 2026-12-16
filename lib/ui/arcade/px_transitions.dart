@@ -5,33 +5,54 @@ import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_motion.dart';
 
 /// Route page that enters through a blocky dissolve: the new screen starts
-/// fully covered by ink tiles that drop out in a fixed scattered order.
+/// fully covered by tiles that drop out in a fixed scattered order. The
+/// tiles are drawn by [PxWipe], which the scaffold places over its screen
+/// area so the dex shell stays still.
 CustomTransitionPage<void> pxPage(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
     transitionDuration: const Duration(milliseconds: 420),
     reverseTransitionDuration: AppMotion.slow,
-    transitionsBuilder: (context, animation, _, child) {
-      return AnimatedBuilder(
+    transitionsBuilder: (context, animation, _, child) =>
+        _RouteWipe(animation: animation, child: child),
+  );
+}
+
+class _RouteWipe extends InheritedWidget {
+  const _RouteWipe({required this.animation, required super.child});
+
+  final Animation<double> animation;
+
+  @override
+  bool updateShouldNotify(_RouteWipe old) => old.animation != animation;
+}
+
+/// The route's block dissolve, sized to wherever it is placed. Draws
+/// nothing outside a [pxPage] route.
+class PxWipe extends StatelessWidget {
+  const PxWipe({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final animation = context
+        .dependOnInheritedWidgetOfExactType<_RouteWipe>()
+        ?.animation;
+    if (animation == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: AnimatedBuilder(
         animation: animation,
-        child: child,
-        builder: (context, child) {
+        builder: (context, _) {
           final covered = 1 - animation.value;
-          if (covered <= 0) return child!;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              child!,
-              IgnorePointer(
-                child: CustomPaint(painter: _BlockWipePainter(covered)),
-              ),
-            ],
+          if (covered <= 0) return const SizedBox.shrink();
+          return CustomPaint(
+            painter: _BlockWipePainter(covered),
+            size: Size.infinite,
           );
         },
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 class _BlockWipePainter extends CustomPainter {

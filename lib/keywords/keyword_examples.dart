@@ -1,3 +1,5 @@
+// i18n: content
+
 import 'package:chessdex/board/board_arrow.dart';
 import 'package:chessdex/keywords/keyword_definition.dart';
 
@@ -55,7 +57,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
     mode: KeywordBoardMode.demo,
     demoFen:
         'r1bqkbnr/pp3ppp/2n1p3/2ppP3/3P4/2P2N2/PP3PPP/RNBQKB1R b KQkq - 2 5',
-    demoCaption: 'French Advance: the center is locked. Black hits the chain at its base with ...c5 and ...f6.',
+    demoCaption: 'French Advance: the center is locked. Black hits the chain at its base with c5 and f6.',
     highlightSquares: {'d4', 'e5', 'd5', 'e6'},
     arrows: [
       BoardArrow(from: 'c5', to: 'd4', color: ArrowTone.threat),
@@ -192,7 +194,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
   'safety': KeywordBoardEffect(
     mode: KeywordBoardMode.demo,
     demoFen: '3r2k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1',
-    demoCaption: 'Back rank: White\'s king has no escape square, so ...Rd1 would be mate. h3 (luft) fixes it.',
+    demoCaption: 'Back rank: White\'s king has no escape square, so Rd1 by Black would be mate. h3 (luft) fixes it.',
     highlightSquares: {'g1', 'd1'},
     arrows: [
       BoardArrow(from: 'd8', to: 'd1', color: ArrowTone.threat),
@@ -202,7 +204,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
   'center': KeywordBoardEffect(
     mode: KeywordBoardMode.demo,
     demoFen: 'rnbqk2r/ppp1ppbp/6p1/8/3PP3/2P5/P4PPP/R1BQKBNR w KQkq - 1 7',
-    demoCaption: 'Grünfeld: White builds a big center; Black hits d4 with the g7 bishop and ...c5.',
+    demoCaption: 'Grünfeld: White builds a big center; Black hits d4 with the g7 bishop and c5.',
     highlightSquares: {'d4', 'e4', 'd5', 'e5'},
     arrows: [
       BoardArrow(from: 'g7', to: 'd4', color: ArrowTone.threat),
@@ -246,7 +248,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
     mode: KeywordBoardMode.demo,
     demoFen:
         'rnbqkb1r/ppp2ppp/4pn2/3p2B1/2PP4/2N5/PP2PPPP/R2QKBNR b KQkq - 3 4',
-    demoCaption: 'QGD: White has three pieces out. Black answers with ...Be7, ...O-O and ...Nbd7. Every piece gets a job first.',
+    demoCaption: 'QGD: White has three pieces out. Black answers with Be7, O-O and Nbd7. Every piece gets a job first.',
     highlightSquares: {'f8', 'b8', 'e8'},
     arrows: [
       BoardArrow(from: 'f8', to: 'e7', color: ArrowTone.route),
@@ -257,7 +259,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
   'trade': KeywordBoardEffect(
     mode: KeywordBoardMode.demo,
     demoFen: 'rn1qkbnr/pp2pppp/2p5/3pPb2/3P4/3B4/PPP2PPP/RNBQK1NR b KQkq - 2 4',
-    demoCaption: 'Caro-Kann Advance: Black\'s bishop got out before ...e6. When White offers Bd3, Black trades it gladly.',
+    demoCaption: 'Caro-Kann Advance: Black\'s bishop got out before e6. When White offers Bd3, Black trades it gladly.',
     highlightSquares: {'f5', 'd3'},
     arrows: [
       BoardArrow(from: 'f5', to: 'd3', color: ArrowTone.threat),
@@ -293,8 +295,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
     mode: KeywordBoardMode.demo,
     demoFen:
         'rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 5',
-    demoCaption:
-        'Légal\'s trap: the queen is bait. ...Bxd1? Bxf7+ Ke7 Nd5 is mate.',
+    demoCaption: 'Légal\'s trap: the queen is bait. If Black takes with Bxd1?, Bxf7+ Ke7 Nd5 is mate.',
     highlightSquares: {'d1', 'f7', 'd5'},
     arrows: [
       BoardArrow(from: 'g4', to: 'd1', color: ArrowTone.threat),
@@ -305,7 +306,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
   'storm': KeywordBoardEffect(
     mode: KeywordBoardMode.demo,
     demoFen: 'r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/2KR1B1R b - - 4 9',
-    demoCaption: 'Opposite castling in the Dragon: White storms g4–h5 at g8, Black races ...b5–a5 at c1. Fastest wins.',
+    demoCaption: 'Opposite castling in the Dragon: White storms g4–h5 at g8, Black races b5–a5 at c1. Fastest wins.',
     highlightSquares: {'g8', 'c1'},
     arrows: [
       BoardArrow(from: 'h2', to: 'h5', color: ArrowTone.route),
@@ -412,7 +413,7 @@ const keywordExamples = <String, KeywordBoardEffect>{
   'structure': KeywordBoardEffect(
     mode: KeywordBoardMode.demo,
     demoFen: 'r1bq1rk1/pp2ppbp/2np1np1/8/2PNP3/2N1B3/PP2BPPP/R2Q1RK1 b - - 1 9',
-    demoCaption: 'Maróczy Bind: pawns on c4 and e4 clamp d5. The structure sets the plans: White squeezes, Black looks for ...b5 or ...f5.',
+    demoCaption: 'Maróczy Bind: pawns on c4 and e4 clamp d5. The structure sets the plans: White squeezes, Black looks for b5 or f5.',
     highlightSquares: {'c4', 'e4', 'd5'},
     arrows: [
       BoardArrow(from: 'b7', to: 'b5', color: ArrowTone.plan),

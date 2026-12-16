@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/notation.dart';
 import 'package:chessdex/ui/feedback/feedback_settings.dart';
 import 'package:chessdex/ui/feedback/feedback_system.dart';
 
@@ -44,6 +47,17 @@ class AppSettings extends ChangeNotifier {
   /// 'ask' (not answered yet), 'later' (ask again next launch) or 'never'.
   String agnesPrompt = 'ask';
 
+  /// [AppLanguage.code], or 'system' to follow the device.
+  String language = 'system';
+
+  /// Moves in the language's piece letters (French and Spanish Cf3,
+  /// Spanish Ab5, Russian Кf3) or
+  /// English letters everywhere.
+  bool localNotation = true;
+
+  AppLanguage get appLanguage =>
+      AppLanguage.byCode(language) ?? AppLanguage.fromSystem();
+
   bool _persist = false;
 
   FeedbackSettings get _sound => FeedbackSystem.instance.settings;
@@ -60,7 +74,10 @@ class AppSettings extends ChangeNotifier {
     String? coach,
     String? opponent,
     String? agnesPrompt,
+    String? language,
+    bool? localNotation,
   }) {
+    final relang = language != null && language != this.language;
     this.showCoordinates = showCoordinates ?? this.showCoordinates;
     this.showLegalMoves = showLegalMoves ?? this.showLegalMoves;
     this.animatePieces = animatePieces ?? this.animatePieces;
@@ -72,8 +89,12 @@ class AppSettings extends ChangeNotifier {
     this.coach = coach ?? this.coach;
     this.opponent = opponent ?? this.opponent;
     this.agnesPrompt = agnesPrompt ?? this.agnesPrompt;
+    this.language = language ?? this.language;
+    this.localNotation = localNotation ?? this.localNotation;
+    Notation.local = this.localNotation;
     notifyListeners();
     _save();
+    if (relang) unawaited(I18n.instance.use(appLanguage));
   }
 
   /// Reads the file and starts persisting changes. Safe to skip (tests).
@@ -93,6 +114,9 @@ class AppSettings extends ChangeNotifier {
         coach = m['coach'] as String? ?? coach;
         opponent = m['opponent'] as String? ?? opponent;
         agnesPrompt = m['agnesPrompt'] as String? ?? agnesPrompt;
+        language = m['language'] as String? ?? language;
+        localNotation = m['localNotation'] as bool? ?? localNotation;
+        Notation.local = localNotation;
         final s = m['sound'] as Map<String, dynamic>? ?? const {};
         _sound.update(
           sfxEnabled: s['enabled'] as bool?,
@@ -129,6 +153,8 @@ class AppSettings extends ChangeNotifier {
           'coach': coach,
           'opponent': opponent,
           'agnesPrompt': agnesPrompt,
+          'language': language,
+          'localNotation': localNotation,
           'sound': {
             'enabled': _sound.sfxEnabled,
             'music': _sound.musicEnabled,

@@ -26,7 +26,8 @@ import 'package:chessdex/ui/widgets/move_marks.dart';
 /// Layered pixel board:
 /// 1. squares + marks (one painter)
 /// 2. pieces (sprites that slide between squares)
-/// 3. arrows
+/// 3. arrows, then the pieces they start from again so each arrow tucks
+///    under its piece
 /// 4. transient FX (captures, check, promotion, game end)
 ///
 /// All input goes through one board-level hit test; the interaction
@@ -564,6 +565,7 @@ class _ChessBoardViewState extends State<ChessBoardView>
                   _arrowHover != arrowStart
               ? BoardArrow(from: arrowStart, to: _arrowHover!)
               : null;
+          final arrows = _arrows();
           final hoverOwn =
               _hoverSquare != null && _canDrag && _ownPiece(_hoverSquare!);
 
@@ -613,10 +615,23 @@ class _ChessBoardViewState extends State<ChessBoardView>
                             child: CustomPaint(
                               painter: ArrowPainter(
                                 geo: geo,
-                                arrows: _arrows(),
+                                arrows: arrows,
                                 preview: preview,
                                 occupied: occupiedSquares(_view()),
                               ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: RepaintBoundary(
+                            child: _pieceLayer(
+                              geo,
+                              only: {
+                                for (final a in arrows) a.from,
+                                ?preview?.from,
+                              },
                             ),
                           ),
                         ),
@@ -767,7 +782,7 @@ class _ChessBoardViewState extends State<ChessBoardView>
                       vertical: 2,
                     ),
                     child: Text(
-                      '${tactic.kind.label}!',
+                      tactic.kind.callout,
                       style: AppType.display(size: 16, color: color),
                     ),
                   )
@@ -784,7 +799,10 @@ class _ChessBoardViewState extends State<ChessBoardView>
     );
   }
 
-  Widget _pieceLayer(BoardGeometry geo) {
+  /// All pieces, or with [only] just the pieces on those squares (drawn
+  /// again over the arrows so each arrow starts under its piece).
+  Widget _pieceLayer(BoardGeometry geo, {Set<String>? only}) {
+    if (only != null && only.isEmpty) return const SizedBox.shrink();
     return AnimatedBuilder(
       animation: _slide,
       builder: (context, _) {
@@ -792,11 +810,13 @@ class _ChessBoardViewState extends State<ChessBoardView>
         final size = _pieceSize(geo);
         return Stack(
           children: [
-            if (_slide.value < 1)
+            if (only == null && _slide.value < 1)
               for (final g in _ghosts)
                 _at(geo, geo.rectOf(g.square), g.key, size, key: g.square),
             for (final p in _tracker.pieces)
-              if (p.square != _dragFrom) _positioned(geo, p, t, size),
+              if (p.square != _dragFrom &&
+                  (only == null || only.contains(p.square)))
+                _positioned(geo, p, t, size),
           ],
         );
       },

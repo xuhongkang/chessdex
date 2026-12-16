@@ -122,7 +122,7 @@ class PxKeyHints extends StatelessWidget {
     runSpacing: 6,
     children: [
       for (final hint in hints)
-        Text(hint, style: AppType.label(color: AppColors.border)),
+        Text(hint, style: AppType.label(color: AppColors.textSecondary)),
     ],
   );
 }

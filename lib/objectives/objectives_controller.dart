@@ -6,6 +6,7 @@ import 'package:chess/chess.dart' as ch;
 import 'package:chessdex/board/objective_marks.dart';
 import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/game/game_phase.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/objectives/check_prompts.dart';
 import 'package:chessdex/objectives/objective_engine.dart';
 import 'package:chessdex/objectives/objective_defs.dart';
@@ -637,7 +638,7 @@ class ObjectivesController extends ChangeNotifier {
     if (c == Objective.counter && level == CoachLevel.advanced) {
       every += c.everyPlies ~/ 2;
     }
-    if (since >= every) return 'A few moves on: read it again.';
+    if (since >= every) return tr('A few moves on: read it again.');
     if (_endgame) return null;
     // A changed board asks early, once the change has held for a move
     // (reads near a threshold would otherwise flip back and forth).
@@ -652,7 +653,7 @@ class ObjectivesController extends ChangeNotifier {
         held &&
         now != null &&
         then != now) {
-      return 'The position changed since your last read.';
+      return tr('The position changed since your last read.');
     }
     return null;
   }
@@ -746,7 +747,7 @@ class ObjectivesController extends ChangeNotifier {
     final s = stateOf(c)
       ..due = true
       ..dueSince = _plies
-      ..dueReason = 'You asked to read it again.';
+      ..dueReason = tr('You asked to read it again.');
     s.prompt = _nextPrompt(s, x);
     s.snoozedUntil = null;
     notifyListeners();

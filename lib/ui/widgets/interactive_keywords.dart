@@ -68,7 +68,7 @@ class _InteractiveKeywordTextState extends State<InteractiveKeywordText> {
 
     KeywordOverlay.show(
       context: context,
-      title: def.id,
+      title: def.name,
       gloss: def.gloss,
       anchorGlobal: anchor,
     );
@@ -110,24 +110,15 @@ class _InteractiveKeywordTextState extends State<InteractiveKeywordText> {
   }
 
   List<InlineSpan> _spans() {
-    final matches = RegExp(r'(\s+)|([^\s]+)').allMatches(widget.text);
+    final text = widget.text;
     final out = <InlineSpan>[];
-    for (final m in matches) {
-      final chunk = m.group(0)!;
-      if (m.group(1) != null) {
-        out.add(TextSpan(text: chunk, style: _base));
-        continue;
+    var at = 0;
+    for (final m in KeywordRegistry.find(text)) {
+      if (m.start > at) {
+        out.add(TextSpan(text: text.substring(at, m.start), style: _base));
       }
-      final core = chunk.replaceAll(RegExp(r'^[^\w\-]+|[^\w\-]+$'), '');
-      final def = KeywordRegistry.resolve(core);
-      if (def == null || core.isEmpty) {
-        out.add(TextSpan(text: chunk, style: _base));
-        continue;
-      }
-      final leadingLen = chunk.indexOf(core);
-      final leading = leadingLen > 0 ? chunk.substring(0, leadingLen) : '';
-      final trailing = chunk.substring(leadingLen + core.length);
-      if (leading.isNotEmpty) out.add(TextSpan(text: leading, style: _base));
+      final core = text.substring(m.start, m.end);
+      final def = m.def;
       out.add(
         TextSpan(
           text: core,
@@ -143,9 +134,10 @@ class _InteractiveKeywordTextState extends State<InteractiveKeywordText> {
           },
         ),
       );
-      if (trailing.isNotEmpty) {
-        out.add(TextSpan(text: trailing, style: _base));
-      }
+      at = m.end;
+    }
+    if (at < text.length) {
+      out.add(TextSpan(text: text.substring(at), style: _base));
     }
     return out;
   }

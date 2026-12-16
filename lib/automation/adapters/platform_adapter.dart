@@ -1,4 +1,5 @@
 import 'package:chessdex/automation/selectors/selector_pack.dart';
+import 'package:chessdex/i18n/i18n.dart';
 
 enum ChessPlatform { lichess, chesscom, practice }
 
@@ -12,7 +13,7 @@ extension ChessPlatformX on ChessPlatform {
   String get displayName => switch (this) {
     ChessPlatform.lichess => 'Lichess',
     ChessPlatform.chesscom => 'Chess.com',
-    ChessPlatform.practice => 'Practice',
+    ChessPlatform.practice => tr('Practice'),
   };
 
   bool get isPractice => this == ChessPlatform.practice;

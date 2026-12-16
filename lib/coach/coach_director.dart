@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/coach/coach_dialogue.dart';
 import 'package:chessdex/coach/coach_reader.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/objectives/objective_defs.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 import 'package:chessdex/tactics/position_grade.dart';
@@ -312,7 +313,9 @@ class CoachDirector extends ChangeNotifier {
     _push(
       CoachLine(
         CoachCue.idle,
-        text ?? point?.text ?? 'Look at every piece of yours. Which is idle?',
+        text ??
+            point?.text ??
+            tr('Look at every piece of yours. Which is idle?'),
         ply,
         hint: true,
         ai: text != null,
@@ -460,7 +463,10 @@ class CoachDirector extends ChangeNotifier {
     if (pool.isEmpty) return false;
     final raw = pool[_rng.nextInt(pool.length)];
     _spoken.add(raw);
-    final text = raw.replaceAll('{tactic}', fill?.toLowerCase() ?? 'tactic');
+    final text = raw.replaceAll(
+      '{tactic}',
+      fill?.toLowerCase() ?? tr('tactic'),
+    );
     final line = CoachLine(cue, text, ply);
     _lastPly = ply;
     _uses[cue] = (_uses[cue] ?? 0) + 1;

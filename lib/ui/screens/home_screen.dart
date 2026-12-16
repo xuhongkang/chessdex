@@ -13,6 +13,7 @@ import 'package:chessdex/ui/arcade/px_loader.dart';
 import 'package:chessdex/ui/widgets/settings_dialog.dart';
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
 import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
 import 'package:chessdex/ui/arcade/px_scaffold.dart';
 import 'package:chessdex/ui/arcade/px_sprite.dart';
@@ -61,7 +62,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open ${platform.displayName}: $e')),
+        SnackBar(
+          content: Text(
+            tr('Could not open {platform}: {error}', {
+              'platform': platform.displayName,
+              'error': e,
+            }),
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -73,62 +81,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final entries = [
       (
         title: 'Lichess',
-        subtitle: 'Open-source arena',
+        subtitle: tr('Open-source arena'),
         accent: AppColors.accentGreen,
         onPressed: () => _choose(ChessPlatform.lichess, nextRoute: '/sign-in'),
       ),
       (
         title: 'Chess.com',
-        subtitle: 'Online play lobby',
+        subtitle: tr('Online play lobby'),
         accent: AppColors.accent,
         onPressed: () => _choose(ChessPlatform.chesscom, nextRoute: '/sign-in'),
       ),
       (
-        title: 'Practice',
-        subtitle: 'Offline vs Stockfish',
+        title: tr('Practice'),
+        subtitle: tr('Offline vs Stockfish'),
         accent: AppColors.accentBlue,
         onPressed: () => _choose(ChessPlatform.practice, nextRoute: '/lobby'),
       ),
       (
-        title: 'Playback',
-        subtitle: 'Your games, shared links, famous games',
+        title: tr('Playback'),
+        subtitle: tr('Your games, shared links, famous games'),
         accent: PixelPalette.cyan,
         onPressed: () => context.go('/replay'),
       ),
       (
-        title: 'Database',
-        subtitle: 'Openings, keywords, objectives, coaches',
+        title: tr('Database'),
+        subtitle: tr('Openings, keywords, objectives, coaches'),
         accent: AppColors.accentHot,
         onPressed: () => context.go('/database'),
       ),
     ];
 
     return PxScaffold(
+      dex: DexSize.full,
       corner: const SettingsButton(),
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: const BoxConstraints(maxWidth: 520),
             child: FocusTraversalGroup(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _PieceParade(),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   const Center(
                     child: _Bob(
-                      child: PxLogo(text: 'Chess', tail: 'Dex', size: 56),
+                      child: PxLogo(text: 'Chess', tail: 'Dex', size: 64),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Center(
                     child: Text(
-                      'PIXEL CHESS ARCADE',
+                      tr('PIXEL CHESS ARCADE'),
                       style: AppType.label(color: AppColors.textSecondary),
                     ),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 24),
                   for (var i = 0; i < entries.length; i++) ...[
                     PxButton(
                           title: entries[i].title,
@@ -147,15 +156,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         .slideX(begin: -0.06, curve: AppMotion.snappy),
                     const SizedBox(height: 12),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
                   Center(
                     child: _busy
                         ? const PxLoader(center: false)
-                        : const PxKeyHints([
-                            'WASD / ARROWS SELECT',
-                            'ENTER START',
-                            'M MUSIC',
-                            'V SOUND',
+                        : PxKeyHints([
+                            tr('WASD / ARROWS SELECT'),
+                            tr('ENTER START'),
+                            tr('M MUSIC'),
+                            tr('V SOUND'),
                           ]),
                   ),
                 ],

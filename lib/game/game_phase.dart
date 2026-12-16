@@ -1,4 +1,5 @@
 import 'package:chess/chess.dart' as ch;
+import 'package:chessdex/i18n/i18n.dart';
 
 /// Coarse game stage. Boundaries are conventional, not absolute
 /// (see Wikipedia: Chess opening / middlegame / endgame).
@@ -13,13 +14,23 @@ enum GamePhase {
     GamePhase.endgame => 'Endgame',
   };
 
+  /// [label] in the player's language.
+  String get display => switch (this) {
+    GamePhase.opening => tr('Opening'),
+    GamePhase.middlegame => tr('Middlegame'),
+    GamePhase.endgame => tr('Endgame'),
+  };
+
   String get blurb => switch (this) {
-    GamePhase.opening =>
+    GamePhase.opening => tr(
       'Developing pieces, fighting for the center, king safety.',
-    GamePhase.middlegame =>
+    ),
+    GamePhase.middlegame => tr(
       'Development mostly done — plans, tactics, and imbalances.',
-    GamePhase.endgame =>
+    ),
+    GamePhase.endgame => tr(
       'Few pieces left; king activity and pawn promotion matter.',
+    ),
   };
 }
 

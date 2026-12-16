@@ -5,12 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessdex/i18n/game_text.dart';
 import 'package:chessdex/board/piece_tracker.dart';
 import 'package:chessdex/coach/coach_cast.dart';
 import 'package:chessdex/history/famous_dialogue.dart';
 import 'package:chessdex/history/famous_games.dart';
 import 'package:chessdex/history/game_history.dart';
 import 'package:chessdex/history/game_record.dart';
+import 'package:chessdex/i18n/i18n.dart';
+import 'package:chessdex/i18n/notation.dart';
+import 'package:chessdex/i18n/opening_names.dart';
 import 'package:chessdex/practice/practice_opponents.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
@@ -35,22 +39,28 @@ import 'package:chessdex/ui/widgets/opponent_widgets.dart';
 import 'package:chessdex/ui/widgets/settings_dialog.dart';
 
 enum PlaybackShelf {
-  mine('Mine'),
-  famous('Famous'),
-  link('Link');
+  mine,
+  famous,
+  link;
 
-  const PlaybackShelf(this.label);
-  final String label;
+  String get label => switch (this) {
+    mine => tr('Mine'),
+    famous => tr('Famous'),
+    link => tr('Link'),
+  };
 }
 
 /// What the game panel shows beside the board.
 enum PlaybackTab {
-  moves('Moves'),
-  about('About'),
-  share('Share');
+  moves,
+  about,
+  share;
 
-  const PlaybackTab(this.label);
-  final String label;
+  String get label => switch (this) {
+    moves => tr('Moves'),
+    about => tr('About'),
+    share => tr('Share'),
+  };
 }
 
 /// Replays games played in this app, games shared with you as links, and
@@ -108,6 +118,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   void initState() {
     super.initState();
     _history.addListener(_onHistory);
+    FamousDialogue.instance.addListener(_onDialogue);
     _openFromRoute();
     if (!FamousDialogue.instance.loaded) {
       _dialogueLoading = true;
@@ -120,6 +131,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   }
 
   bool _dialogueLoading = false;
+
+  void _onDialogue() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void didUpdateWidget(PlaybackScreen old) {
@@ -135,6 +150,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   void dispose() {
     _timer?.cancel();
     _history.removeListener(_onHistory);
+    FamousDialogue.instance.removeListener(_onDialogue);
     _linkField.dispose();
     _focus.dispose();
     super.dispose();
@@ -192,9 +208,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final game = GameRecord.fromShared(text);
     if (game == null) {
       setState(
-        () => _linkError =
-            "That doesn't look like a ChessDex link or PGN. Check that the "
-            'whole link was copied.',
+        () => _linkError = tr(
+          "That doesn't look like a ChessDex link or PGN. Check that the "
+          'whole link was copied.',
+        ),
       );
       return;
     }
@@ -295,8 +312,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   @override
   Widget build(BuildContext context) {
     return PxScaffold(
+      dex: DexSize.slim,
       top: PxTopBar(
-        title: 'Playback',
+        title: tr('Playback'),
         onBack: () => context.go('/'),
         actions: const [SettingsButton()],
       ),
@@ -339,7 +357,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   Widget _library() {
     return PxPanel(
-      title: 'Library',
+      title: tr('Library'),
       accent: PixelPalette.cyan,
       expandChild: true,
       child: Column(
@@ -377,12 +395,14 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   Widget _historyList() {
     final games = _history.games;
     if (games.isEmpty && !_history.loaded) {
-      return const PxLoader(label: 'Loading your games');
+      return PxLoader(label: tr('Loading your games'));
     }
     if (games.isEmpty) {
       return Text(
-        'Games you finish in ChessDex land here, along with games people '
-        'share with you. Only games played in this app are kept.',
+        tr(
+          'Games you finish in ChessDex land here, along with games people '
+          'share with you. Only games played in this app are kept.',
+        ),
         style: _dim,
       );
     }
@@ -396,9 +416,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           key: ValueKey('history-${g.id}'),
           title: g.title,
           subtitle: [
-            if (g.source == GameSource.shared) 'Shared',
+            if (g.source == GameSource.shared) tr('Shared'),
             _outcome(g),
-            '${g.moveCount} moves',
+            trn(g.moveCount, '{n} move', '{n} moves'),
             _date(g.playedAt),
           ].join(' · '),
           dense: true,
@@ -436,15 +456,17 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     return ListView(
       children: [
         Text(
-          'Paste a ChessDex link someone sent you (or any PGN) to watch the '
-          'game. It is saved to your games.',
+          tr(
+            'Paste a ChessDex link someone sent you (or any PGN) to watch the '
+            'game. It is saved to your games.',
+          ),
           style: _dim,
         ),
         const SizedBox(height: 10),
         PxTextField(
           key: const ValueKey('link-field'),
           controller: _linkField,
-          label: 'chessdex://replay/…',
+          label: 'chessdex://replay/',
           textInputAction: TextInputAction.go,
           onSubmitted: _openLink,
         ),
@@ -453,7 +475,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           children: [
             Expanded(
               child: PxButton(
-                title: 'Paste',
+                title: tr('Paste'),
                 dense: true,
                 onPressed: () async {
                   final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -468,7 +490,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             Expanded(
               child: PxButton(
                 key: const ValueKey('open-link'),
-                title: 'Open',
+                title: tr('Open link'),
                 dense: true,
                 primary: true,
                 accent: PixelPalette.cyan,
@@ -571,7 +593,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     }
     return _PlayerStrip(
       key: ValueKey('pb-strip-${white ? 'w' : 'b'}'),
-      name: white ? game.white : game.black,
+      name: GameText.name(white ? game.white : game.black),
       white: white,
       toMove: toMove,
       mine: mine,
@@ -583,8 +605,11 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   static String _duration(double seconds) {
     final s = seconds.round();
     return s < 60
-        ? '${s}s'
-        : '${s ~/ 60}m ${(s % 60).toString().padLeft(2, '0')}s';
+        ? tr('{seconds}s', {'seconds': s})
+        : tr('{minutes}m {seconds}s', {
+            'minutes': s ~/ 60,
+            'seconds': (s % 60).toString().padLeft(2, '0'),
+          });
   }
 
   /// The stored grade and tactic of the move that reached [ply]; nothing
@@ -611,48 +636,48 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           enabled: on != null,
           onPressed: on,
         );
-    return Row(
+    final row = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         button(
           'pb-first',
           PxIcons.first,
-          'Start (Home)',
+          tr('Start (Home)'),
           _ply > 0 ? () => _go(0) : null,
         ),
         const SizedBox(width: 6),
         button(
           'pb-prev',
           PxIcons.stepBack,
-          'Back (Left)',
+          tr('Back (Left)'),
           _ply > 0 ? () => _go(_ply - 1) : null,
         ),
         const SizedBox(width: 6),
         button(
           'pb-play',
           playing ? PxIcons.pause : PxIcons.play,
-          playing ? 'Pause (Space)' : 'Play (Space)',
+          playing ? tr('Pause (Space)') : tr('Play (Space)'),
           _togglePlay,
         ),
         const SizedBox(width: 6),
         button(
           'pb-next',
           PxIcons.stepForward,
-          'Forward (Right)',
+          tr('Forward (Right)'),
           _ply < end ? () => _go(_ply + 1) : null,
         ),
         const SizedBox(width: 6),
         button(
           'pb-last',
           PxIcons.last,
-          'End (End)',
+          tr('End (End)'),
           _ply < end ? () => _go(end) : null,
         ),
         const SizedBox(width: 6),
         button(
           'pb-flip',
           PxIcons.flip,
-          'Flip board (F)',
+          tr('Flip board (F)'),
           () => setState(() => _flipped = !_flipped),
         ),
         const SizedBox(width: 10),
@@ -663,6 +688,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         ),
       ],
     );
+    return MediaQuery.sizeOf(context).width < 600
+        ? PxDenseIcons(child: row)
+        : row;
   }
 
   /// The game itself: what it was, then its moves, its story, or ways to
@@ -671,7 +699,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final famous = _famous;
     final notes = _lines(game).length;
     return PxPanel(
-      title: famous?.title ?? 'Game',
+      title: famous?.title ?? tr('Game'),
       accent: famous != null ? AppColors.accentHot : AppColors.accent,
       expandChild: true,
       child: Column(
@@ -682,15 +710,16 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           const SizedBox(height: 4),
           Text(
             [
-              if (game.event != null) game.event!,
+              if (game.event != null) GameText.event(game.event!),
               if (famous != null) '${famous.year}' else _date(game.playedAt),
-              '${game.result}  ${game.resultText ?? ''}'.trim(),
+              '${game.result}  ${GameText.result(game.resultText ?? '')}'
+                  .trim(),
             ].join(' · '),
             style: _dim,
           ),
           if (game.opening != null) ...[
             const SizedBox(height: 2),
-            Text(game.opening!, style: AppType.label()),
+            Text(OpeningNames.display(game.opening!), style: AppType.label()),
           ],
           const SizedBox(height: 10),
           Row(
@@ -701,7 +730,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                   child: PxChip(
                     key: ValueKey('pb-tab-${t.name}'),
                     label: t == PlaybackTab.moves && notes > 0
-                        ? '${t.label} · $notes notes'
+                        ? trn(notes, '{tab} · {n} note', '{tab} · {n} notes', {
+                            'tab': t.label,
+                          })
                         : t.label,
                     accent: famous != null
                         ? AppColors.accentHot
@@ -739,13 +770,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       if (famous != null) ...[
         Text(famous.summary, style: _body),
         const SizedBox(height: 10),
-        const PxHeader('About this game', accent: AppColors.accentHot),
+        PxHeader(tr('About this game'), accent: AppColors.accentHot),
         const SizedBox(height: 4),
         Text(famous.why, style: _body),
       ],
       if (review != null) ...[
         if (famous != null) const SizedBox(height: 12),
-        PxHeader('Takeaway', accent: coach?.accent ?? AppColors.accent),
+        PxHeader(tr('Takeaway'), accent: coach?.accent ?? AppColors.accent),
         const SizedBox(height: 6),
         PxBox(
           fill: AppColors.surface,
@@ -772,15 +803,17 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       ],
       if (game.clocks.isNotEmpty) ...[
         const SizedBox(height: 12),
-        const PxHeader('Time', accent: PixelPalette.cyan),
+        PxHeader(tr('Time'), accent: PixelPalette.cyan),
         const SizedBox(height: 6),
         Text(_timeSummary(game), style: _body),
       ],
     ];
     if (parts.isEmpty) {
       return Text(
-        'Nothing more was written about this game. Its moves and any lines '
-        'said during it are under Moves.',
+        tr(
+          'Nothing more was written about this game. Its moves and any lines '
+          'said during it are under Moves.',
+        ),
         style: _dim,
       );
     }
@@ -791,12 +824,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   static String _timeSummary(GameRecord game) {
     final first = game.clocks.first;
     final last = game.clocks.last;
-    String side(String name, String a, String b) =>
-        '$name: ${formatChessClock(a)} at the start, '
-        '${formatChessClock(b)} at the end.';
+    String side(String name, String a, String b) => tr(
+      '{name}: {start} at the start, {end} at the end.',
+      {'name': name, 'start': formatChessClock(a), 'end': formatChessClock(b)},
+    );
     return [
-      side(game.white, first.white, last.white),
-      side(game.black, first.black, last.black),
+      side(GameText.name(game.white), first.white, last.white),
+      side(GameText.name(game.black), first.black, last.black),
     ].join('\n');
   }
 
@@ -807,8 +841,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         if (game.source != GameSource.famous) ...[
           PxButton(
             key: const ValueKey('share-link'),
-            title: 'Copy share link',
-            subtitle: 'Anyone with ChessDex can open it',
+            title: tr('Copy share link'),
+            subtitle: tr('Anyone with ChessDex can open it'),
             primary: true,
             accent: PixelPalette.cyan,
             trailing: const PxIcon(
@@ -818,23 +852,23 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             ),
             onPressed: () => _copy(
               game.shareLink(),
-              'Link copied. Send it to anyone with ChessDex.',
+              tr('Link copied. Send it to anyone with ChessDex.'),
             ),
           ),
           const SizedBox(height: 8),
         ],
         PxButton(
           key: const ValueKey('copy-pgn'),
-          title: 'Copy PGN',
-          subtitle: 'For any chess program',
+          title: tr('Copy PGN'),
+          subtitle: tr('For any chess program'),
           dense: true,
-          onPressed: () => _copy(game.toPgn(), 'PGN copied.'),
+          onPressed: () => _copy(game.toPgn(), tr('PGN copied.')),
         ),
         if (game.source != GameSource.famous) ...[
           const SizedBox(height: 16),
           PxButton(
             key: const ValueKey('remove-game'),
-            title: 'Remove from my games',
+            title: tr('Remove from my games'),
             dense: true,
             accent: AppColors.danger,
             onPressed: () async {
@@ -892,9 +926,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       final accent = coach?.accent ?? AppColors.accent;
       return PxPanel(
         key: const ValueKey('playback-coach'),
-        title: 'Coach',
+        title: tr('Coach'),
         accent: accent,
-        child: PxLoader(label: 'Loading commentary', accent: accent),
+        child: PxLoader(label: tr('Loading commentary'), accent: accent),
       );
     }
     bool fromOpponent(SpokenLine l) =>
@@ -920,13 +954,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         if (showCoach)
           PxPanel(
             key: const ValueKey('playback-coach'),
-            title: 'Coach',
+            title: tr('Coach'),
             accent: coach.accent,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (picker != null && picker.isNotEmpty) ...[
-                  Text('Watch with', style: AppType.label()),
+                  Text(tr('Watch with'), style: AppType.label()),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 4,
@@ -934,7 +968,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                     children: [
                       for (final c in picker)
                         Tooltip(
-                          message: c.title,
+                          message: c.shownName,
                           child: MouseRegion(
                             cursor: SystemMouseCursors.click,
                             child: GestureDetector(
@@ -954,7 +988,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                 _speech(
                   id: 'coach',
                   portrait: CoachPortrait(coach: coach, size: 44),
-                  name: coach.title,
+                  name: coach.shownName,
                   accent: coach.accent,
                   lines: coachLines,
                 ),
@@ -965,12 +999,12 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         if (showOpp)
           PxPanel(
             key: const ValueKey('playback-opponent'),
-            title: 'Opponent',
+            title: tr('Opponent'),
             accent: opp.accent,
             child: _speech(
               id: 'opponent',
               portrait: OpponentPortrait(opponent: opp, size: 44),
-              name: opp.title,
+              name: opp.shownName,
               accent: opp.accent,
               lines: oppLines,
             ),
@@ -1003,8 +1037,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               if (said == null)
                 Text(
                   lines.isEmpty
-                      ? 'No lines for this game yet.'
-                      : 'Step forward and $name will chime in.',
+                      ? tr('No lines for this game yet.')
+                      : tr('Step forward and {name} will chime in.', {
+                          'name': name,
+                        }),
                   key: ValueKey('playback-$id-waiting'),
                   style: _dim,
                 )
@@ -1055,7 +1091,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             : coach != null
             ? CoachPortrait(coach: coach, size: 22)
             : null,
-        name: byOpponent ? opp.title : null,
+        name: byOpponent ? opp.shownName : null,
         accent: byOpponent
             ? opp.accent
             : coach?.accent ?? opp?.accent ?? AppColors.accent,
@@ -1122,18 +1158,28 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   static String _outcome(GameRecord g) {
     final white = g.playerWhite;
-    if (g.result == '1/2-1/2') return 'Draw';
+    if (g.result == '1/2-1/2') return tr('Draw');
     if (white == null || g.result == '*') return g.result;
     final won = (g.result == '1-0') == white;
-    return won ? 'Won' : 'Lost';
+    return won ? tr('Won') : tr('Lost');
   }
 
   static String _date(DateTime d) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${months[d.month - 1]} ${d.day}, ${d.year}';
+    final args = {'day': d.day, 'year': d.year};
+    return switch (d.month) {
+      1 => tr('Jan {day}, {year}', args),
+      2 => tr('Feb {day}, {year}', args),
+      3 => tr('Mar {day}, {year}', args),
+      4 => tr('Apr {day}, {year}', args),
+      5 => tr('May {day}, {year}', args),
+      6 => tr('Jun {day}, {year}', args),
+      7 => tr('Jul {day}, {year}', args),
+      8 => tr('Aug {day}, {year}', args),
+      9 => tr('Sep {day}, {year}', args),
+      10 => tr('Oct {day}, {year}', args),
+      11 => tr('Nov {day}, {year}', args),
+      _ => tr('Dec {day}, {year}', args),
+    };
   }
 }
 
@@ -1234,7 +1280,7 @@ class _MoveChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                san,
+                Notation.san(san),
                 style: AppType.mono(
                   color: selected ? PixelPalette.ink : AppColors.textPrimary,
                 ),
@@ -1294,7 +1340,7 @@ class _PlayerStrip extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              mine ? '$name (you)' : name,
+              mine ? tr('{name} (you)', {'name': name}) : name,
               maxLines: 1,
               overflow: TextOverflow.fade,
               softWrap: false,
