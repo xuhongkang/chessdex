@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:chessdex/puzzles/puzzle_progress.dart';
 import 'package:chessdex/app_router.dart';
 import 'package:chessdex/coach/agnes_key_store.dart';
 import 'package:chessdex/game/app_controller.dart';
@@ -33,6 +34,7 @@ Future<void> main() async {
   await AppSettings.instance.load();
   await I18n.instance.use(AppSettings.instance.appLanguage);
   await PracticeProgress.instance.load();
+  unawaited(PuzzleProgress.instance.load());
   unawaited(AgnesKeyStore.instance.load());
   await BookStars.instance.load();
   await GameHistory.instance.load();

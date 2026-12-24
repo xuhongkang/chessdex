@@ -49,6 +49,9 @@ abstract final class AppType {
   static const double title = 20;
   static const double questTitle = 24;
 
+  /// Reading copy: [body] on a wide pane, [minBody] on a phone.
+  static double readingSize(double width) => width >= 900 ? body : minBody;
+
   static const double _bodyGrid = 1400 / 75;
 
   /// Requested logical size → nearest crisp Jersey size (≥ one grid).

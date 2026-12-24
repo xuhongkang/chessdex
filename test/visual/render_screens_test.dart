@@ -32,12 +32,18 @@ import 'package:chessdex/objectives/objective_defs.dart';
 import 'package:chessdex/openings/opening_repository.dart';
 import 'package:chessdex/practice/practice_opponents.dart';
 import 'package:chessdex/practice/practice_progress.dart';
+import 'package:chessdex/puzzles/puzzle.dart';
+import 'package:chessdex/puzzles/puzzle_progress.dart';
+import 'package:chessdex/puzzles/puzzle_screen.dart';
+import 'package:chessdex/scouting/ghost.dart';
+import 'package:chessdex/scouting/opening_tree.dart';
 import 'package:chessdex/ui/feedback/feedback_system.dart';
 import 'package:chessdex/ui/screens/database_screen.dart';
 import 'package:chessdex/ui/screens/game_screen.dart';
 import 'package:chessdex/ui/screens/home_screen.dart';
 import 'package:chessdex/ui/screens/lobby_screen.dart';
 import 'package:chessdex/ui/screens/playback_screen.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
 import 'package:chessdex/ui/theme/app_theme.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/ui/widgets/tag_chip.dart';
@@ -142,11 +148,78 @@ void main() {
 
   for (final (name, size) in [
     ('desktop', const Size(1440, 900)),
+    ('wide', const Size(1920, 1080)),
     ('phone', const Size(390, 844)),
   ]) {
     testWidgets('home $name', (tester) async {
       await pump(tester, const HomeScreen(), size);
       await _capture(tester, 'home_$name');
+    });
+
+    testWidgets('town $name', (tester) async {
+      AppSettings.instance.townMap = true;
+      addTearDown(() => AppSettings.instance.townMap = false);
+      await pump(tester, const HomeScreen(), size);
+      await _capture(tester, 'town_$name');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 100));
+      await _capture(tester, 'town_focus_$name');
+    });
+
+    testWidgets('online picker $name', (tester) async {
+      await pump(tester, const HomeScreen(), size);
+      await tester.tap(find.byKey(const ValueKey('menu-online')));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await _capture(tester, 'online_picker_$name');
+    });
+
+    testWidgets('puzzles $name', (tester) async {
+      PuzzleProgress.instance.reset();
+      final bank = PuzzleBank(
+        PuzzleBank.parse(File('assets/puzzles/puzzles.csv').readAsStringSync()),
+      );
+      await pump(tester, PuzzleScreen(bank: bank), size);
+      await tester.pump(const Duration(seconds: 1));
+      await _capture(tester, 'puzzles_$name');
+      await tester.tap(find.text(tr('Themes').toUpperCase()));
+      await tester.pump(const Duration(milliseconds: 300));
+      await _capture(tester, 'puzzles_themes_$name');
+    });
+
+    testWidgets('lobby ghost $name', (tester) async {
+      final adapter = MockDomAdapter();
+      addTearDown(() => tester.runAsync(adapter.dispose));
+      final session = GameSession(
+        adapter: adapter,
+        openings: OpeningRepository(),
+        objectivesStore: MemObjectivesStore(),
+      )..enterLobbyLocally('You');
+      session.selectTimeControl(adapter.timeControls().first);
+      session.selectGhost(
+        Ghost(
+          site: ChessPlatform.lichess,
+          name: 'DrNykterstein',
+          rating: 2650,
+          book: OpeningTree.fromLines([
+            ['e2e4', 'c7c5'],
+          ], white: false),
+          games: 212,
+          secondsPerMove: 4.2,
+        ),
+      );
+      await pump(
+        tester,
+        const LobbyScreen(),
+        size,
+        session: session,
+        platform: ChessPlatform.practice,
+      );
+      await _capture(tester, 'lobby_ghost_$name');
+      await tester.ensureVisible(find.byKey(const ValueKey('ghost-profile')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await _capture(tester, 'lobby_ghost_profile_$name');
     });
 
     testWidgets('lobby $name', (tester) async {
@@ -180,7 +253,17 @@ void main() {
       await _capture(tester, 'lobby_opponents_$name');
       await tester.ensureVisible(find.byKey(const ValueKey('tier-rook')));
       await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const ValueKey('tier-rook')));
+      await tester.pump(const Duration(milliseconds: 100));
       await _capture(tester, 'lobby_tiers_$name');
+      if (find.byKey(const ValueKey('browse-coaches')).evaluate().isNotEmpty) {
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('browse-coaches')),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.byKey(const ValueKey('browse-coaches')));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.ensureVisible(find.byKey(const ValueKey('coach-lee')));
       await tester.pump(const Duration(milliseconds: 100));
       await _capture(tester, 'lobby_coaches_$name');

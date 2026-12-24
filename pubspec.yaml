@@ -29,6 +29,8 @@ dependencies:
   package_info_plus: ^10.2.2
   open_filex: ^5.0.0
   http: ^1.7.0
+  crypto: ^3.0.7
+  onnxruntime: ^1.4.1
 
 dev_dependencies:
   flutter_test:
@@ -51,6 +53,8 @@ flutter:
     - assets/coaches/
     - assets/opponents/
     - assets/famous/
+    - assets/maia/
+    - assets/puzzles/
     - assets/i18n/en/
     - assets/i18n/zh_Hans/
     - assets/i18n/zh_Hant/

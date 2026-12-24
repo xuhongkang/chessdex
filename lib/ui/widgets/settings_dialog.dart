@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/coach/agnes_key_store.dart';
+import 'package:chessdex/engine/maia/maia_installer.dart';
+import 'package:chessdex/engine/maia/maia_policy.dart';
 import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/i18n/i18n.dart';
 
@@ -17,6 +19,7 @@ import 'package:chessdex/ui/settings/app_settings.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
 import 'package:chessdex/ui/widgets/agnes_key_dialog.dart';
+import 'package:chessdex/ui/widgets/stockfish_install_dialog.dart';
 
 /// Settings over whatever is on screen. Games are live (even practice), so
 /// nothing pauses while this is open.
@@ -61,6 +64,81 @@ class SettingsButton extends ConsumerWidget {
       tooltip: tr('Settings'),
       onPressed: () =>
           showSettings(context, store: ref.read(objectivesStoreProvider)),
+    );
+  }
+}
+
+/// Whether the Maia-2 model is on this device, with download / remove.
+class _MaiaModelRow extends StatefulWidget {
+  const _MaiaModelRow();
+
+  @override
+  State<_MaiaModelRow> createState() => _MaiaModelRowState();
+}
+
+class _MaiaModelRowState extends State<_MaiaModelRow> {
+  bool? _installed;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final installed = await MaiaInstaller.isInstalled();
+      if (mounted) setState(() => _installed = installed);
+    } catch (e) {
+      debugPrint('Maia model status unavailable: $e');
+    }
+  }
+
+  Future<void> _download() async {
+    await showInstallProgress(
+      context,
+      install: (onProgress) => MaiaInstaller.install(onProgress: onProgress),
+      cancelled: tr('Model download cancelled'),
+    );
+    await _refresh();
+  }
+
+  Future<void> _remove() async {
+    MaiaService.instance.unload();
+    await MaiaInstaller.remove();
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final installed = _installed;
+    if (installed == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              installed
+                  ? tr('Maia-2 model installed.')
+                  : tr(
+                      'Maia-2 model not downloaded ({size}). Until then '
+                      'opponents use the built-in picker.',
+                      {'size': MaiaInstaller.approximateSizeLabel},
+                    ),
+              style: AppType.bodySecondary(size: AppType.minBody),
+            ),
+          ),
+          const SizedBox(width: 8),
+          PxButton(
+            key: const ValueKey('settings-maia'),
+            title: installed ? tr('Remove') : tr('Download'),
+            dense: true,
+            expand: false,
+            onPressed: installed ? _remove : _download,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -152,6 +230,20 @@ class _SettingsBodyState extends State<_SettingsBody> {
               enabled: sound.musicEnabled,
               onChanged: (v) => sound.update(musicVolume: v),
             ),
+            if (!widget.inGame) ...[
+              const SizedBox(height: 16),
+              PxHeader(tr('Title screen'), accent: AppColors.accentHot),
+              PxToggle(
+                key: const ValueKey('settings-town'),
+                label: tr('Town map'),
+                caption: tr(
+                  'A pixel town instead of the classic menu. Early: more '
+                  'of it is coming',
+                ),
+                value: app.townMap,
+                onChanged: (v) => app.update(townMap: v),
+              ),
+            ],
             const SizedBox(height: 16),
             PxHeader(tr('Board'), accent: AppColors.accentBlue),
             PxToggle(
@@ -215,6 +307,20 @@ class _SettingsBodyState extends State<_SettingsBody> {
               value: app.confirmActions,
               onChanged: (v) => app.update(confirmActions: v),
             ),
+            PxToggle(
+              label: tr('Human-like opponents'),
+              caption: tr(
+                'Opponents rated {min}-{max} play the moves real players '
+                'at their rating play (Maia-2)',
+                {'min': MaiaPolicy.minElo, 'max': MaiaPolicy.maxElo},
+              ),
+              value: app.humanEngine,
+              onChanged: (v) {
+                app.update(humanEngine: v);
+                if (!v) MaiaService.instance.unload();
+              },
+            ),
+            const _MaiaModelRow(),
             const SizedBox(height: 16),
             PxHeader(tr('Coach dialogue'), accent: AppColors.accentGreen),
             const SizedBox(height: 6),

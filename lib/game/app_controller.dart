@@ -11,6 +11,7 @@ import 'package:chessdex/game/credential_store.dart';
 import 'package:chessdex/game/game_session.dart';
 import 'package:chessdex/objectives/objectives_store.dart';
 import 'package:chessdex/openings/opening_repository.dart';
+import 'package:chessdex/scouting/ghost.dart';
 
 final webViewBridgeProvider = ChangeNotifierProvider<WebViewBridge>((ref) {
   return WebViewBridge();
@@ -103,7 +104,7 @@ class AppController extends ChangeNotifier {
         if (unlimited.isNotEmpty) {
           session!.selectTimeControl(unlimited.first);
         }
-        session!.selectPracticeDifficulty(session!.practiceOpponent.difficulty);
+        session!.selectPracticeOpponent(session!.practiceOpponent);
         // Engine starts on first seek after optional install prompt.
       } else {
         // Attach in the background — don't fail platform selection if WebView is slow.
@@ -144,5 +145,11 @@ class AppController extends ChangeNotifier {
     final p = platform;
     if (p == null) return;
     await credentials.clear(p);
+  }
+
+  /// Switches to practice with [ghost] as the opponent.
+  Future<void> sparWith(Ghost ghost) async {
+    await selectPlatform(ChessPlatform.practice);
+    session?.selectGhost(ghost);
   }
 }

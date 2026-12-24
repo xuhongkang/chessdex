@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessdex/automation/adapters/mock_dom_adapter.dart';
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
 import 'package:chessdex/automation/bridge/webview_bridge.dart';
 import 'package:chessdex/coach/coach_cast.dart';
@@ -112,6 +113,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
+    await tester.tap(find.byKey(const ValueKey('browse-coaches')));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(
       find.byKey(
         const ValueKey('coach-filter-recommended'),
@@ -146,6 +149,66 @@ void main() {
       findsOneWidget,
     );
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('picking a lower-tier opponent keeps the card on screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(PracticeProgress.instance.reset);
+    PracticeProgress.instance.reset([
+      PracticeOpponent.tommy,
+      PracticeOpponent.ellie,
+      PracticeOpponent.aisha,
+      PracticeOpponent.jun,
+      PracticeOpponent.nadia,
+      PracticeOpponent.marcus,
+      PracticeOpponent.hoffmann,
+      PracticeOpponent.benny,
+      PracticeOpponent.lupe,
+      PracticeOpponent.rahul,
+    ]);
+
+    final adapter = MockDomAdapter();
+    addTearDown(() => tester.runAsync(adapter.dispose));
+    final session = GameSession(
+      adapter: adapter,
+      openings: OpeningRepository(),
+      objectivesStore: MemObjectivesStore(),
+    )..enterLobbyLocally('You');
+    session.selectTimeControl(adapter.timeControls().first);
+    final controller =
+        AppController(
+            bridge: WebViewBridge(),
+            credentials: CredentialStore(),
+            openings: OpeningRepository(),
+            objectivesStore: MemObjectivesStore(),
+          )
+          ..session = session
+          ..platform = ChessPlatform.practice;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appControllerProvider.overrideWith((_) => controller)],
+        child: MaterialApp(theme: AppTheme.dark(), home: const LobbyScreen()),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byKey(const ValueKey('tier-king')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const ValueKey('opponent-kofi')));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(session.practiceOpponent, PracticeOpponent.kofi);
+    expect(find.byKey(const ValueKey('opponent-profile')), findsOneWidget);
+    expect(find.text(PracticeOpponent.kofi.blurb), findsOneWidget);
+    final profile = tester.getRect(
+      find.byKey(const ValueKey('opponent-profile')),
+    );
+    expect(profile.top, greaterThanOrEqualTo(0));
+    expect(profile.bottom, lessThanOrEqualTo(900));
   });
 
   test('returnToLobby leaves a playing practice game', () async {

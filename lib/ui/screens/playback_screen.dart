@@ -5,6 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/game/app_controller.dart';
+import 'package:chessdex/scouting/scout_service.dart';
+import 'package:chessdex/ui/widgets/scout_dialog.dart';
 import 'package:chessdex/i18n/game_text.dart';
 import 'package:chessdex/board/piece_tracker.dart';
 import 'package:chessdex/coach/coach_cast.dart';
@@ -322,33 +328,28 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         focusNode: _focus,
         autofocus: true,
         onKeyEvent: _onKey,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1280),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  if (c.maxWidth >= 980) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(width: 300, child: _library()),
-                        const SizedBox(width: 16),
-                        Expanded(child: _viewer(wide: true)),
-                      ],
-                    );
-                  }
-                  return ListView(
-                    children: [
-                      _viewer(wide: false),
-                      const SizedBox(height: 16),
-                      SizedBox(height: 420, child: _library()),
-                    ],
-                  );
-                },
-              ),
-            ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              if (c.maxWidth >= 980) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: c.maxWidth >= 1400 ? 360 : 300,
+                      child: _library(),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(child: _viewer(wide: true)),
+                  ],
+                );
+              }
+              return _NarrowPlayback(
+                viewer: _viewer(wide: false),
+                library: _library(),
+              );
+            },
           ),
         ),
       ),
@@ -403,7 +404,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           'Games you finish in ChessDex land here, along with games people '
           'share with you. Only games played in this app are kept.',
         ),
-        style: _dim,
+        style: _dimOf(context),
       );
     }
     return ListView.separated(
@@ -460,7 +461,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             'Paste a ChessDex link someone sent you (or any PGN) to watch the '
             'game. It is saved to your games.',
           ),
-          style: _dim,
+          style: _dimOf(context),
         ),
         const SizedBox(height: 10),
         PxTextField(
@@ -501,7 +502,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         ),
         if (_linkError case final error?) ...[
           const SizedBox(height: 8),
-          Text(error, style: _dim.copyWith(color: AppColors.danger)),
+          Text(error, style: _dimOf(context).copyWith(color: AppColors.danger)),
         ],
       ],
     );
@@ -715,7 +716,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               '${game.result}  ${GameText.result(game.resultText ?? '')}'
                   .trim(),
             ].join(' · '),
-            style: _dim,
+            style: _dimOf(context),
           ),
           if (game.opening != null) ...[
             const SizedBox(height: 2),
@@ -768,11 +769,11 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final review = game.review;
     final parts = <Widget>[
       if (famous != null) ...[
-        Text(famous.summary, style: _body),
+        Text(famous.summary, style: _bodyOf(context)),
         const SizedBox(height: 10),
         PxHeader(tr('About this game'), accent: AppColors.accentHot),
         const SizedBox(height: 4),
-        Text(famous.why, style: _body),
+        Text(famous.why, style: _bodyOf(context)),
       ],
       if (review != null) ...[
         if (famous != null) const SizedBox(height: 12),
@@ -794,7 +795,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                 child: Text(
                   review,
                   key: const ValueKey('playback-review'),
-                  style: _body,
+                  style: _bodyOf(context),
                 ),
               ),
             ],
@@ -805,7 +806,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         const SizedBox(height: 12),
         PxHeader(tr('Time'), accent: PixelPalette.cyan),
         const SizedBox(height: 6),
-        Text(_timeSummary(game), style: _body),
+        Text(_timeSummary(game), style: _bodyOf(context)),
       ],
     ];
     if (parts.isEmpty) {
@@ -814,7 +815,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           'Nothing more was written about this game. Its moves and any lines '
           'said during it are under Moves.',
         ),
-        style: _dim,
+        style: _dimOf(context),
       );
     }
     return ListView(key: const ValueKey('pb-about'), children: parts);
@@ -832,6 +833,43 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       side(GameText.name(game.white), first.white, last.white),
       side(GameText.name(game.black), first.black, last.black),
     ].join('\n');
+  }
+
+  /// The site a saved game was played on, and who the opponent was if the
+  /// record knows (ghost games do; online games learn it from the site).
+  static (ChessPlatform, String?)? _scoutable(GameRecord game) {
+    final event = game.event ?? '';
+    const ghostEvent = 'Practice · Ghost · ';
+    for (final site in ChessPlatform.values) {
+      if (site.isPractice) continue;
+      if (event == site.displayName) return (site, null);
+      if (event == '$ghostEvent${site.displayName}') {
+        final them = game.playerWhite == false ? game.white : game.black;
+        return (site, them.replaceAll(' (ghost)', ''));
+      }
+    }
+    return null;
+  }
+
+  Future<void> _scout(GameRecord game) async {
+    final (site, known) = _scoutable(game)!;
+    var name = known;
+    if (name == null && game.playerWhite != null) {
+      final me = game.playerWhite! ? game.white : game.black;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr('Looking up your opponent'))));
+      name = await ScoutService.instance.identifyOpponent(site, me, game.uci);
+    }
+    if (!mounted) return;
+    final ghost = await showScoutDialog(context, site: site, name: name);
+    if (ghost == null || !mounted) return;
+    final controller = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(appControllerProvider);
+    await controller.sparWith(ghost);
+    if (mounted) context.go('/lobby');
   }
 
   Widget _share(GameRecord game) {
@@ -864,6 +902,24 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
           dense: true,
           onPressed: () => _copy(game.toPgn(), tr('PGN copied.')),
         ),
+        if (game.source == GameSource.local && _scoutable(game) != null) ...[
+          const SizedBox(height: 8),
+          PxButton(
+            key: const ValueKey('scout-opponent'),
+            title: tr('Spar with their ghost'),
+            subtitle: tr(
+              'Scout their public games, then play them in practice',
+            ),
+            dense: true,
+            accent: AppColors.accentBlue,
+            trailing: const PxIcon(
+              PxIcons.ghost,
+              size: 14,
+              color: AppColors.accentBlue,
+            ),
+            onPressed: () => _scout(game),
+          ),
+        ],
         if (game.source != GameSource.famous) ...[
           const SizedBox(height: 16),
           PxButton(
@@ -1042,7 +1098,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                           'name': name,
                         }),
                   key: ValueKey('playback-$id-waiting'),
-                  style: _dim,
+                  style: _dimOf(context),
                 )
               else
                 PxTypewriter(
@@ -1050,7 +1106,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                     'playback-$id-line-${said.ply}-${said.text.hashCode}',
                   ),
                   text: said.text,
-                  style: _body,
+                  style: _bodyOf(context),
                   charsPerSecond: 60,
                 ),
             ],
@@ -1239,9 +1295,8 @@ class _Note extends StatelessWidget {
               Expanded(
                 child: Text(
                   name == null ? line.text : '$name: ${line.text}',
-                  style: (reached ? _body : _dim).copyWith(
-                    fontStyle: FontStyle.italic,
-                  ),
+                  style: (reached ? _bodyOf(context) : _dimOf(context))
+                      .copyWith(fontStyle: FontStyle.italic),
                 ),
               ),
             ],
@@ -1380,6 +1435,47 @@ class _PlayerStrip extends StatelessWidget {
   }
 }
 
-TextStyle get _body => AppType.bodyPrimary(size: AppType.minBody, height: 1.25);
-TextStyle get _dim =>
-    AppType.bodySecondary(size: AppType.minBody, height: 1.25);
+TextStyle _bodyOf(BuildContext context) => AppType.bodyPrimary(
+  size: AppType.readingSize(MediaQuery.sizeOf(context).width),
+  height: 1.25,
+);
+TextStyle _dimOf(BuildContext context) => AppType.bodySecondary(
+  size: AppType.readingSize(MediaQuery.sizeOf(context).width),
+  height: 1.25,
+);
+
+/// Phone playback: Game and Library stay one tap apart, so the list is
+/// not buried under the board.
+class _NarrowPlayback extends StatefulWidget {
+  const _NarrowPlayback({required this.viewer, required this.library});
+
+  final Widget viewer;
+  final Widget library;
+
+  @override
+  State<_NarrowPlayback> createState() => _NarrowPlaybackState();
+}
+
+class _NarrowPlaybackState extends State<_NarrowPlayback> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PxTabs(
+          labels: [tr('Game'), tr('Library')],
+          index: _tab,
+          onChanged: (i) => setState(() => _tab = i),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: _tab == 0
+              ? ListView(children: [widget.viewer])
+              : widget.library,
+        ),
+      ],
+    );
+  }
+}

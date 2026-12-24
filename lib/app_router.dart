@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:chessdex/puzzles/puzzle_screen.dart';
 import 'package:chessdex/ui/arcade/px_transitions.dart';
 import 'package:chessdex/ui/screens/database_screen.dart';
 import 'package:chessdex/ui/screens/game_screen.dart';
@@ -35,9 +36,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => pxPage(state, const LobbyScreen()),
           ),
           GoRoute(
-            path: '/database',
+            path: '/puzzles',
             pageBuilder: (context, state) =>
-                pxPage(state, const DatabaseScreen()),
+                pxPage(state, const PuzzleScreen()),
+          ),
+          GoRoute(
+            path: '/database',
+            pageBuilder: (context, state) {
+              final section = DbSection.values
+                  .where((s) => s.name == state.uri.queryParameters['section'])
+                  .firstOrNull;
+              return pxPage(
+                state,
+                DatabaseScreen(initial: section ?? DbSection.openings),
+              );
+            },
           ),
           GoRoute(
             path: '/replay',

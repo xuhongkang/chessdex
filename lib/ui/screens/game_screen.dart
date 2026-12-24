@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessdex/scouting/scout_service.dart';
+import 'package:chessdex/ui/widgets/scout_dialog.dart';
 import 'package:chessdex/i18n/game_text.dart';
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
 import 'package:chessdex/board/chess_board.dart';
@@ -161,6 +163,31 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     await session.returnToLobby();
     if (!mounted) return;
     context.go(id == null ? '/replay' : '/replay?id=$id');
+  }
+
+  /// Finds who was just played from the player's public games, then
+  /// offers their ghost in practice. Only reachable once the game is over.
+  Future<void> _scoutOpponent(GameSession session) async {
+    final site = session.adapter.platform;
+    final me = session.profile?.username;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr('Looking up your opponent'))),
+    );
+    final name = me == null
+        ? null
+        : await ScoutService.instance.identifyOpponent(
+            site,
+            me,
+            List.of(session.uciMoves),
+          );
+    messenger.hideCurrentSnackBar();
+    if (!mounted) return;
+    final ghost = await showScoutDialog(context, site: site, name: name);
+    if (ghost == null || !mounted) return;
+    await session.returnToLobby();
+    await ref.read(appControllerProvider).sparWith(ghost);
+    if (mounted) context.go('/lobby');
   }
 
   /// Two-step confirm for irreversible actions (unless turned off).
@@ -367,6 +394,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                         onPlayAgain: () => unawaited(session.play()),
                         onReplay: () => _toReplay(session),
                         onLobby: () => _toLobby(session, practice: practice),
+                        onScout: practice
+                            ? null
+                            : () => _scoutOpponent(session),
                       ),
                     ),
                 ],
@@ -740,8 +770,8 @@ class _WideLayout extends StatelessWidget {
               ? (twoWide < c.maxHeight ? twoWide : c.maxHeight)
               : c.maxHeight;
           final columnWidth = twoColumns
-              ? ((c.maxWidth - board - 16 - gap) / 2).clamp(_twoColumn, 360.0)
-              : _column;
+              ? ((c.maxWidth - board - 16 - gap) / 2).clamp(_twoColumn, 420.0)
+              : (c.maxWidth >= 1400 ? 400.0 : _column);
           // A short single column trades chrome height for panel room.
           final tight = !twoColumns && c.maxHeight < 680;
           final status = [

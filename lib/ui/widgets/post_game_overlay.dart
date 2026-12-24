@@ -31,6 +31,7 @@ class PostGameOverlay extends StatelessWidget {
     required this.onPlayAgain,
     required this.onReplay,
     required this.onLobby,
+    this.onScout,
   });
 
   final GameSession session;
@@ -39,6 +40,9 @@ class PostGameOverlay extends StatelessWidget {
   /// Opens this game in Playback.
   final VoidCallback onReplay;
   final VoidCallback onLobby;
+
+  /// Scouts the opponent of a finished online game; null in practice.
+  final VoidCallback? onScout;
 
   @override
   Widget build(BuildContext context) {
@@ -231,6 +235,21 @@ class PostGameOverlay extends StatelessWidget {
                       ),
                       onPressed: onPlayAgain,
                     ),
+                    if (onScout case final scout?) ...[
+                      const SizedBox(height: 8),
+                      PxButton(
+                        key: const ValueKey('post-game-scout'),
+                        title: tr('Scout opponent'),
+                        dense: true,
+                        accent: AppColors.accentBlue,
+                        trailing: const PxIcon(
+                          PxIcons.ghost,
+                          size: 14,
+                          color: AppColors.accentBlue,
+                        ),
+                        onPressed: scout,
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Row(
                       children: [

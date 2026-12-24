@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:chessdex/engine/chess_engine.dart';
 import 'package:chessdex/engine/human_move_picker.dart';
+import 'package:chessdex/engine/maia/maia_policy.dart';
 import 'package:chessdex/engine/practice_difficulty.dart';
 import 'package:chessdex/engine/stockfish_installer.dart';
 
@@ -208,11 +209,14 @@ class StockfishEngine implements ChessEngine {
         100,
         20000,
       );
+      final elo = _elo ?? difficulty.elo;
+      final maia = await MaiaService.instance.forElo(elo);
       final move = await playHumanMove(
         style: _style,
         rng: _rng,
         moveTime: ms,
         last: uciMoves.lastOrNull,
+        propose: maia == null ? null : () => maia.moves(fen, elo: elo),
         search: (go) async {
           if (epoch != _searchEpoch) throw StateError('search cancelled');
           final lines = MultiPvCollector();

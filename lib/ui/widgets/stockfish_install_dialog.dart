@@ -62,7 +62,23 @@ Future<bool> ensureStockfishInstalled(BuildContext context) async {
 }
 
 /// Progress UI for the download/extract step.
-Future<bool> showStockfishInstallProgress(BuildContext context) async {
+Future<bool> showStockfishInstallProgress(BuildContext context) =>
+    showInstallProgress(
+      context,
+      install: (onProgress) =>
+          StockfishInstaller.install(onProgress: onProgress),
+      cancelled: tr('Stockfish install cancelled'),
+    );
+
+/// Progress UI for any one-time download ([install] reports its progress).
+Future<bool> showInstallProgress(
+  BuildContext context, {
+  required Future<void> Function(
+    void Function(StockfishInstallProgress) onProgress,
+  )
+  install,
+  required String cancelled,
+}) async {
   var success = false;
   String? error;
 
@@ -71,6 +87,7 @@ Future<bool> showStockfishInstallProgress(BuildContext context) async {
     barrierDismissible: false,
     builder: (context) {
       return _InstallProgressDialog(
+        install: install,
         onDone: (ok, err) {
           success = ok;
           error = err;
@@ -82,15 +99,18 @@ Future<bool> showStockfishInstallProgress(BuildContext context) async {
 
   if (!context.mounted) return success;
   if (!success) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? tr('Stockfish install cancelled'))),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(error ?? cancelled)));
   }
   return success;
 }
 
 class _InstallProgressDialog extends StatefulWidget {
-  const _InstallProgressDialog({required this.onDone});
+  const _InstallProgressDialog({required this.install, required this.onDone});
+  final Future<void> Function(
+    void Function(StockfishInstallProgress) onProgress,
+  )
+  install;
   final void Function(bool ok, String? error) onDone;
 
   @override
@@ -114,12 +134,10 @@ class _InstallProgressDialogState extends State<_InstallProgressDialog> {
 
   Future<void> _run() async {
     try {
-      await StockfishInstaller.install(
-        onProgress: (p) {
-          if (!mounted) return;
-          setState(() => _progress = p);
-        },
-      );
+      await widget.install((p) {
+        if (!mounted) return;
+        setState(() => _progress = p);
+      });
       if (!mounted) return;
       widget.onDone(true, null);
     } catch (e) {

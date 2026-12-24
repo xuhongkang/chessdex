@@ -22,6 +22,11 @@ enum PracticeDifficulty {
   final int elo;
   final String label;
 
+  /// The tier whose rating is closest to [elo].
+  static PracticeDifficulty nearest(int elo) => values.reduce(
+    (a, b) => (a.elo - elo).abs() <= (b.elo - elo).abs() ? a : b,
+  );
+
   /// English [subtitle], for saved game records.
   final String subtitleEn;
 

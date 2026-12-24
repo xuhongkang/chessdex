@@ -4,15 +4,12 @@ import 'package:flutter/foundation.dart' show kReleaseMode;
 
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:chessdex/ui/arcade/px_keys.dart';
 import 'package:chessdex/ui/arcade/px_loader.dart';
 
 import 'package:chessdex/ui/widgets/settings_dialog.dart';
-import 'package:chessdex/automation/adapters/platform_adapter.dart';
-import 'package:chessdex/game/app_controller.dart';
 import 'package:chessdex/i18n/i18n.dart';
 import 'package:chessdex/ui/arcade/px_button.dart';
 import 'package:chessdex/ui/arcade/px_scaffold.dart';
@@ -20,7 +17,9 @@ import 'package:chessdex/ui/arcade/px_sprite.dart';
 import 'package:chessdex/ui/theme/app_colors.dart';
 import 'package:chessdex/ui/theme/app_motion.dart';
 import 'package:chessdex/ui/theme/app_type.dart';
-import 'package:chessdex/ui/widgets/stockfish_install_dialog.dart';
+import 'package:chessdex/ui/settings/app_settings.dart';
+import 'package:chessdex/ui/screens/town_screen.dart';
+import 'package:chessdex/ui/widgets/main_menu.dart';
 import 'package:chessdex/ui/widgets/update_dialog.dart';
 
 /// Title screen: logo + arcade menu (mouse or arrows + Enter).
@@ -43,85 +42,73 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
-  Future<void> _choose(
-    ChessPlatform platform, {
-    required String nextRoute,
-  }) async {
+  Future<void> _open(MenuPlace place) async {
     if (_busy) return;
     setState(() => _busy = true);
-    final controller = ref.read(appControllerProvider);
     try {
-      if (platform.isPractice) {
-        final ready = await ensureStockfishInstalled(context);
-        if (!ready) return;
-        if (!mounted) return;
-      }
-      await controller.selectPlatform(platform);
-      if (!mounted) return;
-      context.go(nextRoute);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr('Could not open {platform}: {error}', {
-              'platform': platform.displayName,
-              'error': e,
-            }),
-          ),
-        ),
-      );
+      await openMenuPlace(context, ref, place);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final entries = [
-      (
-        title: 'Lichess',
-        subtitle: tr('Open-source arena'),
-        accent: AppColors.accentGreen,
-        onPressed: () => _choose(ChessPlatform.lichess, nextRoute: '/sign-in'),
-      ),
-      (
-        title: 'Chess.com',
-        subtitle: tr('Online play lobby'),
-        accent: AppColors.accent,
-        onPressed: () => _choose(ChessPlatform.chesscom, nextRoute: '/sign-in'),
-      ),
-      (
-        title: tr('Practice'),
-        subtitle: tr('Offline vs Stockfish'),
-        accent: AppColors.accentBlue,
-        onPressed: () => _choose(ChessPlatform.practice, nextRoute: '/lobby'),
-      ),
-      (
-        title: tr('Playback'),
-        subtitle: tr('Your games, shared links, famous games'),
-        accent: PixelPalette.cyan,
-        onPressed: () => context.go('/replay'),
-      ),
-      (
-        title: tr('Database'),
-        subtitle: tr('Openings, keywords, objectives, coaches'),
-        accent: AppColors.accentHot,
-        onPressed: () => context.go('/database'),
-      ),
-    ];
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppSettings.instance,
+    builder: (context, _) =>
+        AppSettings.instance.townMap ? const TownScreen() : _menu(context),
+  );
+
+  Widget _menu(BuildContext context) {
+    final entries = menuEntries();
 
     return PxScaffold(
       dex: DexSize.full,
       corner: const SettingsButton(),
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: FocusTraversalGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 900;
+              final menu = FocusTraversalGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < entries.length; i++) ...[
+                      PxButton(
+                            key: ValueKey('menu-${entries[i].place.name}'),
+                            title: entries[i].title,
+                            subtitle: entries[i].subtitle,
+                            accent: entries[i].accent,
+                            enabled: !_busy,
+                            autofocus: i == 0,
+                            focusOnHover: true,
+                            onPressed: () => _open(entries[i].place),
+                          )
+                          .animate()
+                          .fadeIn(
+                            delay: (120 + 80 * i).ms,
+                            duration: AppMotion.fast,
+                          )
+                          .slideX(begin: -0.06, curve: AppMotion.snappy),
+                      const SizedBox(height: 12),
+                    ],
+                    const SizedBox(height: 12),
+                    Center(
+                      child: _busy
+                          ? const PxLoader(center: false)
+                          : PxKeyHints([
+                              tr('WASD / ARROWS SELECT'),
+                              tr('ENTER START'),
+                              tr('M MUSIC'),
+                              tr('V SOUND'),
+                            ]),
+                    ),
+                  ],
+                ),
+              );
+              final brand = Column(
                 children: [
                   const _PieceParade(),
                   const SizedBox(height: 16),
@@ -137,39 +124,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       style: AppType.label(color: AppColors.textSecondary),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  for (var i = 0; i < entries.length; i++) ...[
-                    PxButton(
-                          title: entries[i].title,
-                          subtitle: entries[i].subtitle,
-                          accent: entries[i].accent,
-                          enabled: !_busy,
-                          autofocus: i == 0,
-                          focusOnHover: true,
-                          onPressed: entries[i].onPressed,
-                        )
-                        .animate()
-                        .fadeIn(
-                          delay: (120 + 80 * i).ms,
-                          duration: AppMotion.fast,
-                        )
-                        .slideX(begin: -0.06, curve: AppMotion.snappy),
-                    const SizedBox(height: 12),
-                  ],
-                  const SizedBox(height: 12),
-                  Center(
-                    child: _busy
-                        ? const PxLoader(center: false)
-                        : PxKeyHints([
-                            tr('WASD / ARROWS SELECT'),
-                            tr('ENTER START'),
-                            tr('M MUSIC'),
-                            tr('V SOUND'),
-                          ]),
-                  ),
                 ],
-              ),
-            ),
+              );
+              if (!wide) {
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [brand, const SizedBox(height: 24), menu],
+                  ),
+                );
+              }
+              return ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: brand),
+                    const SizedBox(width: 32),
+                    Expanded(child: menu),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),

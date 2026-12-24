@@ -1,4 +1,12 @@
+// The original move chooser: Stockfish's lines, softened by [HumanStyle].
+// Since Maia-2 arrived it proposes the moves for ratings it covers
+// ([MaiaPolicy.covers]) once its model is downloaded; this picker still
+// plays everything else (under 1000, over 2100, model missing or turned
+// off), and its deeper check guards Maia's moves too.
+
 import 'dart:math' as math;
+
+import 'package:chessdex/engine/maia/maia_policy.dart';
 
 /// One root move from a MultiPV search, scored from the mover's side in
 /// centipawns (mates map to ±[mateScore]).
@@ -92,17 +100,33 @@ class HumanStyle {
 /// One search's result: its MultiPV lines and the engine's own pick.
 typedef EngineSearch = ({List<EngineCandidate> lines, String? best});
 
+/// Moves a person might play in the current position, most likely first
+/// (Maia-2); null or empty to let [HumanStyle] choose.
+typedef MoveProposer = Future<List<MaiaMove>?> Function();
+
 /// Chooses a move the way a player with [style] would, running the
 /// searches it needs through [search] (a full UCI `go` command; the
 /// position is already set). [last] is the move just played against them;
-/// [moveTime] bounds the deeper check.
+/// [moveTime] bounds the deeper check. With [propose], its moves are
+/// sampled instead and the deeper check only vetoes the worst of them.
 Future<String?> playHumanMove({
   required HumanStyle style,
   required math.Random rng,
   required Future<EngineSearch> Function(String go) search,
   String? last,
   int moveTime = 1000,
+  MoveProposer? propose,
 }) async {
+  final human = await propose?.call();
+  if (human != null && human.isNotEmpty) {
+    return _playProposed(
+      human,
+      style: style,
+      rng: rng,
+      search: search,
+      moveTime: moveTime,
+    );
+  }
   final seen = await search('go depth ${style.sight}');
   final check = await search(
     'go depth ${HumanStyle.checkDepth} movetime $moveTime',
@@ -130,6 +154,49 @@ Future<String?> playHumanMove({
   final best = check.lines.map((c) => c.score).reduce(math.max);
   if (score == null || style.allows(best: best, score: score)) {
     return choice.uci;
+  }
+  return pickFrom(
+    check.lines,
+    temperature: style.temperature,
+    cap: style.visible,
+    rng: rng,
+  ).uci;
+}
+
+/// Samples [human] until a move passes [HumanStyle.allows] against the
+/// deeper check (a few tries), else plays [style] on the check's lines.
+Future<String?> _playProposed(
+  List<MaiaMove> human, {
+  required HumanStyle style,
+  required math.Random rng,
+  required Future<EngineSearch> Function(String go) search,
+  required int moveTime,
+}) async {
+  final check = await search(
+    'go depth ${HumanStyle.checkDepth} movetime $moveTime',
+  );
+  if (check.lines.isEmpty) {
+    return MaiaPolicy.sample(human, rng) ?? check.best;
+  }
+  final best = check.lines.map((c) => c.score).reduce(math.max);
+  final vetoed = <String>{};
+  for (var i = 0; i < 3; i++) {
+    final choice = MaiaPolicy.sample(human, rng, exclude: vetoed);
+    if (choice == null) break;
+    var score = check.lines
+        .where((c) => c.uci == choice)
+        .map((c) => c.score)
+        .firstOrNull;
+    if (score == null) {
+      final only = await search(
+        'go depth ${HumanStyle.checkDepth} searchmoves $choice',
+      );
+      score = only.lines.firstOrNull?.score;
+    }
+    if (score == null || style.allows(best: best, score: score)) {
+      return choice;
+    }
+    vetoed.add(choice);
   }
   return pickFrom(
     check.lines,

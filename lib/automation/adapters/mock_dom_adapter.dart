@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chess/chess.dart' as ch;
 
@@ -7,6 +8,7 @@ import 'package:chessdex/automation/selectors/selector_pack.dart';
 import 'package:chessdex/engine/chess_engine.dart';
 import 'package:chessdex/engine/engine_factory.dart';
 import 'package:chessdex/engine/practice_difficulty.dart';
+import 'package:chessdex/scouting/opening_tree.dart';
 import 'package:chessdex/tactics/move_insight.dart';
 import 'package:chessdex/i18n/i18n.dart';
 
@@ -58,6 +60,48 @@ class MockDomAdapter implements ChessPlatformAdapter {
              minutes: 10,
              increment: 0,
              category: 'rapid',
+           ),
+           const TimeControlOption(
+             id: '15+0',
+             label: '15+0',
+             minutes: 15,
+             increment: 0,
+             category: 'rapid',
+           ),
+           const TimeControlOption(
+             id: '15+10',
+             label: '15+10',
+             minutes: 15,
+             increment: 10,
+             category: 'rapid',
+           ),
+           const TimeControlOption(
+             id: '30+0',
+             label: '30+0',
+             minutes: 30,
+             increment: 0,
+             category: 'classical',
+           ),
+           const TimeControlOption(
+             id: '30+20',
+             label: '30+20',
+             minutes: 30,
+             increment: 20,
+             category: 'classical',
+           ),
+           const TimeControlOption(
+             id: '60+0',
+             label: '60+0',
+             minutes: 60,
+             increment: 0,
+             category: 'classical',
+           ),
+           const TimeControlOption(
+             id: '60+30',
+             label: '60+30',
+             minutes: 60,
+             increment: 30,
+             category: 'classical',
            ),
          ],
        );
@@ -126,6 +170,14 @@ class MockDomAdapter implements ChessPlatformAdapter {
 
   /// Exact engine rating for the picked opponent (see [PracticeOpponent]).
   int? elo;
+
+  /// The opponent's own opening moves, played before the engine is asked.
+  OpeningTree? book;
+
+  /// The opponent's own pace, instead of [PracticeDifficulty.thinkTimeFor].
+  Duration Function(math.Random rng, {Duration? cap})? pace;
+
+  final _rng = math.Random();
 
   Future<void> _ensureEngine() async {
     if (_engineStarted) return;
@@ -281,14 +333,18 @@ class MockDomAdapter implements ChessPlatformAdapter {
     if (gen != _replyGen || !_playing || _controller.isClosed) return;
     if (_chess.turn != ch.Color.BLACK) return;
 
-    _thinkTarget = difficulty.thinkTimeFor(_lastPlayerThink, cap: _clockCap);
+    _thinkTarget =
+        pace?.call(_rng, cap: _clockCap) ??
+        difficulty.thinkTimeFor(_lastPlayerThink, cap: _clockCap);
     final started = DateTime.now();
     _setThinking(gen);
 
     try {
       final fen = _chess.fen;
       final uciMoves = _historyUci();
-      var best = await _search(fen, uciMoves, _thinkTarget, _replyBudget);
+      final booked = book?.pick(uciMoves, _rng);
+      var best =
+          booked ?? await _search(fen, uciMoves, _thinkTarget, _replyBudget);
       if (gen != _replyGen || !_playing) return;
       // One short retry before anything else: a stalled first search
       // (cold engine, slow disk) shouldn't hand the game a weak move.

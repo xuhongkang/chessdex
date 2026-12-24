@@ -55,6 +55,13 @@ class AppSettings extends ChangeNotifier {
   /// English letters everywhere.
   bool localNotation = true;
 
+  /// Practice opponents in Maia-2's range move with its human-move model
+  /// once it is downloaded.
+  bool humanEngine = true;
+
+  /// The home screen is the pixel town map instead of the classic menu.
+  bool townMap = false;
+
   AppLanguage get appLanguage =>
       AppLanguage.byCode(language) ?? AppLanguage.fromSystem();
 
@@ -76,6 +83,8 @@ class AppSettings extends ChangeNotifier {
     String? agnesPrompt,
     String? language,
     bool? localNotation,
+    bool? humanEngine,
+    bool? townMap,
   }) {
     final relang = language != null && language != this.language;
     this.showCoordinates = showCoordinates ?? this.showCoordinates;
@@ -91,6 +100,8 @@ class AppSettings extends ChangeNotifier {
     this.agnesPrompt = agnesPrompt ?? this.agnesPrompt;
     this.language = language ?? this.language;
     this.localNotation = localNotation ?? this.localNotation;
+    this.humanEngine = humanEngine ?? this.humanEngine;
+    this.townMap = townMap ?? this.townMap;
     Notation.local = this.localNotation;
     notifyListeners();
     _save();
@@ -116,6 +127,8 @@ class AppSettings extends ChangeNotifier {
         agnesPrompt = m['agnesPrompt'] as String? ?? agnesPrompt;
         language = m['language'] as String? ?? language;
         localNotation = m['localNotation'] as bool? ?? localNotation;
+        humanEngine = m['humanEngine'] as bool? ?? humanEngine;
+        townMap = m['townMap'] as bool? ?? townMap;
         Notation.local = localNotation;
         final s = m['sound'] as Map<String, dynamic>? ?? const {};
         _sound.update(
@@ -155,6 +168,8 @@ class AppSettings extends ChangeNotifier {
           'agnesPrompt': agnesPrompt,
           'language': language,
           'localNotation': localNotation,
+          'humanEngine': humanEngine,
+          'townMap': townMap,
           'sound': {
             'enabled': _sound.sfxEnabled,
             'music': _sound.musicEnabled,

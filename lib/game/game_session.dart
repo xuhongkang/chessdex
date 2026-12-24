@@ -8,6 +8,9 @@ import 'package:flutter/scheduler.dart';
 
 import 'package:chessdex/automation/adapters/mock_dom_adapter.dart';
 import 'package:chessdex/automation/adapters/platform_adapter.dart';
+import 'package:chessdex/practice/practice_repertoire.dart';
+import 'package:chessdex/scouting/ghost.dart';
+import 'package:chessdex/scouting/scout_service.dart';
 import 'package:chessdex/automation/selectors/selector_pack.dart';
 import 'package:chessdex/board/board_arrow.dart';
 import 'package:chessdex/coach/coach_cast.dart';
@@ -102,9 +105,35 @@ class GameSession extends ChangeNotifier {
   /// The practice tier this game's win opened, for the results screen.
   PracticeTier? unlockedTier;
 
+  /// A ghost picked instead of [practiceOpponent] (see [selectGhost]).
+  Ghost? ghost;
+
+  /// Who you face in practice, as shown.
+  /// Who you're about to play, short enough for a button.
+  String get practiceName => ghost?.name ?? practiceOpponent.shownName;
+
   void selectPracticeOpponent(PracticeOpponent o) {
+    ghost = null;
     AppSettings.instance.update(opponent: o.name);
+    final a = adapter;
+    if (a is MockDomAdapter) {
+      a
+        ..book = repertoireOf(o)
+        ..pace = null;
+    }
     selectPracticeDifficulty(o.difficulty, elo: o.elo);
+  }
+
+  /// Practice against [g]: their openings, rating and pace.
+  void selectGhost(Ghost g) {
+    ghost = g;
+    final a = adapter;
+    if (a is MockDomAdapter) {
+      a
+        ..book = g.book
+        ..pace = g.thinkTime;
+    }
+    selectPracticeDifficulty(PracticeDifficulty.nearest(g.elo), elo: g.elo);
   }
 
   /// Full-strength engine reads for the coach (desktop only).
@@ -272,7 +301,9 @@ class GameSession extends ChangeNotifier {
         final who = CoachId.lookup(AppSettings.instance.coach);
         coach.begin(who);
         opponentVoice.begin(
-          adapter.platform.isPractice ? practiceOpponent : null,
+          adapter.platform.isPractice && ghost == null
+              ? practiceOpponent
+              : null,
         );
         objectives
           ..level = CoachLevel.forRating(
@@ -513,6 +544,10 @@ class GameSession extends ChangeNotifier {
       authStatus = null;
       phase = SessionPhase.lobby;
       notifyListeners();
+      ScoutService.instance.syncMineInBackground(
+        adapter.platform,
+        profile!.username,
+      );
       return result;
     } catch (e) {
       errorMessage = tr('Site login error: {error}', {'error': e});
@@ -1153,8 +1188,11 @@ class GameSession extends ChangeNotifier {
     final platform = adapter.platform;
     final me = profile?.username ?? 'You';
     final opp = opponentVoice.opponent;
+    final spectre = platform.isPractice ? ghost : null;
     final them = platform.isPractice
-        ? (opp?.title ?? 'Stockfish ${practiceDifficulty.label}')
+        ? (spectre != null
+              ? '${spectre.name} (ghost)'
+              : opp?.title ?? 'Stockfish ${practiceDifficulty.label}')
         : 'Opponent';
     final pgnResult = switch (classifyResult(result, playerWhite: white)) {
       FeedbackIntent.gameDraw => '1/2-1/2',
@@ -1181,9 +1219,11 @@ class GameSession extends ChangeNotifier {
       san: san,
       opening: objectives.lastBookLine?.name,
       event: platform.isPractice
-          ? (opp == null
-                ? 'Practice · ${practiceDifficulty.subtitleEn}'
-                : 'Practice · ${opp.tier.label} tier')
+          ? spectre != null
+                ? 'Practice · Ghost · ${spectre.site.displayName}'
+                : (opp == null
+                      ? 'Practice · ${practiceDifficulty.subtitleEn}'
+                      : 'Practice · ${opp.tier.label} tier')
           : platform.displayName,
       coach: coach.coach?.title,
       opponent: opp?.name,

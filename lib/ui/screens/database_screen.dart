@@ -112,48 +112,43 @@ class _DatabaseScreenState extends ConsumerState<DatabaseScreen> {
         onBack: () => context.go('/'),
         actions: const [SettingsButton()],
       ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LayoutBuilder(
-                  builder: (context, c) {
-                    final chips = [
-                      for (final s in DbSection.values)
-                        PxChip(
-                          key: ValueKey('db-${s.name}'),
-                          label: s.label,
-                          width: 112,
-                          focusOnHover: true,
-                          selected: s == _section,
-                          onPressed: () => setState(() => _section = s),
-                        ),
-                    ];
-                    if (c.maxWidth >= 760) {
-                      return Wrap(spacing: 8, runSpacing: 8, children: chips);
-                    }
-                    return SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final chip in chips) ...[
-                            chip,
-                            const SizedBox(width: 8),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                Expanded(child: body),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, c) {
+                final chips = [
+                  for (final s in DbSection.values)
+                    PxChip(
+                      key: ValueKey('db-${s.name}'),
+                      label: s.label,
+                      width: 112,
+                      focusOnHover: true,
+                      selected: s == _section,
+                      onPressed: () => setState(() => _section = s),
+                    ),
+                ];
+                if (c.maxWidth >= 900) {
+                  return Wrap(spacing: 8, runSpacing: 8, children: chips);
+                }
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final chip in chips) ...[
+                        chip,
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
-          ),
+            const SizedBox(height: 12),
+            Expanded(child: body),
+          ],
         ),
       ),
     );
@@ -164,26 +159,43 @@ class _DatabaseScreenState extends ConsumerState<DatabaseScreen> {
 
 /// Board-side panel beside a scrolling list; one scroll on narrow screens.
 class _Wide extends StatelessWidget {
-  const _Wide({required this.side, required this.main, this.sideWidth = 360});
+  const _Wide({
+    required this.side,
+    required this.main,
+    this.sideWidth = 360,
+    this.pin,
+  });
 
   final Widget side;
   final List<Widget> main;
   final double sideWidth;
 
+  /// Stays above the narrow scroll so the current pick remains readable.
+  final Widget? pin;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      if (c.maxWidth < 760) {
-        return ListView(
-          key: const ValueKey('db-scroll'),
-          children: [side, const SizedBox(height: 12), ...main],
+      if (c.maxWidth < 900) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (pin != null) ...[pin!, const SizedBox(height: 8)],
+            Expanded(
+              child: ListView(
+                key: const ValueKey('db-scroll'),
+                children: [side, const SizedBox(height: 12), ...main],
+              ),
+            ),
+          ],
         );
       }
+      final pane = c.maxWidth >= 1200 ? sideWidth + 60 : sideWidth;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: sideWidth,
+            width: pane,
             child: SingleChildScrollView(child: side),
           ),
           const SizedBox(width: 16),
@@ -236,9 +248,14 @@ class _ObjectiveTags extends StatelessWidget {
       TagRow([for (final c in objectives) objectiveChip(c)], wrap: true);
 }
 
-TextStyle get _body => AppType.bodyPrimary(size: AppType.minBody, height: 1.25);
-TextStyle get _dim =>
-    AppType.bodySecondary(size: AppType.minBody, height: 1.25);
+TextStyle _bodyOf(BuildContext context) => AppType.bodyPrimary(
+  size: AppType.readingSize(MediaQuery.sizeOf(context).width),
+  height: 1.25,
+);
+TextStyle _dimOf(BuildContext context) => AppType.bodySecondary(
+  size: AppType.readingSize(MediaQuery.sizeOf(context).width),
+  height: 1.25,
+);
 
 // ---------------------------------------------------------------- openings
 
@@ -418,7 +435,9 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
                       planColor(plan.forSide(white)),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(plan.explain(white), style: _dim)),
+                    Expanded(
+                      child: Text(plan.explain(white), style: _dimOf(context)),
+                    ),
                   ],
                 ),
               ),
@@ -427,12 +446,12 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
                 tr('Structure: {structure}', {
                   'structure': plan.structure.replaceAll('_', ' '),
                 }),
-                style: _dim,
+                style: _dimOf(context),
               ),
           ],
           if (trap != null && trap.rationale.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(trap.shownRationale, style: _body),
+            Text(trap.shownRationale, style: _bodyOf(context)),
           ],
         ],
       ),
@@ -471,7 +490,28 @@ class _OpeningsSectionState extends State<_OpeningsSection> {
         ),
     ];
 
-    return _Wide(side: side, main: main, sideWidth: 380);
+    final pin = PxBox(
+      key: const ValueKey('db-pin'),
+      fill: PixelPalette.ink,
+      edge: AppColors.accent,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Text(
+        _uci.isEmpty
+            ? tr('STARTING POSITION')
+            : switch (here?.name ?? line?.name) {
+                final name? => OpeningNames.display(name),
+                null => tr('Off the named lines'),
+              },
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppType.bodyPrimary(
+          size: AppType.minBody,
+          weight: FontWeight.w700,
+        ),
+      ),
+    );
+
+    return _Wide(side: side, main: main, sideWidth: 380, pin: pin);
   }
 }
 
@@ -496,7 +536,7 @@ class _LineRow extends StatelessWidget {
               OpeningNames.display(line.name),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: s.active ? _body : _dim,
+              style: s.active ? _bodyOf(context) : _dimOf(context),
             ),
           ),
         ],
@@ -562,7 +602,7 @@ class _NextMoveRow extends StatelessWidget {
                         : card.isMistake && trapName.isNotEmpty
                         ? tr('Falls into {trap}', {'trap': trapName})
                         : OpeningNames.display(card.name),
-                    style: _body,
+                    style: _bodyOf(context),
                   ),
                   const SizedBox(height: 2),
                   Wrap(
@@ -664,15 +704,23 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
         style: AppType.display(size: 16, color: _personAccent),
       ),
       const SizedBox(height: 6),
-      Text(p.known, style: _dim),
+      Text(p.known, style: _dimOf(context)),
       const SizedBox(height: 10),
       Text(tr('ABOUT'), style: AppType.label(color: _personAccent)),
       const SizedBox(height: 4),
-      Text(p.about, key: const ValueKey('kw-person-about'), style: _body),
+      Text(
+        p.about,
+        key: const ValueKey('kw-person-about'),
+        style: _bodyOf(context),
+      ),
       const SizedBox(height: 10),
       Text(tr('IDEAS'), style: AppType.label(color: _personAccent)),
       const SizedBox(height: 4),
-      Text(p.ideas, key: const ValueKey('kw-person-ideas'), style: _body),
+      Text(
+        p.ideas,
+        key: const ValueKey('kw-person-ideas'),
+        style: _bodyOf(context),
+      ),
       _links(tr('KEYWORDS'), AppColors.accentGreen, [
         for (final k in p.keywords) _keywordTag(k),
       ]),
@@ -703,16 +751,16 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
             style: AppType.display(size: 16, color: AppColors.accentGreen),
           ),
           const SizedBox(height: 6),
-          Text(def.gloss, style: _body),
+          Text(def.gloss, style: _bodyOf(context)),
           if (effect.demoCaption != null) ...[
             const SizedBox(height: 6),
-            Text(effect.demoCaption!, style: _dim),
+            Text(effect.demoCaption!, style: _dimOf(context)),
           ],
           if (def.aliases.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               tr('Also: {aliases}', {'aliases': def.aliases.join(', ')}),
-              style: _dim,
+              style: _dimOf(context),
             ),
           ],
           if (people.isNotEmpty)
@@ -730,7 +778,7 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
           'glow inside objective tasks. Gold tags are the players and '
           'teachers behind the ideas.',
         ),
-        style: _dim,
+        style: _dimOf(context),
       ),
       const SizedBox(height: 8),
       Wrap(
@@ -765,7 +813,19 @@ class _KeywordsSectionState extends State<_KeywordsSection> {
         ],
       ),
     ];
-    return _Wide(side: preview, main: list, sideWidth: 380);
+    final pin = PxBox(
+      key: const ValueKey('db-pin'),
+      fill: PixelPalette.ink,
+      edge: AppColors.accentGreen,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Text(
+        (_person?.name ?? def.name).toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppType.label(color: AppColors.accentGreen),
+      ),
+    );
+    return _Wide(side: preview, main: list, sideWidth: 380, pin: pin);
   }
 }
 
@@ -804,7 +864,7 @@ class _ObjectivesSection extends StatelessWidget {
                   : defaults.join(', '),
             },
           ),
-          style: _dim,
+          style: _dimOf(context),
         ),
         const SizedBox(height: 12),
         for (final c in Objective.values) ...[
@@ -855,17 +915,19 @@ class _ObjectiveDoc extends StatelessWidget {
                   objective.credited,
                   style: AppType.bodyPrimary(size: AppType.body),
                 ),
-                Text(objective.blurb, style: _body),
+                Text(objective.blurb, style: _bodyOf(context)),
                 const SizedBox(height: 6),
-                Text(objective.theory, style: _dim),
+                Text(objective.theory, style: _dimOf(context)),
                 const SizedBox(height: 4),
                 for (final p in GamePhase.values)
                   _field(
+                    context,
                     accent,
                     p.label.toUpperCase(),
                     objective.lenses(p).map((u) => u.lens.label).join(' · '),
                   ),
                 _field(
+                  context,
                   accent,
                   tr('COACHES'),
                   coaches.isEmpty ? tr('None yet') : coaches.join(', '),
@@ -882,20 +944,21 @@ class _ObjectiveDoc extends StatelessWidget {
   }
 }
 
-Widget _field(Color accent, String label, String text) => Padding(
-  padding: const EdgeInsets.only(top: 2),
-  child: Text.rich(
-    TextSpan(
-      children: [
+Widget _field(BuildContext context, Color accent, String label, String text) =>
+    Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text.rich(
         TextSpan(
-          text: '$label  ',
-          style: AppType.label(color: accent),
+          children: [
+            TextSpan(
+              text: '$label  ',
+              style: AppType.label(color: accent),
+            ),
+            TextSpan(text: text, style: _dimOf(context)),
+          ],
         ),
-        TextSpan(text: text, style: _dim),
-      ],
-    ),
-  ),
-);
+      ),
+    );
 
 /// One lens of an objective: its own quick check, then its branches.
 class _LensDoc extends StatelessWidget {
@@ -933,7 +996,7 @@ class _LensDoc extends StatelessWidget {
             tr('LENS · {lens}', {'lens': lens.label.toUpperCase()}),
             style: AppType.label(color: accent),
           ),
-          Text(lens.blurb, style: _body),
+          Text(lens.blurb, style: _bodyOf(context)),
           if (pins.isEmpty) ...[
             const SizedBox(height: 4),
             Row(
@@ -955,10 +1018,10 @@ class _LensDoc extends StatelessWidget {
               for (final o in def.check.options)
                 TagChip(o.label, color: accent),
             ]),
-            _field(accent, tr('ASKED'), def.check.asks),
-            _field(accent, tr('BOARD READS'), def.check.boardReads),
+            _field(context, accent, tr('ASKED'), def.check.asks),
+            _field(context, accent, tr('BOARD READS'), def.check.boardReads),
           ],
-          _field(accent, tr('WAKES'), def.wakes),
+          _field(context, accent, tr('WAKES'), def.wakes),
           const SizedBox(height: 8),
           for (final b in branches)
             _BranchDoc(
@@ -1005,7 +1068,7 @@ class _BranchDoc extends StatelessWidget {
             style: AppType.label(color: accent),
           ),
           const SizedBox(height: 2),
-          Text(branch.theory, style: _body),
+          Text(branch.theory, style: _bodyOf(context)),
           for (final t in branch.tasks)
             Padding(
               key: ValueKey('db-task-${lens.name}-${branch.id}-${t.name}'),
@@ -1022,10 +1085,10 @@ class _BranchDoc extends StatelessWidget {
                             : accent,
                       ),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(t.title, style: _body)),
+                      Expanded(child: Text(t.title, style: _bodyOf(context))),
                     ],
                   ),
-                  Text(t.why, style: _dim),
+                  Text(t.why, style: _dimOf(context)),
                   Text(
                     t.kind == TaskKind.watch
                         ? tr('ARMS {arms}  ·  ALERTS {done}', {
@@ -1036,7 +1099,7 @@ class _BranchDoc extends StatelessWidget {
                             'arms': t.arms,
                             'done': t.done,
                           }),
-                    style: _dim,
+                    style: _dimOf(context),
                   ),
                 ],
               ),
@@ -1210,7 +1273,7 @@ class _GradesSection extends StatelessWidget {
                     ),
                   ),
                 ),
-                Expanded(child: Text(_gradeRule(g), style: _dim)),
+                Expanded(child: Text(_gradeRule(g), style: _dimOf(context))),
               ],
             ),
           ),
@@ -1245,7 +1308,7 @@ class _GradesSection extends StatelessWidget {
                       style: AppType.display(size: 12, color: tacticColor(k)),
                     ),
                     const SizedBox(height: 2),
-                    Text(_tacticRule(k), style: _dim),
+                    Text(_tacticRule(k), style: _dimOf(context)),
                   ],
                 ),
               ),
@@ -1259,7 +1322,7 @@ class _GradesSection extends StatelessWidget {
             'Red is the move that went wrong. Orange is what it ignored, or '
             'how the other side answers.',
           ),
-          style: _dim,
+          style: _dimOf(context),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -1301,7 +1364,7 @@ class _GradesSection extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(_errorNote(e.grade), style: _dim),
+                    Text(_errorNote(e.grade), style: _dimOf(context)),
                   ],
                 ),
               ),
@@ -1322,7 +1385,7 @@ class _GradesSection extends StatelessWidget {
             'game ends at C or below. Giving chances away move after move, '
             'the way random moves do, is an F.',
           ),
-          style: _dim,
+          style: _dimOf(context),
         ),
         const SizedBox(height: 8),
         for (final g in PositionGrade.values)
@@ -1343,9 +1406,9 @@ class _GradesSection extends StatelessWidget {
                 const SizedBox(width: 10),
                 SizedBox(
                   width: 130,
-                  child: Text(_accuracyLabel(g), style: _body),
+                  child: Text(_accuracyLabel(g), style: _bodyOf(context)),
                 ),
-                Expanded(child: Text(_gradeRange(g), style: _dim)),
+                Expanded(child: Text(_gradeRange(g), style: _dimOf(context))),
               ],
             ),
           ),
@@ -1371,7 +1434,7 @@ class _CoachesSection extends StatelessWidget {
             'Their objectives are yours for the game. They chat a dozen times '
             'a game at most, and you can hide them any time.',
           ),
-          style: _dim,
+          style: _dimOf(context),
         ),
         const SizedBox(height: 12),
         for (final c in CoachId.values) ...[
@@ -1392,13 +1455,13 @@ class _CoachesSection extends StatelessWidget {
                         c.shownName.toUpperCase(),
                         style: AppType.label(color: c.accent),
                       ),
-                      Text(c.role, style: _dim),
+                      Text(c.role, style: _dimOf(context)),
                       const SizedBox(height: 4),
                       _ObjectiveTags(c.objectives),
                       const SizedBox(height: 4),
-                      Text(c.blurb, style: _body),
+                      Text(c.blurb, style: _bodyOf(context)),
                       const SizedBox(height: 4),
-                      Text(c.style, style: _body),
+                      Text(c.style, style: _bodyOf(context)),
                       const SizedBox(height: 4),
                       Text(
                         tr('ASKS  {objectives}', {
@@ -1407,12 +1470,13 @@ class _CoachesSection extends StatelessWidget {
                               .join(' · '),
                         }),
                         key: ValueKey('db-coach-checks-${c.name}'),
-                        style: _dim,
+                        style: _dimOf(context),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '“${c.lines(CoachCue.start).first}”',
-                        style: _dim.copyWith(fontStyle: FontStyle.italic),
+                        style: _dimOf(context)
+                            .copyWith(fontStyle: FontStyle.italic),
                       ),
                       const SizedBox(height: 6),
                     ],
@@ -1461,7 +1525,7 @@ class _FamousSectionState extends State<_FamousSection> {
             'Games every player ends up seeing, from 1750 to the latest world '
             'championship. Open one in Playback and watch it with any coach.',
           ),
-          style: _dim,
+          style: _dimOf(context),
         ),
         const SizedBox(height: 12),
         Wrap(
@@ -1522,14 +1586,15 @@ class _FamousSectionState extends State<_FamousSection> {
                           'year': f.year,
                           'result': f.result,
                         }),
-                        style: _dim,
+                        style: _dimOf(context),
                       ),
                       const SizedBox(height: 4),
-                      Text(f.summary, style: _body),
+                      Text(f.summary, style: _bodyOf(context)),
                       const SizedBox(height: 4),
                       Text(
                         f.why,
-                        style: _dim.copyWith(fontStyle: FontStyle.italic),
+                        style: _dimOf(context)
+                            .copyWith(fontStyle: FontStyle.italic),
                       ),
                       const SizedBox(height: 8),
                       PxButton(
@@ -1691,7 +1756,7 @@ class _TipsSection extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         const gap = 12.0;
-        final cols = c.maxWidth >= 760 ? 2 : 1;
+        final cols = c.maxWidth >= 900 ? 2 : 1;
         final width = (c.maxWidth - gap * (cols - 1)) / cols;
         return SingleChildScrollView(
           key: const ValueKey('db-scroll'),
