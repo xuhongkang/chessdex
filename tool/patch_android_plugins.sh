@@ -3,6 +3,7 @@
 # Patch the resolved copies in place; run after `flutter pub get` (safe to
 # rerun):
 #  - stockfish 1.8.x: jcenter() and lintOptions {} no longer exist.
+#  - onnxruntime 1.4.x: compileSdk 33 is below the AndroidX libraries it pulls.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,3 +37,7 @@ patch() {
 patch stockfish \
   "s/jcenter\(\)/mavenCentral()/g" \
   "s/^([[:space:]]*)lintOptions[[:space:]]*\{/\1lint {/"
+
+# Flutter 3.50 compiles the app against SDK 36; 34 is the floor those AARs need.
+patch onnxruntime \
+  "s/compileSdkVersion 33/compileSdkVersion 36/"
